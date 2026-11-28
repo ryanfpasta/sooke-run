@@ -10,6 +10,12 @@ A family fan game made from the home movie *Phantom Disturbance: The Reboot*. It
 - **Smart TV:** use the arrows to move (▲ jumps, ▼ blocks), OK for the saber, the red button for your power and Back to pause.
 - **Fire TV Stick (Silk browser):** use the arrows to move, Select for the saber, ▶❚❚ for your power, ⏪ to block, and ⏩ or Back to pause. A USB or Bluetooth controller is the best way to play.
 
+## Phone as a controller (great for Fire TV)
+
+On the TV, open the game, go to the main menu and pick **📱 Phone controller**. Scan the QR code with your phone camera (or open `ryanfpasta.github.io/sooke-run/pad/` and type the 4-letter room code). Turn the phone sideways. Up to 2 phones can join for 2 players. Phones link to the TV over WebRTC using the free PeerJS service, so both need internet.
+
+No phone? Turn on **Easy remote** on the same screen: your Jedi runs on their own, ▲ jumps, OK swings the saber, ▼ blocks and ◀ goes back.
+
 ## Credits
 
 - Music: "Sock Hop" and "Wholesome" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
@@ -34,3 +40,4 @@ A family fan game made from the home movie *Phantom Disturbance: The Reboot*. It
 In loving memory of Dad ("Pops") and Uncle Tony ("Uncle Jingles").
 
 Star Wars belongs to Lucasfilm Ltd. This is a private family fan game. It is not for sale and not affiliated with Lucasfilm.
+- Phone pairing uses PeerJS (MIT) and QR Code Generator by Kazuhiko Arase (MIT).
