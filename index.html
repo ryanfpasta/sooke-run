@@ -38,6 +38,7 @@ table{border-collapse:collapse;width:100%}
 td{padding:3px 4px;border-bottom:1px solid #1c2438;vertical-align:top}
 kbd{display:inline-block;background:#222b40;border:1px solid #3a4768;border-bottom-width:2px;border-radius:4px;padding:0 5px;font:600 11px/1.6 var(--body);color:#fff;margin:1px}
 .row{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.menuRow{gap:8px!important}.menuRow .btn{padding:9px 16px;font-size:clamp(12px,1.35vw,15px)}
 .btn{background:var(--gold);color:#1a1300;border:0;border-radius:999px;padding:10px 26px;font:700 clamp(13px,1.6vw,16px) var(--body);cursor:pointer}
 .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
 .stats{display:flex;gap:18px;justify-content:center;margin:12px 0;font-variant-numeric:tabular-nums;flex-wrap:wrap}
@@ -128,6 +129,7 @@ kbd{display:inline-block;background:#222b40;border:1px solid #3a4768;border-bott
 #fsTip{top:10px}#padNote{bottom:8px;font-size:12px;color:var(--holo);pointer-events:none}
 </style>
 
+
 </head>
 <body>
 <div id="wrap"><div id="stage">
@@ -161,7 +163,7 @@ kbd{display:inline-block;background:#222b40;border:1px solid #3a4768;border-bott
       <div class="dogs" id="dogs"></div>
       <p id="pdesc"></p>
       <p id="life"></p>
-      <div class="row"><button class="btn" id="cont" hidden>Continue story</button><button class="btn" id="start">Play the story</button><button class="btn ghost" id="mapBtn">Pick a level</button><button class="btn ghost" id="hsBtn">High scores</button><button class="btn ghost" id="helpBtn">How to play</button><button class="btn ghost" id="crBtn">Credits</button><button class="btn ghost fsBtn" type="button">Full screen</button></div>
+      <div class="row menuRow"><button class="btn" id="cont" hidden>Continue story</button><button class="btn" id="start">Play the story</button><button class="btn ghost" id="mapBtn">Pick a level</button><button class="btn ghost" id="hsBtn">High scores</button><button class="btn ghost" id="helpBtn">How to play</button><button class="btn ghost" id="crBtn">Credits</button><button class="btn ghost" id="movieBtn" type="button">Watch the movie</button><button class="btn ghost fsBtn" type="button">Full screen</button></div>
       <p class="note">Tap a Jedi to hear them. Light rock and roll by Kevin MacLeod (press M to mute). On a TV: Full screen, then plug in a controller.</p>
     </div>
   </div>
@@ -2878,6 +2880,7 @@ $('awCredits').onclick = () => showCredits(() => { const f = awardsThen; awardsT
 $('awNext').onclick = () => { $('awards').hidden = true; stopMusic(); const f = awardsThen; awardsThen = null; f && f(); };
 $('crBack').onclick = () => leaveCredits();
 $('crBtn').onclick = () => { audio(); showCredits(null); };
+$('movieBtn').onclick = () => { window.open('https://drive.google.com/file/d/1Uc3vh2GJ0cFsXenYIPyvi_3yfkMcnW7s/view', '_blank', 'noopener'); };
 })();
 
 </script>
