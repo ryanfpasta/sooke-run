@@ -7,7 +7,8 @@ A family fan game made from the home movie *Phantom Disturbance: The Reboot*. It
 - **Computer:** arrows or A D to move, Space to jump, J for the saber, K for your power, L or ↓ to block. P pauses and M mutes the music.
 - **Controller:** A jump, X saber, Y power, B block, Start pause. Plug in two controllers for 2 players.
 - **Phone:** turn it sideways and use the on-screen buttons.
-- **Smart TV:** use the arrows to move (▲ jumps, ▼ blocks), OK for the saber, the red button for your power and Back to pause. A USB or Bluetooth controller is the best way to play.
+- **Smart TV:** use the arrows to move (▲ jumps, ▼ blocks), OK for the saber, the red button for your power and Back to pause.
+- **Fire TV Stick (Silk browser):** use the arrows to move, Select for the saber, ▶❚❚ for your power, ⏪ to block, and ⏩ or Back to pause. A USB or Bluetooth controller is the best way to play.
 
 ## Credits
 

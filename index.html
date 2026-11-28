@@ -201,7 +201,7 @@ kbd{display:inline-block;background:#222b40;border:1px solid #3a4768;border-bott
             <tr><td>Anytime</td><td><kbd>M</kbd> music on/off, <kbd>P</kbd> pause, <kbd>J</kbd> skips story lines</td></tr>
             <tr><td>Controller</td><td>Xbox or PlayStation: stick or D-pad move, <kbd>A</kbd> jump, <kbd>X</kbd> saber, <kbd>Y</kbd> power, <kbd>B</kbd> or bumpers block, <kbd>Start</kbd> pause. Menus work with the D-pad and <kbd>A</kbd>.</td></tr>
             <tr><td>2 players</td><td>Two controllers, or share the keyboard. P1: <kbd>A</kbd><kbd>D</kbd> move, <kbd>W</kbd> jump, <kbd>F</kbd> saber, <kbd>G</kbd> power, <kbd>S</kbd> block. P2: arrows, <kbd>↑</kbd> jump, <kbd>.</kbd> saber, <kbd>/</kbd> power, <kbd>↓</kbd> block. In the Falcon, P2 runs the gun turret.</td></tr>
-            <tr><td>TV remote</td><td>Arrows move (▲ jumps, ▼ blocks), <kbd>OK</kbd> saber, the <b>red</b> button (or any colour button) is your power, <kbd>Back</kbd> pauses. Drums: ◀ ▶ crash, OK snare, ▲ kick. A controller is still the best way to play on a TV.</td></tr>
+            <tr><td>TV remote</td><td>Arrows move (▲ jumps, ▼ blocks), <kbd>OK</kbd> saber, the <b>red</b> button (or any colour button) is your power, <kbd>Back</kbd> pauses. <b>Fire TV:</b> <kbd>▶❚❚</kbd> is your power, <kbd>⏪</kbd> blocks, <kbd>⏩</kbd> or <kbd>Back</kbd> pauses. Drums: ◀ ▶ crash, OK snare, ▲ kick. A controller is still the best way to play on a TV.</td></tr>
             <tr><td>Phone</td><td>On-screen buttons. In the Falcon, drag anywhere to fly.</td></tr>
           </table>
         </div>
@@ -382,7 +382,7 @@ const PREV = [blankIn(), blankIn()];
 let key = IN[0].key, pressed = IN[0].pressed;
 function useIn(i) { key = IN[i].key; pressed = IN[i].pressed; }
 let coop = false, padCount = 0;
-const LAY_SOLO = { l: ['ArrowLeft', 'KeyA'], r: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], dn: ['ArrowDown', 'KeyS'], j: ['Space'], s: ['KeyJ', 'KeyX', 'Enter', 'NumpadEnter'], f: ['KeyK', 'KeyC', 'TVPower'], b: ['KeyL', 'ShiftLeft', 'ShiftRight'] };
+const LAY_SOLO = { l: ['ArrowLeft', 'KeyA'], r: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], dn: ['ArrowDown', 'KeyS'], j: ['Space'], s: ['KeyJ', 'KeyX', 'Enter', 'NumpadEnter'], f: ['KeyK', 'KeyC', 'TVPower'], b: ['KeyL', 'ShiftLeft', 'ShiftRight', 'TVBlock'] };
 const LAY_P1 = { l: ['KeyA'], r: ['KeyD'], up: ['KeyW'], dn: ['KeyS'], j: ['Space'], s: ['KeyF'], f: ['KeyG'], b: ['KeyH'] };
 const LAY_P2 = { l: ['ArrowLeft'], r: ['ArrowRight'], up: ['ArrowUp'], dn: ['ArrowDown'], j: ['ShiftRight', 'Numpad0'], s: ['Period', 'Numpad1', 'Enter'], f: ['Slash', 'Numpad2'], b: ['Comma', 'Numpad3'] };
 const ALLCODES = new Set([...Object.values(LAY_SOLO), ...Object.values(LAY_P1), ...Object.values(LAY_P2)].flat());
@@ -446,13 +446,14 @@ function menuNav(dx, dy) {
   if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
 }
 // TV remotes: some send no e.code, and use keyCodes for OK, Back and the colour buttons
-const TVKEYS = { 13: 'Enter', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 403: 'TVPower', 404: 'TVPower', 405: 'TVPower', 406: 'TVPower', 415: 'TVPower', 461: 'TVBack', 10009: 'TVBack', 166: 'TVBack' };
-const TVNAMES = { ColorF0Red: 'TVPower', ColorF1Green: 'TVPower', ColorF2Yellow: 'TVPower', ColorF3Blue: 'TVPower', MediaPlayPause: 'TVPower', MediaPlay: 'TVPower', GoBack: 'TVBack', BrowserBack: 'TVBack' };
+const TVKEYS = { 13: 'Enter', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 403: 'TVPower', 404: 'TVPower', 405: 'TVPower', 406: 'TVPower', 415: 'TVPower', 179: 'TVPower', 85: 'TVPower', 228: 'TVPause', 90: 'TVPause', 227: 'TVBlock', 89: 'TVBlock', 82: 'TVPause', 93: 'TVPause', 4: 'TVBack', 461: 'TVBack', 10009: 'TVBack', 166: 'TVBack' };
+const TVNAMES = { ColorF0Red: 'TVPower', ColorF1Green: 'TVPower', ColorF2Yellow: 'TVPower', ColorF3Blue: 'TVPower', MediaPlayPause: 'TVPower', MediaPlay: 'TVPower', MediaFastForward: 'TVPause', MediaRewind: 'TVBlock', ContextMenu: 'TVPause', GoBack: 'TVBack', BrowserBack: 'TVBack' };
 const kc = e => TVNAMES[e.key] || (e.code && e.code !== 'Unidentified' ? e.code : TVKEYS[e.keyCode] || '');
-const tvUA = /SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|Android TV|AFT[A-Z]|CrKey|HbbTV|VIDAA/i.test(navigator.userAgent);
+const tvUA = /SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|Android TV|AFT[A-Z]|CrKey|HbbTV|VIDAA|Silk/i.test(navigator.userAgent);
 addEventListener('keydown', e => {
   const code = kc(e);
   if (code === 'KeyM' && document.activeElement?.tagName !== 'INPUT') { toggleMusic(); }
+  if (code === 'TVPause') { e.preventDefault(); if (inGame()) togglePause(); else menuBack(); return; }
   if (code === 'TVBack') { e.preventDefault(); if (inGame() && !paused) togglePause(); else menuBack(); return; }
   if (code === 'KeyP' || code === 'Escape') { if (inGame()) { togglePause(); return; } if (code === 'Escape') { menuBack(); return; } }
   if (mode === 'card' && (code === 'Space' || code === 'Enter' || code === 'KeyJ' || code === 'NumpadEnter')) { e.preventDefault(); skipCard(); return; }
@@ -467,6 +468,8 @@ addEventListener('keydown', e => {
   if (ALLCODES.has(code)) { e.preventDefault(); KB[code] = 1; if (!e.repeat) KBP[code] = 1; }
 });
 addEventListener('keyup', e => { delete KB[kc(e)]; });
+// Fire TV / Silk: the remote's Back button goes back in browser history, so keep one extra history entry and treat Back as pause
+if (tvUA && history.pushState) { try { history.pushState({ sr: 1 }, ''); addEventListener('popstate', () => { history.pushState({ sr: 1 }, ''); if (inGame() && !paused) togglePause(); else menuBack(); }); } catch (e) {} }
 addEventListener('blur', () => { for (const c in KB) delete KB[c]; });
 function clearInput() { for (const c in KB) delete KB[c]; for (const k in TOUCH) TOUCH[k] = 0; for (let i = 0; i < 2; i++) for (const k in IN[i].key) { IN[i].key[k] = IN[i].pressed[k] = 0; } }
 const TB = { tL: 'l', tR: 'r', tJ: 'j', tS: 's', tF: 'f', tB: 'b' };
@@ -2532,7 +2535,7 @@ function drawHUD() {
 }
 function hintText(c) {
   if (c.dog) return padCount ? 'A jump  X bite  Y big bark  B block' : coop ? 'P1: A D W, F bite, G bark  ·  P2: arrows, . bite, / bark' : '← → run   SPACE jump   J bite   K big bark';
-  if (tvUA && !padCount && !coop) return mode === 'platform' ? `◀ ▶ move  ▲ jump  OK ${c.dog ? 'bite' : 'saber'}  ▼ block  RED ${c.pname}  BACK pause` : mode === 'speeder' ? '▲ ▼ lanes  OK saber  RED boost' : 'arrows fly  OK torpedo  RED party drive';
+  if (tvUA && !padCount && !coop) { const pw = /Silk|AFT/.test(navigator.userAgent) ? '▶❚❚' : 'RED'; return mode === 'platform' ? `◀ ▶ move  ▲ jump  OK ${c.dog ? 'bite' : 'saber'}  ▼ block  ${pw} ${c.pname}  BACK pause` : mode === 'speeder' ? `▲ ▼ lanes  OK saber  ${pw} boost` : `arrows fly  OK torpedo  ${pw} party drive`; }
   if (padCount) return mode === 'platform' ? `A jump  X saber  Y ${c.pname}  B block  START pause` : mode === 'speeder' ? 'stick lanes  A jump  X saber  Y boost' : coop ? 'P1 flies, X torpedo, Y party  ·  P2 aims, A fire' : 'stick fly  X duck torpedo  Y party drive';
   if (coop) return mode === 'platform' ? 'P1: A D W, F saber, G power, S block  ·  P2: arrows, . saber, / power, ↓ block' : mode === 'speeder' ? 'P1: W S lanes, SPACE jump, F saber  ·  P2: ↑ ↓ lanes, Right Shift jump, . saber' : 'P1: WASD fly, F torpedo, G party  ·  P2: arrows aim, . fire';
   return mode === 'platform' ? `← → move  SPACE jump  J saber  L / ↓ block  K ${c.pname}` : mode === 'speeder' ? '↑ ↓ lane   SPACE jump   J saber   K boost' : 'arrows fly   J duck torpedo   K party drive';
