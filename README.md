@@ -1,0 +1,35 @@
+# The Sooke Run
+
+A family fan game made from the home movie *Phantom Disturbance: The Reboot*. It has 12 levels in movie order, co-op for 2 players, controller and TV remote support, and a retro post-credits bonus.
+
+**Play:** open the GitHub Pages link for this repository. It works on a phone, a computer or a smart TV browser, and there is nothing to install.
+
+- **Computer:** arrows or A D to move, Space to jump, J for the saber, K for your power, L or ↓ to block. P pauses and M mutes the music.
+- **Controller:** A jump, X saber, Y power, B block, Start pause. Plug in two controllers for 2 players.
+- **Phone:** turn it sideways and use the on-screen buttons.
+- **Smart TV:** use the arrows to move (▲ jumps, ▼ blocks), OK for the saber, the red button for your power and Back to pause. A USB or Bluetooth controller is the best way to play.
+
+## Credits
+
+- Music: "Sock Hop" and "Wholesome" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
+- Dog barks: ESC-50 dataset, Karol J. Piczak, freesound.org sound 114280, CC BY-NC
+- Costume photos (all via Wikimedia Commons):
+  - Sith costume photo by LostplanetKD73, CC BY-SA 4.0
+  - Jedi costume photo by Dennis Matheson, CC BY-SA 2.0
+  - Senator gown costume photo by Star Wars (Flickr), CC BY 2.0
+  - Young Jedi costume photo by big-ashb, CC BY 2.0
+  - Jedi costume photo by Star Wars (Flickr), CC BY 2.0
+  - Senator gown costume photo by Scott Ruether / Star Wars (Flickr), CC BY 2.0
+  - Queen Amidala gown costume photo by Lunchbox Photography, CC BY 2.0
+  - Jedi costume photo by Ceibos, CC BY-SA 3.0
+  - Gold gown costume photo by Star Wars (Flickr), CC BY 2.0
+  - Obi-Wan costume photo by Chris Light, CC BY-SA 4.0
+  - Jedi robe photos by Michael Barera, CC BY-SA 4.0
+- Other assets:
+  - The "Star Jedi" font is by Boba Fonts.
+  - Character voices were made with Kokoro TTS.
+  - The Art Farm symbol is used with Stef's permission.
+
+In loving memory of Dad ("Pops") and Uncle Tony ("Uncle Jingles").
+
+Star Wars belongs to Lucasfilm Ltd. This is a private family fan game. It is not for sale and not affiliated with Lucasfilm.
