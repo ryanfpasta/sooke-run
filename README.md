@@ -16,6 +16,10 @@ On the TV, open the game, go to the main menu and pick **📱 Phone controller**
 
 No phone? Turn on **Easy remote** on the same screen: your Jedi runs on their own, ▲ jumps, OK swings the saber, ▼ blocks and ◀ goes back.
 
+## Casino Freakinator
+
+A bonus game at `ryanfpasta.github.io/sooke-run/casino/` (or the 🎰 Casino Freakinator button on the main menu): Nanna's Slots, roulette with a trapper hat pocket, craps with Joe, blackjack, a crab-leg buffet game, daily prize wheel and a hat & cape shop. Pretend "Freak Chips" only, never real money. Hats and capes you buy also show up in The Sooke Run on the same device. Music: "Hep Cats" by Kevin MacLeod (incompetech.com), CC BY 4.0.
+
 ## Credits
 
 - Music: "Sock Hop" and "Wholesome" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
