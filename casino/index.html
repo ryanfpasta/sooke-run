@@ -752,7 +752,9 @@ function roHotspots(bx, by, cw, ch) {
 }
 function betName(k) {
   if (k[0] === 'g') { const g = gParse(k); return `${GNAME[g.t]} ${g.nums.join('-')}  ·  pays ${GMULT[g.t] - 1} to 1`; }
-  if (k[0] === 'n') return `Straight up ${k.slice(1)}  ·  pays 35 to 1`; return '';
+  if (k[0] === 'n') return `Straight up ${k.slice(1)}  ·  pays 35 to 1`;
+  if (k.startsWith('col')) { const c = +k[3]; return `Column bet: the whole row ${c}, ${c + 3}, ${c + 6} ... ${c + 33}  ·  pays 2 to 1`; }
+  if (k[0] === 'd') return `${['1st', '2nd', '3rd'][+k[1] - 1]} 12 (${(+k[1] - 1) * 12 + 1}-${+k[1] * 12})  ·  pays 2 to 1`; return '';
 }
 function betWins(k, p) {
   if (k === 'hat') return p === 'H' ? 51 : 0;
@@ -762,7 +764,8 @@ function betWins(k, p) {
   if (k === 'red') return REDS.has(p) ? 2 : 0; if (k === 'black') return !REDS.has(p) ? 2 : 0;
   if (k === 'odd') return p % 2 ? 2 : 0; if (k === 'even') return p % 2 ? 0 : 2;
   if (k === 'low') return p <= 18 ? 2 : 0; if (k === 'high') return p >= 19 ? 2 : 0;
-  if (k[0] === 'd') return Math.ceil(p / 12) === +k[1] ? 3 : 0; return 0;
+  if (k[0] === 'd') return Math.ceil(p / 12) === +k[1] ? 3 : 0;
+  if (k.startsWith('col')) return (p % 3 || 3) === +k[3] ? 3 : 0; return 0;
 }
 function roSpin() {
   const tot = betTotal(); if (RO.busy) return;
@@ -835,6 +838,7 @@ SCENES.roulette = {
     cell('n0', bx - 62, by, 58, ch * 1.5, '0', '#1a8a3a', { hl: true });
     cell('hat', bx - 62, by + ch * 1.5, 58, ch * 1.5, '', '#7a4a26', { draw: (x, y, w, h) => { PDW.drawHat(ctx, 'trapper', x + w / 2, y + h * .6, w * .7, T); text('50:1', x + w / 2, y + h - 12, 13, '#ffe08a', 'center', 900); } });
     for (let c = 0; c < 12; c++) for (let r = 0; r < 3; r++) { const n = c * 3 + (3 - r); cell('n' + n, bx + c * cw, by + r * ch, cw, ch, String(n), REDS.has(n) ? '#b3182a' : '#161616'); }
+    for (let r = 0; r < 3; r++) cell('col' + (3 - r), bx + 12 * cw, by + r * ch, 50, ch, '2 to 1', '#0f5a30', { size: 14 }); // column bets: the whole row of 12
     ['1st 12', '2nd 12', '3rd 12'].forEach((l, i) => cell('d' + (i + 1), bx + i * cw * 4, by + ch * 3, cw * 4, 46, l, '#0f5a30'));
     [['low', '1-18'], ['even', 'EVEN'], ['red', 'RED'], ['black', 'BLACK'], ['odd', 'ODD'], ['high', '19-36']].forEach(([k, l], i) => cell(k, bx + i * cw * 2, by + ch * 3 + 46, cw * 2, 46, l, k === 'red' ? '#b3182a' : k === 'black' ? '#161616' : '#0f5a30', { size: 18 }));
     for (const h of HS) { const f = focusKey === h.k;
@@ -848,7 +852,7 @@ SCENES.roulette = {
     if (button('rebet', bx + 470, cy, 120, 56, 'Rebet', { disabled: RO.busy || !Object.keys(RO.last).length || betTotal() > 0 })) { const t = Object.values(RO.last).reduce((a, b) => a + b, 0); if (t <= SAVE.chips) RO.bets = { ...RO.last }; else toast('Not enough chips to repeat that bet'); }
     if (button('spinr', bx + 120, cy + 76, 360, 66, RO.busy ? 'Spinning...' : 'SPIN', { disabled: RO.busy, bg: '#7a1020', font: '900 32px system-ui,sans-serif' })) roSpin();
     if (button('back', 40, 640, 170, 56, '◀ Floor', { disabled: RO.busy, sound: 'back' })) goto('floor', { at: 'roulette', won: RO.won });
-    panel(bx - 62, 640, 640, 60, .7); const fb = !RO.busy && focusKey && focusKey[0] === 'g' ? betName(focusKey) : '';
+    panel(bx - 62, 640, 640, 60, .7); const fb = !RO.busy && focusKey && (focusKey[0] === 'g' || focusKey.startsWith('col')) ? betName(focusKey) : '';
     text(RO.busy ? 'No more bets!' : fb || RO.msg || `Bets: ${betTotal()}  ·  Lines between numbers = splits, corners = 4 numbers · X: remove`, bx + 258, 670, fb ? 20 : RO.msg ? 22 : 16, RO.msg && !fb ? '#ffe08a' : '#e9f5ec', 'center', 800);
     hud();
   },
@@ -1194,7 +1198,7 @@ SCENES.help = {
     ctx.fillStyle = '#1a0610'; ctx.fillRect(0, 0, W, H); panel(110, 40, 1060, 640, .95); otext('How to play', W / 2, 90, 44, '#ffd54a', '#5a1020', 'center', 8);
     const L = ['Walk the casino floor with ◀ ▶ (arrows, stick or D-pad). Press A / Enter at a table to play. Y / Tab opens the casino map.',
       "Nanna's Slots: three rubber ducks is the JACKPOT. Nanna wanders off between spins, so find her on the floor to keep playing.",
-      'Roulette: bet on numbers, colours or the TRAPPER HAT pocket (pays 50 to 1). Put chips on a line between 2 numbers (split 17:1), on a corner for 4 numbers (8:1), on the top edge for a street of 3 (11:1) or a six line (5:1). X removes chips from a spot.',
+      'Roulette: bet on numbers, colours or the TRAPPER HAT pocket (pays 50 to 1). Put chips on a line between 2 numbers (split 17:1), on a corner for 4 numbers (8:1), on the top edge for a street of 3 (11:1) or a six line (5:1). The 2 to 1 boxes at the end of each row bet the whole row. X removes chips from a spot.',
       "Craps with Joe: bet the Pass Line and roll. Win three in a row for Joe's \"You know\" and a hot-streak bonus.",
       'Blackjack: get closer to 21 than the dealer bot without going over. Blackjack pays 3 to 2.',
       'Crab-Leg Buffet: catch crab legs for free chips. Dog treats go to Garry and Mezzi (never chocolate).',
