@@ -861,10 +861,13 @@ SCENES.roulette = {
 // ===== Craps with Joe ("Welcome back, Subaru!") =====
 const ODDS_PAY = { 4: [2, 1], 10: [2, 1], 5: [3, 2], 9: [3, 2], 6: [6, 5], 8: [6, 5] }, ODDS_MAX = { 4: 3, 10: 3, 5: 4, 9: 4, 6: 5, 8: 5 };
 const crCP = () => Object.values(CR.cp).reduce((a, b) => a + b, 0);
-const CR = { phase: 'come', point: 0, pass: 0, field: 0, come: 0, odds: 0, cp: { 4: 0, 5: 0, 6: 0, 8: 0, 9: 0, 10: 0 }, denom: 25, busy: false, t: 0, d: [3, 4], streak: 0, msg: '', won: 0, greeted: false, rolls: 0, shake: 0 };
+// Place bets: 4/10 pay 9 to 5, 5/9 pay 7 to 5, 6/8 pay 7 to 6. Off on the come-out roll (casino default), stay up after a win, can come down any time.
+const PLACE_PAY = { 4: [9, 5], 10: [9, 5], 5: [7, 5], 9: [7, 5], 6: [7, 6], 8: [7, 6] };
+const crPL = () => Object.values(CR.pl).reduce((a, b) => a + b, 0);
+const CR = { phase: 'come', point: 0, pass: 0, field: 0, come: 0, odds: 0, cp: { 4: 0, 5: 0, 6: 0, 8: 0, 9: 0, 10: 0 }, pl: { 4: 0, 5: 0, 6: 0, 8: 0, 9: 0, 10: 0 }, denom: 25, busy: false, t: 0, d: [3, 4], streak: 0, msg: '', won: 0, greeted: false, rolls: 0, shake: 0 };
 function crTake(k) { const v = Math.min(CR.denom, CR[k]); if (!v) return; CR[k] -= v; addChips(v); sfx('chip'); }
 function crRoll() {
-  if (CR.busy) return; CR.take = false; if (CR.phase === 'come' && !CR.pass && !CR.field && !crCP()) { toast('Put chips on the Pass Line (or the Field) first'); return; }
+  if (CR.busy) return; CR.take = false; if (CR.phase === 'come' && !CR.pass && !CR.field && !crCP() && !crPL()) { toast('Put chips on the Pass Line (or the Field) first'); return; }
   CR.busy = true; CR.t = 0; CR.d = CR.forced ? CR.forced.shift() : [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]; if (CR.forced && !CR.forced.length) CR.forced = null; CR.rolls++; CR.msg = '';
   sfx('rattle'); if (CR.rolls === 1) say('pit_shake', 'pit', "Shake 'em up and let 'em fly!", { ifQuiet: true }); else if (Math.random() < .12 && me() !== 'joe') say('joe_blow', 'joe', 'Give them a blow for luck.', { ifQuiet: true });
 }
@@ -884,6 +887,10 @@ function crResolve() {
   if (CR.odds && CR.phase === 'point') { const [a, b] = ODDS_PAY[CR.point];
     if (s === CR.point) { const w = Math.floor(CR.odds * a / b); ret += CR.odds + w; notes.push(`Odds pay ${a} to ${b}`); CR.odds = 0; }
     else if (s === 7) { lost += CR.odds; CR.odds = 0; } }
+  // place bets work only while a point is on
+  if (CR.phase === 'point' && crPL()) {
+    if (CR.pl[s]) { const [a, b] = PLACE_PAY[s], w = Math.floor(CR.pl[s] * a / b); ret += w; notes.push(`Place ${s} wins ${w} (bet stays up)`); }
+    else if (s === 7) { lost += crPL(); for (const n in CR.pl) CR.pl[n] = 0; notes.push('Place bets lose'); } }
   let passWin = false;
   if (CR.phase === 'come') {
     if (s === 7 || s === 11) { if (CR.pass) { ret += CR.pass; passWin = true; } say(s === 7 ? 'craps_natural' : 'craps_eleven', 'pit', s === 7 ? 'Seven! Winner on the pass line!' : 'Yo eleven! Winner!', { now: true }); }
@@ -912,15 +919,19 @@ SCENES.craps = {
     if (!CR.busy && pressed.x) { pressed.x = 0; crRoll(); }
   },
   leave() { // pass line stays on the table if a point is on: give it back when leaving
-    const back = CR.pass + CR.field + CR.come + CR.odds + crCP(); if (back) addChips(back); CR.pass = CR.field = CR.come = CR.odds = 0; for (const n in CR.cp) CR.cp[n] = 0; CR.take = false; CR.phase = 'come'; CR.point = 0; goto('floor', { at: 'craps', won: SAVE.chips - CR.start }); },
+    const back = CR.pass + CR.field + CR.come + CR.odds + crCP() + crPL(); for (const n in CR.pl) CR.pl[n] = 0; if (back) addChips(back); CR.pass = CR.field = CR.come = CR.odds = 0; for (const n in CR.cp) CR.cp[n] = 0; CR.take = false; CR.phase = 'come'; CR.point = 0; goto('floor', { at: 'craps', won: SAVE.chips - CR.start }); },
   draw() {
     // felt
     ctx.fillStyle = '#3a1d0c'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#0f6a37'; rr(60, 150, W - 120, 520, 40); ctx.fill(); ctx.lineWidth = 14; ctx.strokeStyle = '#5a3412'; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = '#deb046'; rr(74, 164, W - 148, 492, 32); ctx.stroke();
     imgC('pit', 640, 170, 170);
     otext('FREAKINATOR CRAPS', 640, 196, 30, '#ffe08a', '#123', 'center', 6, 'system-ui,sans-serif', 900);
     // point boxes
-    [4, 5, 6, 8, 9, 10].forEach((n, i) => { const x = 330 + i * 104, y = 222; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(x, y, 96, 64); text(n === 6 ? 'SIX' : n === 9 ? 'NINE' : String(n), x + 48, y + 32, 26, '#fff', 'center', 900);
-      if (CR.cp[n]) { chip(x + 20, y + 46, 14, chipCol(CR.cp[n]), ''); text(String(CR.cp[n]), x + 20, y + 47, 10, '#222', 'center', 900); }
+    [4, 5, 6, 8, 9, 10].forEach((n, i) => { const x = 330 + i * 104, y = 222, pp = PLACE_PAY[n];
+      if (button('pl' + n, x, y, 96, 64, '', { r: 2, bg: 'rgba(0,0,0,.08)', border: '#fff', disabled: CR.busy || (CR.take && !CR.pl[n]), draw: (bx, by) => { text(n === 6 ? 'SIX' : n === 9 ? 'NINE' : String(n), bx + 48, by + 28, 26, '#fff', 'center', 900); text(`${pp[0]} to ${pp[1]}`, bx + 48, by + 53, 11, '#cfe8d6', 'center', 700); } })) {
+        if (CR.take) { const v = Math.min(CR.denom, CR.pl[n]); CR.pl[n] -= v; addChips(v); sfx('chip'); }
+        else if (SAVE.chips >= CR.denom) { addChips(-CR.denom); CR.pl[n] += CR.denom; sfx('chip'); if (CR.phase === 'come') toast('Place bets are off on the come-out roll. They work once the point is on.'); } else toast('Not enough chips for that chip'); }
+      if (CR.pl[n]) { chip(x + 80, y + 46, 14, chipCol(CR.pl[n]), ''); text(String(CR.pl[n]), x + 80, y + 47, 10, '#222', 'center', 900); if (CR.phase === 'come') text('OFF', x + 80, y + 30, 10, '#ffd54a', 'center', 900); }
+      if (CR.cp[n]) { chip(x + 16, y + 46, 14, chipCol(CR.cp[n]), ''); text(String(CR.cp[n]), x + 16, y + 47, 10, '#222', 'center', 900); }
       if (CR.point === n) { ctx.save(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + 80, y + 14, 18, 0, 7); ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = 3; ctx.stroke(); text('ON', x + 80, y + 15, 13, '#111', 'center', 900); ctx.restore(); } });
     if (!CR.point) { ctx.save(); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(1010, 254, 22, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke(); text('OFF', 1010, 255, 14, '#fff', 'center', 900); ctx.restore(); }
     // Joe (or Ross if you are Joe)
@@ -951,7 +962,7 @@ SCENES.craps = {
     // controls
     const cy = 560; RDEN.forEach((d, i) => { if (button('cden' + d, 330 + i * 70, cy, 60, 56, '', { r: 28, bg: CR.denom === d ? '#3a2410' : 'rgba(0,0,0,.3)', border: CR.denom === d ? '#ffd54a' : '#556' })) CR.denom = d; chip(360 + i * 70, cy + 28, 21, CHIPCOL[d], String(d)); });
     if (button('roll', 630, cy - 4, 196, 64, CR.busy ? 'Rolling...' : 'ROLL DICE', { def: true, disabled: CR.busy, bg: '#7a1020', font: '900 26px system-ui,sans-serif' })) crRoll();
-    const canTake = CR.field || CR.come || CR.odds || (CR.pass && canPass);
+    const canTake = CR.field || CR.come || CR.odds || crPL() || (CR.pass && canPass);
     if (CR.take && !canTake) CR.take = false;
     if (button('take', 836, 556, 114, 64, CR.take ? 'Done' : 'Take back', { disabled: CR.busy || !canTake, bg: CR.take ? '#7a5a10' : 'rgba(0,0,0,.35)', border: CR.take ? '#ffd54a' : '#556', font: '900 19px system-ui,sans-serif' })) CR.take = !CR.take;
     if (button('back', 40, 92, 170, 52, '◀ Floor', { disabled: CR.busy, sound: 'back' })) this.leave();
@@ -1199,7 +1210,7 @@ SCENES.help = {
     const L = ['Walk the casino floor with ◀ ▶ (arrows, stick or D-pad). Press A / Enter at a table to play. Y / Tab opens the casino map.',
       "Nanna's Slots: three rubber ducks is the JACKPOT. Nanna wanders off between spins, so find her on the floor to keep playing.",
       'Roulette: bet on numbers, colours or the TRAPPER HAT pocket (pays 50 to 1). Put chips on a line between 2 numbers (split 17:1), on a corner for 4 numbers (8:1), on the top edge for a street of 3 (11:1) or a six line (5:1). The 2 to 1 boxes at the end of each row bet the whole row. X removes chips from a spot.',
-      "Craps with Joe: bet the Pass Line and roll. Win three in a row for Joe's \"You know\" and a hot-streak bonus.",
+      "Craps with Joe: bet the Pass Line and roll. Once the point is on: Come, Odds, and Place bets on 4, 5, 6, 8, 9, 10 (tap a number box; 9:5, 7:5, 7:6). Win three in a row for Joe's \"You know\" and a hot-streak bonus.",
       'Blackjack: get closer to 21 than the dealer bot without going over. Blackjack pays 3 to 2.',
       'Crab-Leg Buffet: catch crab legs for free chips. Dog treats go to Garry and Mezzi (never chocolate).',
       'The showgirl bot has a daily prize wheel. Spend chips on hats and capes in the boutique.',
@@ -1271,7 +1282,7 @@ requestAnimationFrame(frame);
 // Fire TV / Silk: Back goes back in history, keep an extra entry and treat it as B
 if (history.pushState) { try { history.pushState({ c: 1 }, ''); addEventListener('popstate', () => { history.pushState({ c: 1 }, ''); pressed.b = 1; }); } catch (e) {} }
 
-if (location.hash === '#debug') window.DBG = { SAVE, SL, RO, CR, BJ, NANNA, goto, addChips, pickResult: f => { SL.forced = f; }, crForce: d => { CR.forced = d; }, scene: () => scene.name };
+if (location.hash === '#debug') window.DBG = { SAVE, SL, RO, CR, BJ, NANNA, goto, addChips, pickResult: f => { SL.forced = f; }, crForce: d => { CR.forced = d; }, scene: () => scene.name, fk: () => focusKey };
 
 })();
 document.getElementById('load').remove();
