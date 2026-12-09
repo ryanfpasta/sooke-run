@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
+<script>window.ARC={openGame:function(w){location.href={arcade:'../',sooke:'../sooke/',casino:'../casino/',jam:'../jam/'}[w]||'../';}};</script>
 <title>Casino Freakinator</title>
 <meta name="claude:search" content="A cartoon casino arcade game played with pretend chips only. Walk a gold casino floor and play slots, roulette with a trapper-hat pocket, craps and blackjack, catch crab legs at a buffet and spin a daily prize wheel. Chips buy hats and capes for the characters. Works with keyboard, mouse, game controllers and TV remotes.">
 <style>
@@ -1149,7 +1150,7 @@ SCENES.title = {
     if (button('who', W / 2 - 170, 514, 340, 60, 'Choose your player')) goto('pick');
     if (button('howto', W / 2 - 170, 586, 165, 52, 'How to play', { font: '700 19px system-ui,sans-serif' })) goto('help');
     if (button('tmus', W / 2 + 5, 586, 165, 52, SAVE.music ? 'Music: on' : 'Music: off', { font: '700 19px system-ui,sans-serif' })) toggleMusic();
-    if (window.afj && window.afj.openGame && button('arc', 20, 20, 190, 48, '⌂ Arcade menu', { font: '700 18px system-ui,sans-serif' })) window.afj.openGame('arcade');
+    if ((window.afj || window.ARC) && (window.afj || window.ARC).openGame && button('arc', 20, 20, 190, 48, '⌂ Arcade menu', { font: '700 18px system-ui,sans-serif' })) (window.afj || window.ARC).openGame('arcade');
     text('Pretend Freak Chips only. No real money, ever.', W / 2, 660, 17, '#ffe9a8', 'center', 700);
     text('Music: "Hep Cats" by Kevin MacLeod (incompetech.com), CC BY 4.0  ·  A private family fan game. Star Wars belongs to Lucasfilm Ltd.', W / 2, 700, 13, 'rgba(255,255,255,.6)', 'center', 500);
     chip(W - 130, 40, 20, '#e8343f', 'FC'); text(SAVE.chips.toLocaleString(), W - 100, 40, 24, '#ffe08a', 'left', 800);
@@ -1194,7 +1195,7 @@ function drawPause() {
   b('pvoice', SAVE.voices ? 'Voices: on' : 'Voices: off', () => { SAVE.voices = SAVE.voices ? 0 : 1; save(); });
   b('pchar', 'Change player', () => { paused = false; goto('pick'); });
   b('ptitle', 'Title screen', () => { paused = false; goto('title'); });
-  if (window.afj && window.afj.openGame) b('parc', '⌂ Arcade menu', () => window.afj.openGame('arcade'));
+  if ((window.afj || window.ARC) && (window.afj || window.ARC).openGame) b('parc', '⌂ Arcade menu', () => (window.afj || window.ARC).openGame('arcade'));
   else b('pfs', 'Full screen', () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) {} });
 }
 

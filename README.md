@@ -1,3 +1,13 @@
+# Phantom Disturbance Arcade
+
+The landing page (`ryanfpasta.github.io/sooke-run/`) holds all three family games:
+
+- **The Sooke Run**: `/sooke/`
+- **Art Farm Jam** (drums; Sock Hop and the classic beat built in, add your own songs): `/jam/`
+- **Casino Freakinator**: `/casino/`
+
+Each game has a ⌂ Arcade button back to the landing page.
+
 # The Sooke Run
 
 A family fan game made from the home movie *Phantom Disturbance: The Reboot*. It has 12 levels in movie order, co-op for 2 players, controller and TV remote support, and a retro post-credits bonus.
@@ -18,7 +28,7 @@ No phone? Turn on **Easy remote** on the same screen: your Jedi runs on their ow
 
 ## Casino Freakinator
 
-A bonus game at `ryanfpasta.github.io/sooke-run/casino/` (or the 🎰 Casino Freakinator button on the main menu): Nanna's Slots, roulette with a trapper hat pocket, craps with Joe, blackjack, a crab-leg buffet game, daily prize wheel and a hat & cape shop. Pretend "Freak Chips" only, never real money. Hats and capes you buy also show up in The Sooke Run on the same device. Music: "Hep Cats" by Kevin MacLeod (incompetech.com), CC BY 4.0.
+A bonus game at `ryanfpasta.github.io/sooke-run/casino/` (or the 🎰 Casino Freakinator button on The Sooke Run's main menu): Nanna's Slots, roulette with a trapper hat pocket, craps with Joe, blackjack, a crab-leg buffet game, daily prize wheel and a hat & cape shop. Pretend "Freak Chips" only, never real money. Hats and capes you buy also show up in The Sooke Run on the same device. Music: "Hep Cats" by Kevin MacLeod (incompetech.com), CC BY 4.0.
 
 ## Credits
 
