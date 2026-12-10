@@ -1,7 +1,7 @@
 // Photo booth: the family squeezes in around you, 3-2-1, and a camera bot snaps a picture you can keep.
 import { THREE, rnd, standee, hOf, me, say, sfx, PICK, station, onFrame, renderer, scene, pop, toast, UI, mkCanvas, canvasTex, rr, MAT, box, tex, VRS, saveVR, KEYS, BUTTONS, RIG, SANS, pulseAll, STANDEES } from './core.js';
 import { railButton, btnText, BTNS, redraw } from './craps.js';
-import { person } from './life.js';
+import { person, PEOPLE, FLAGS } from './life.js';
 
 const st = station('photo', 'PHOTO BOOTH', 4.3, -4.7, Math.atan2(4.3, -4.7) + Math.PI); const T = st.grp;
 // the camera on a tripod in front of you, a curtain backdrop behind you
@@ -44,7 +44,9 @@ function snapNow() {
   photos.push(small); photos = photos.slice(-8); try { localStorage.setItem('pdVRPhotos', JSON.stringify(photos)); } catch (e) {} VRS.photos++; saveVR();
   const tx = canvasTex(c); PRINT.material = new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide }); PRINT.visible = true; PRINT.userData.t = 0; showGallery();
 }
-function snap() { if (PH.t >= 0) return; PH.t = 0; PH.shot = false; say('photo_say', 'Photo Bot', 'Everybody squeeze in! Say Freakinator!', { now: true }); POSERS.forEach(s => s.grp.visible = true); DOGPOSE.forEach(s => s.grp.visible = true); sfx('whoosh'); BTNS.forEach(redraw); }
+function snap() { if (PH.t >= 0) return; PH.t = 0; PH.shot = false; say('photo_say', 'Photo Bot', 'Everybody squeeze in! Say Freakinator!', { now: true }); POSERS.forEach(s => s.grp.visible = true); DOGPOSE.forEach(s => s.grp.visible = true); sfx('whoosh'); BTNS.forEach(redraw);
+  // the people jumping into the picture walk over from where they were, so they aren't in two places at once
+  PH.away = PEOPLE.filter(p => SQUAD.includes(p.c) && p.s.grp.visible).map(p => p.s.grp); PH.away.forEach(g => g.visible = false); FLAGS.dogsAway = true; }
 function download() { if (!PH.lastURL) { toast('Take a photo first!'); return; } const a = document.createElement('a'); a.href = PH.lastURL; a.download = 'casino-freakinator-photo.jpg'; document.body.appendChild(a); a.click(); a.remove(); toast('Photo saved to your downloads'); }
 railButton(T, .3, -.2, 1.0, .5, btnText(() => PH.t >= 0 ? Math.max(1, 3 - Math.floor(PH.t)) + '...' : 'SNAP!', 'take a photo'), () => snap(), .5);
 railButton(T, .3, .2, 1.0, .5, btnText('SAVE', 'download it'), () => download(), .5);
@@ -52,7 +54,7 @@ box(T, .8, .95, .25, MAT.wood, 0, .47, .5);
 onFrame((dt, t) => {
   if (PH.t >= 0) { const before = PH.t; PH.t += dt; if (Math.floor(before) !== Math.floor(PH.t) && PH.t < 3.2) { sfx('tick'); BTNS.forEach(redraw); pop(T, String(3 - Math.floor(PH.t)), 0, 2.1, 0, .6, .8); }
     if (PH.t > 3.2 && !PH.shot) { PH.shot = true; flash.material.color.set('#ffffff'); sfx('stop'); snapNow(); pulseAll(.4, 60); }
-    if (PH.t > 4.2) { PH.t = -1; POSERS.forEach(s => s.grp.visible = false); DOGPOSE.forEach(s => s.grp.visible = false); say('photo_done', 'Photo Bot', "Gorgeous, darling! It's in your photo album."); BTNS.forEach(redraw); } }
+    if (PH.t > 4.2) { PH.t = -1; POSERS.forEach(s => s.grp.visible = false); DOGPOSE.forEach(s => s.grp.visible = false); (PH.away || []).forEach(g => g.visible = true); PH.away = null; FLAGS.dogsAway = false; say('photo_done', 'Photo Bot', "Gorgeous, darling! It's in your photo album."); BTNS.forEach(redraw); } }
   if (PRINT.visible) { const u = PRINT.userData.t += dt; PRINT.position.y = 1.0 + Math.min(1, u * 1.5) * .35; }
   flash.material.color.lerp(new THREE.Color('#665f40'), Math.min(1, dt * 3));
 });

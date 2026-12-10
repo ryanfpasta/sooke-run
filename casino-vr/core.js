@@ -127,7 +127,7 @@ const shadowTex = (() => { const c = document.createElement('canvas'); c.width =
 const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }), shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 export function standee(parent, img, h, x, z, opt = {}) {
   const t = tex('img/' + img + '.webp'), flat = !!opt.flat;
-  const m = new THREE.Mesh(flat ? new THREE.PlaneGeometry(1, 1) : thickGeo, new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: .45, side: THREE.DoubleSide, vertexColors: !flat }));
+  const m = new THREE.Mesh(flat ? new THREE.PlaneGeometry(1, 1) : thickGeo, new THREE.MeshLambertMaterial({ map: t, alphaTest: .5, side: THREE.DoubleSide, vertexColors: !flat }));
   const grp = new THREE.Group(); grp.add(m); grp.position.set(x, opt.y || 0, z); parent.add(grp);
   let sh = null; if (!flat && !opt.y) { sh = new THREE.Mesh(shadowGeo, shadowMat); sh.position.y = .006; sh.renderOrder = -1; grp.add(sh); }
   const fit = (w0, h0) => { const w = h * w0 / h0; m.scale.set(w, h, flat ? 1 : Math.max(.025, Math.min(.09, h * .045))); m.position.y = h / 2; if (sh) sh.scale.set(w * .85, 1, Math.max(.35, w * .5)); };
@@ -138,9 +138,13 @@ export function setStandeeImg(s, img) { if (s.img === img) return; s.img = img; 
 const _sp = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 function standeeTick(dt, t) {
   for (const s of STANDEES) {
+    // skip people in rooms you're not in (each room hangs off WORLD and is hidden as a whole)
+    if (!s.top) { let o = s.grp; while (o.parent && o.parent !== WORLD && o.parent !== scene) o = o.parent; s.top = o; } if (!s.top.visible || !s.grp.visible) continue;
     if (s.face) { s.grp.getWorldPosition(_sp); const parentYaw = s.grp.parent ? _e.setFromQuaternion(s.grp.parent.getWorldQuaternion(_q), 'YXZ').y : 0; const want = Math.atan2(camW.x - _sp.x, camW.z - _sp.z) - parentYaw;
-      if (s.yaw === null) s.yaw = want; let d = want - s.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); s.yaw += d * Math.min(1, dt * (s.alive ? 3.5 : 20)); s.grp.rotation.y = s.yaw; }
-    if (s.alive) { const br = Math.sin(t * 1.7 + s.ph); s.mesh.scale.y = s.h * (1 + br * .008); s.mesh.position.y = s.mesh.scale.y / 2 + (s.liftY || 0);
+      if (s.yaw === null) s.yaw = want; let d = want - s.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+      // turn smoothly once you've moved a bit, then hold still (no shimmer from small head movements)
+      if (!s.alive) s.yaw += d * Math.min(1, dt * 20); else { if (Math.abs(d) > .2) s.turning = true; else if (Math.abs(d) < .03) s.turning = false; if (s.turning) s.yaw += d * Math.min(1, dt * 3.5); } s.grp.rotation.y = s.yaw; }
+    if (s.alive) { const br = Math.sin(t * 1.7 + s.ph); s.mesh.scale.y = s.h * (1 + br * .008); s.mesh.position.y = s.mesh.scale.y / 2 + (s.liftY || 0) + (s.hopY || 0) + (s.walkY || 0);
       let rz = Math.sin(t * .6 + s.ph) * .018 + (s.tilt || 0); if (s.wave > 0) { s.wave -= dt; rz += Math.sin(s.wave * 14) * .07; } s.mesh.rotation.z = rz; }
   }
 }

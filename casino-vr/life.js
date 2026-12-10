@@ -43,7 +43,7 @@ const _pp = new THREE.Vector3();
 onFrame((dt, t) => {
   globalCool = Math.max(0, globalCool - dt);
   for (const p of PEOPLE) {
-    p.cool = Math.max(0, p.cool - dt); if (p.hop > 0) { p.hop -= dt; p.s.liftY = Math.abs(Math.sin(t * 11)) * .08; } else if (p.s.liftY && !p.lock) p.s.liftY = 0;
+    p.cool = Math.max(0, p.cool - dt); if (p.hop > 0) { p.hop -= dt; p.s.hopY = Math.abs(Math.sin(t * 11)) * .08; } else p.s.hopY = 0;
     if (!visibleNow(p.s.grp)) { p.near = false; continue; }
     p.s.grp.getWorldPosition(_pp); const d = Math.hypot(_pp.x - camW.x, _pp.z - camW.z), near = d < (p.opt.r || 1.9);
     if (near && !p.near && p.cool === 0 && globalCool === 0 && !p.opt.quiet) { p.cool = 75; globalCool = 6; greet(p); }
@@ -58,18 +58,18 @@ export function visibleNow(o) { while (o) { if (!o.visible) return false; o = o.
 const RING = 7.4;
 const kids = ['cayden', 'kaylee', 'kane', 'quin'].filter(c => c !== me());
 const ROAM = kids.map((c, i) => { const a = i / kids.length * Math.PI * 2 + .3; const s = standee(WORLD, c, hOf(c), Math.sin(a) * RING, Math.cos(a) * RING); const p = person(s, c); return { s, p, a, ta: a, wait: rnd(1, 6) }; });
-// a couple of grown-ups wander too
-for (const [c, a0] of [['tawni', 2.6], ['imogen', 4.4]]) { if (c === me()) continue; const s = standee(WORLD, c, hOf(c), Math.sin(a0) * RING, Math.cos(a0) * RING); const p = person(s, c); ROAM.push({ s, p, a: a0, ta: a0, wait: rnd(4, 10), slow: true }); }
+export const KIDS = ROAM;
 onFrame((dt, t) => {
   for (const r of ROAM) {
     if (r.wait > 0) { r.wait -= dt; if (r.wait <= 0) r.ta = r.a + rnd(.5, 1.6) * (Math.random() < .5 ? -1 : 1); continue; }
-    const d = r.ta - r.a, sp = (r.slow ? .1 : .16) * dt; if (Math.abs(d) < sp) { r.a = r.ta; r.wait = rnd(3, 9); r.s.liftY = 0; continue; }
+    const d = r.ta - r.a, sp = (r.slow ? .1 : .16) * dt; if (Math.abs(d) < sp) { r.a = r.ta; r.wait = rnd(3, 9); r.s.walkY = 0; continue; }
     if (r.p.near) continue; // stop to chat when you're close
-    r.a += Math.sign(d) * sp; r.s.grp.position.set(Math.sin(r.a) * RING, 0, Math.cos(r.a) * RING); r.s.liftY = Math.abs(Math.sin(t * (r.slow ? 6 : 9) + r.a * 5)) * .04;
+    r.a += Math.sign(d) * sp; r.s.grp.position.set(Math.sin(r.a) * RING, 0, Math.cos(r.a) * RING); r.s.walkY = Math.abs(Math.sin(t * (r.slow ? 6 : 9) + r.a * 5)) * .04;
   }
 });
 
 // ---------------- Garry and Mezzi follow you everywhere ----------------
+export const FLAGS = { dogsAway: false };
 export const DOGS = [['garry', .62, 1], ['mezzi', .68, -1]].map(([c, h, side]) => { const s = standee(WORLD, c, h, side, 1); s.grp.userData.area = '*'; const d = { c, s, side, vx: 0, vz: 0, beg: 0, mode: 'follow', run: 0 }; d.p = person(s, c, { quiet: true, r: 1.2, onTouch: (p, src) => petDog(d, src) }); return d; });
 WORLD.children.forEach(o => { if (DOGS.some(d => d.s.grp === o)) o.userData.area = '*'; });
 const NAME = { garry: 'Garry', mezzi: 'Mezzi' };
@@ -82,7 +82,7 @@ let begT = rnd(30, 50), lastChips = SAVE.chips;
 CHIP_LISTENERS.push(() => { if (SAVE.chips > lastChips + 4) { const d = pick(DOGS); d.p.hop = 1.2; setTimeout(() => playClip(pick(['bark1', 'bark2', 'bark3']), .7), 300); } lastChips = SAVE.chips; });
 const _f = new THREE.Vector3();
 onFrame((dt, t) => {
-  const hide = !!(AREAS[RIG.area] && AREAS[RIG.area].noDogs) || RIG.lock;
+  const hide = !!(AREAS[RIG.area] && AREAS[RIG.area].noDogs) || RIG.lock || FLAGS.dogsAway;
   const pw = playerW(), fw = playerFwdW(), rt = new THREE.Vector3(-fw.z, 0, fw.x);
   begT -= dt; if (begT <= 0 && !hide) { begT = rnd(45, 80); const d = pick(DOGS); if (d.mode === 'follow') { d.beg = 14; say(d.c + '_beg', NAME[d.c], d.c === 'garry' ? 'Treat? Did someone say treat?' : "I'm a very good boy. Very good.", { ifQuiet: true }); } }
   for (const d of DOGS) {
@@ -93,10 +93,12 @@ onFrame((dt, t) => {
     else { const ah = renderer.xr.isPresenting ? .35 : 1.6, sd = renderer.xr.isPresenting ? .85 : 1.0; tx = pw.x + rt.x * d.side * sd + fw.x * ah; tz = pw.z + rt.z * d.side * sd + fw.z * ah; }
     const g = d.s.grp.position, dx = tx - g.x, dz = tz - g.z, dist = Math.hypot(dx, dz);
     if (dist > 6 && d.mode === 'follow') { g.x = tx - dx / dist * 1.5; g.z = tz - dz / dist * 1.5; continue; } // catch up after a jump
-    const sp = d.mode === 'fetch' ? 4.2 : d.mode === 'return' ? 3 : clamp(dist * 1.6, 0, 3);
-    if (dist > .15) { g.x += dx / dist * Math.min(dist, sp * dt); g.z += dz / dist * Math.min(dist, sp * dt); d.s.liftY = (d.p.hop > 0 ? d.s.liftY : 0) + (sp > .3 ? Math.abs(Math.sin(t * 13 + d.side)) * .05 : 0); }
+    // settle down instead of shuffling every time you turn your head: only start walking once you are a step away
+    if (d.mode === 'follow') { if (d.moving && dist < .2) d.moving = false; else if (!d.moving && dist > (d.beg > 0 ? .4 : .95)) d.moving = true; if (!d.moving) { d.s.walkY = 0; if (d.beg > 0) d.s.tilt = Math.sin(t * 9) * .06; else d.s.tilt = 0; continue; } }
+    const sp = d.mode === 'fetch' ? 4.2 : d.mode === 'return' ? 3 : clamp(.6 + dist * 1.4, 0, 3);
+    if (dist > .15) { g.x += dx / dist * Math.min(dist, sp * dt); g.z += dz / dist * Math.min(dist, sp * dt); d.s.walkY = sp > .3 ? Math.abs(Math.sin(t * 13 + d.side)) * .05 : 0; }
     else if (d.mode === 'fetch') fetchGot(d); else if (d.mode === 'return') fetchBack(d);
-    if (d.beg > 0) d.s.tilt = Math.sin(t * 9) * .06;
+    d.s.tilt = d.beg > 0 ? Math.sin(t * 9) * .06 : 0;
   }
   fetchTick(dt, t, pw, fw);
 });
@@ -106,22 +108,20 @@ const ball = new THREE.Mesh(new THREE.SphereGeometry(.045, 16, 12), new THREE.Me
 const ballV = new THREE.Vector3(); let ballMode = 'offer', heldBy = null; const GARRY = DOGS[0];
 ball.userData.click = (hit, src) => { if (!renderer.xr.isPresenting) throwBall(playerFwdW().multiplyScalar(rnd(5, 7)).add(new THREE.Vector3(0, 3, 0))); };
 PICK.push(ball);
-GRABS.push({ mesh: ball, near: p => ball.visible && ballMode !== 'fly' && ball.getWorldPosition(new THREE.Vector3()).distanceTo(p) < .16, can: () => ballMode === 'offer' || ballMode === 'floor',
+GRABS.push({ mesh: ball, near: p => ball.visible && ballMode !== 'fly' && ball.getWorldPosition(new THREE.Vector3()).distanceTo(p) < .2, can: () => ballMode === 'offer' || ballMode === 'floor',
   grab: H => { heldBy = H; ballMode = 'held'; }, hold: (H, posW) => { ball.position.copy(WORLD.worldToLocal(posW.clone())); },
   release: (H, velW) => { heldBy = null; const v = velW.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), RIG.yaw); if (v.length() < .8) { ballMode = 'floor'; ballV.set(0, 0, 0); return; } throwBall(v.multiplyScalar(1.6)); } });
 function throwBall(v) { ballMode = 'fly'; ballV.copy(v); sfx('whoosh'); GARRY.mode = 'wait'; GARRY.p.hop = .6; playClip('bark1', .6); }
 function fetchGot(d) { d.mode = 'return'; ballMode = 'carry'; sfx('tap', .5); }
 function fetchBack(d) { d.mode = 'follow'; ballMode = 'offer'; VRS.fetches++; saveVR(); d.p.hop = 1.2; if (VRS.fetches % 3 === 1) say('garry_fetch', 'Garry', 'Again! Again! Throw it again!', { ifQuiet: true }); }
 function fetchTick(dt, t, pw, fw) {
-  const hide = !!(AREAS[RIG.area] && AREAS[RIG.area].noDogs) || RIG.lock; ball.visible = !hide; if (hide) return;
+  const hide = !!(AREAS[RIG.area] && AREAS[RIG.area].noDogs) || RIG.lock || FLAGS.dogsAway; ball.visible = !hide; if (hide) return;
   if (ballMode === 'fly') { ballV.y -= 9.8 * dt; ball.position.addScaledVector(ballV, dt); if (ball.position.y < .045) { ball.position.y = .045; ballV.y *= -.45; ballV.x *= .7; ballV.z *= .7; sfx('tap', .3);
       if (Math.abs(ballV.y) < .5) { ballMode = 'ground'; GARRY.mode = 'fetch'; GARRY.tx = ball.position.x; GARRY.tz = ball.position.z; say('garry_got', 'Garry', 'Got it! Got it!', { ifQuiet: true }); } }
     const A = AREAS[RIG.area], r = Math.hypot(ball.position.x - A.cx, ball.position.z - A.cz); if (r > A.r + .5) { ball.position.x = A.cx + (ball.position.x - A.cx) * (A.r + .5) / r; ball.position.z = A.cz + (ball.position.z - A.cz) * (A.r + .5) / r; ballV.x *= -.5; ballV.z *= -.5; } }
   else if (ballMode === 'carry') { const g = GARRY.s.grp.position; ball.position.set(g.x, .42, g.z); GARRY.tx = pw.x + fw.x * .6; GARRY.tz = pw.z + fw.z * .6; }
-  else if (ballMode === 'offer' && !renderer.xr.isPresenting) { const g = GARRY.s.grp.position; ball.position.set(g.x + .25, .045, g.z + .1); }
-  else if (ballMode === 'offer') { // Garry holds it up for you, just in front of your left hand
-    const rt = new THREE.Vector3(-fw.z, 0, fw.x), tgt = new THREE.Vector3(pw.x + fw.x * .45 - rt.x * .3, Math.max(.75, pw.y - .55) + Math.sin(t * 3) * .02, pw.z + fw.z * .45 - rt.z * .3);
-    if (ball.position.distanceTo(tgt) > 4) ball.position.copy(tgt); else ball.position.lerp(tgt, Math.min(1, dt * 3)); }
+  else if (ballMode === 'offer') { const g = GARRY.s.grp.position; 
+    const vr = renderer.xr.isPresenting, tgt = new THREE.Vector3(g.x + (vr ? .12 : .22), vr ? .46 : .045, g.z + .12); /* in VR Garry holds it up in his mouth */ if (ball.position.distanceTo(tgt) > 1) ball.position.copy(tgt); else ball.position.lerp(tgt, Math.min(1, dt * 6)); }
   else if (ballMode === 'floor') { ball.position.y = Math.max(.045, ball.position.y - dt * 2); if (pw.distanceTo(ball.position) > 3) { GARRY.mode = 'fetch'; GARRY.tx = ball.position.x; GARRY.tz = ball.position.z; ballMode = 'ground'; } }
 }
 
@@ -146,7 +146,8 @@ const hop = (() => { const [c, g] = mkCanvas(512, 160); g.fillStyle = '#4b2a6a';
 const ride = { on: false, t: 0 }; let myChair = null, nanChair = null, nanS = null;
 function startRide() { if (ride.on) return; ride.on = true; ride.t = 0; RIG.lock = true; parked.visible = false; hop.visible = false; say('mom_ride', 'Nanna', 'Hop in, dear! Hold on to your trapper hat!', { now: true }); sfx('whoosh');
   if (!myChair) { myChair = chairMesh('#4b2a6a'); WORLD.add(myChair); nanChair = chairMesh('#6a2a4b'); WORLD.add(nanChair); nanS = standee(nanChair, 'mom', 1.2, 0, .05, { y: .5 }); }
-  myChair.visible = nanChair.visible = true; }
+  myChair.visible = nanChair.visible = true; hiddenNan = PEOPLE.filter(p => p.c === 'mom' && p.s.grp.visible); hiddenNan.forEach(p => p.s.grp.visible = false); } // Nanna rides with you, so she leaves her slot machine
+let hiddenNan = [];
 const RIDE_T = 42;
 onFrame((dt, t) => {
   if (myChair) myChair.userData.glow.material.opacity = .5 + Math.sin(t * 8) * .2;
@@ -156,7 +157,7 @@ onFrame((dt, t) => {
   RIG.y = y; setRig(x, z, yaw); myChair.position.set(x, y - .05, z); myChair.rotation.y = yaw;
   const na = a - .14; nanChair.position.set(Math.sin(na) * (r - .3), y + Math.sin(ride.t * 2) * .05, Math.cos(na) * (r - .3)); nanChair.rotation.y = yaw;
   if (ride.t > 8 && !ride.w1) { ride.w1 = 1; say('l_mom_whee', 'Nanna', 'Wheeeee!'); }
-  if (ride.t > RIDE_T) { ride.on = false; ride.w1 = 0; RIG.y = 0; myChair.visible = nanChair.visible = false; parked.visible = hop.visible = true; say('mom_ride_end', 'Nanna', 'Now, where did I leave my slot machine?'); goStation('hover'); }
+  if (ride.t > RIDE_T) { ride.on = false; ride.w1 = 0; RIG.y = 0; myChair.visible = nanChair.visible = false; parked.visible = hop.visible = true; hiddenNan.forEach(p => p.s.grp.visible = true); hiddenNan = []; say('mom_ride_end', 'Nanna', 'Now, where did I leave my slot machine?'); goStation('hover'); }
 });
 hc.onEnter = () => say('mom_ride', 'Nanna', 'Hop in, dear! Hold on to your trapper hat!', { ifQuiet: true });
 

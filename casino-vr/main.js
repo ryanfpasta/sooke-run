@@ -5,7 +5,7 @@ import { NET, host, join } from './net.js';
 import './roulette.js';
 import './blackjack.js';
 import './slots.js';
-import './life.js';
+import { PEOPLE } from './life.js';
 import './buffet.js';
 import './photo.js';
 import { place, openMenu, PLACES } from './menu.js';
@@ -35,4 +35,4 @@ if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSuppo
 else { bVR.textContent = 'VR not available here'; $('vrnote').textContent = 'This browser has no WebXR. Play on this screen, or open this page in the Meta Quest browser.'; }
 $('home').onclick = e => { e.preventDefault(); import('./craps.js').then(m => m.leaveAll()); };
 goStation('craps', true); startLoop();
-if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { begin, goStation, RIG, NET, camera, THREE, openMenu, STATIONS });
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { begin, goStation, RIG, NET, camera, THREE, openMenu, STATIONS, renderer, PEOPLE });

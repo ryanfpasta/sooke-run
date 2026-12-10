@@ -1,6 +1,6 @@
 // Roulette with the TRAPPER HAT pocket. Same bets and payouts as the 2D game. Flick the wheel to spin it.
 import { THREE, rnd, clamp, pick, SANS, SAVE, addChips, toast, UI, refillIfBroke, sfx, say, mkCanvas, canvasTex, rr, MAT, box, standee, station, PICK, GRABS, confetti, pop, pulseAll, pulsePattern, onFrame, KEYS, BUTTONS, RIG, me } from './core.js';
-import { makeBoard, railButton, btnText, chipButton, chipStack, DEN, BOARDS, LEAVERS, BTNS, redraw } from './craps.js';
+import { makeBoard, railButton, btnText, chipButton, chipStack, DEN, BOARDS, LEAVERS, BTNS, redraw, hoverMarks } from './craps.js';
 import { crowd } from './family.js';
 import { send, onNet } from './net.js';
 
@@ -22,7 +22,7 @@ function betWins(k, p) {
   if (p === 0 || p === 'H') return 0; if (k === 'red') return REDS.has(p) ? 2 : 0; if (k === 'black') return !REDS.has(p) ? 2 : 0;
   if (k === 'odd') return p % 2 ? 2 : 0; if (k === 'even') return p % 2 ? 0 : 2; if (k === 'low') return p <= 18 ? 2 : 0; if (k === 'high') return p >= 19 ? 2 : 0;
   if (k[0] === 'd') return Math.ceil(p / 12) === +k[1] ? 3 : 0; if (k.startsWith('col')) return (p % 3 || 3) === +k[3] ? 3 : 0; return 0; }
-const RO = { bets: {}, denom: 25, busy: false, take: false, hist: [], msg: '', staked: 0 };
+const RO = { bets: {}, denom: 25, busy: false, take: false, hist: [], msg: '', staked: 0, last: {}, fam: [] };
 const betTotal = () => Object.values(RO.bets).reduce((a, b) => a + b, 0);
 
 // ---- layout (canvas) ----
@@ -47,14 +47,17 @@ function keyAt(px, py) { for (const h of HOT) if (px >= h.x && px <= h.x + h.w &
 function spot(k) { const h = HOT.find(o => o.k === k); if (h) return [h.cx, h.cy]; const [x, y, w, hh] = REG[k]; return [x + w / 2, y + hh / 2]; }
 const keyOfHit = hit => keyAt(...toCanvas(T.worldToLocal(hit.point.clone())));
 const HOVER = {}; let dirtyFelt = true, dirtyChips = true;
-felt.userData.hover = (hit, src) => { const k = hit ? keyOfHit(hit) : null; if (HOVER[src] !== k) { HOVER[src] = k; dirtyFelt = true; } };
+const HL = hoverMarks(T, FY + .002);
+function showHL(src) { const k = HOVER[src]; if (!k || RO.busy) return HL(src, null); const h = HOT.find(o => o.k === k);
+  const [x, y, w, hh] = h ? [h.cx - 30, h.cy - 30, 60, 60] : REG[k], a = toLocal(x, y), b = toLocal(x + w, y + hh); HL(src, [a.x, a.z, b.x, b.z]); }
+felt.userData.hover = (hit, src) => { const k = hit ? keyOfHit(hit) : null; if (HOVER[src] !== k) { HOVER[src] = k; showHL(src); } };
 felt.userData.click = hit => bet(keyOfHit(hit));
 const label = k => k === 'hat' ? 'Trapper Hat' : k[0] === 'n' ? k.slice(1) : k;
 function bet(k) { if (!k) return; if (RO.busy) { toast('No more bets! Wait for the ball.'); sfx('back'); return; }
   if (RO.take) { if (!RO.bets[k]) { toast('No chips there to take back'); return; } const v = Math.min(RO.denom, RO.bets[k]); RO.bets[k] -= v; if (!RO.bets[k]) delete RO.bets[k]; addChips(v); }
-  else { if (SAVE.chips < RO.denom) { if (!refillIfBroke()) toast('Not enough chips for that chip. Pick a smaller one.'); return; } addChips(-RO.denom); RO.bets[k] = (RO.bets[k] || 0) + RO.denom; RO.msg = ''; }
+  else { if (SAVE.chips < RO.denom) { if (!refillIfBroke()) toast('Not enough chips for that chip. Pick a smaller one.'); return; } addChips(-RO.denom); RO.bets[k] = (RO.bets[k] || 0) + RO.denom; RO.msg = ''; dolly.visible = false; }
   sfx('chip'); pulseAll(.15, 15); dirtyChips = dirtyFelt = true; UI.dirty = true; }
-function drawFelt() { dirtyFelt = false; const g = FG, hov = new Set(Object.values(HOVER).filter(Boolean));
+function drawFelt() { dirtyFelt = false; const g = FG, hov = new Set();
   g.fillStyle = '#0f6a37'; g.fillRect(0, 0, CW, CH); g.textAlign = 'center'; g.textBaseline = 'middle';
   const cell = (k, fill, txt, size = 58, col = '#fff') => { const [x, y, w, h] = REG[k]; g.fillStyle = fill; g.fillRect(x, y, w, h); if (hov.has(k)) { g.fillStyle = 'rgba(255,213,74,.35)'; g.fillRect(x, y, w, h); } g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(x, y, w, h); g.fillStyle = col; g.font = `900 ${size}px ${SANS}`; g.fillText(txt, x + w / 2, y + h / 2 + 3); };
   for (let n = 1; n <= 36; n++) cell('n' + n, REDS.has(n) ? '#b81d2a' : '#151515', String(n));
@@ -66,6 +69,29 @@ function drawFelt() { dirtyFelt = false; const g = FG, hov = new Set(Object.valu
   g.fillStyle = '#e8c35a'; g.font = `900 44px ${SANS}`; g.fillText('flick the wheel to spin', 1450, 760); g.font = `700 30px ${SANS}`; g.fillText('or press SPIN', 1450, 805);
   ft.needsUpdate = true; }
 const CHIPS = new THREE.Group(); T.add(CHIPS);
+// the dolly: the dealer's marker on the winning number
+const dolly = new THREE.Group(); { const b = new THREE.Mesh(new THREE.CylinderGeometry(.018, .022, .05, 16), MAT.gold); b.position.y = .025; dolly.add(b); const t = new THREE.Mesh(new THREE.SphereGeometry(.022, 16, 12), new THREE.MeshPhongMaterial({ color: '#fff', shininess: 90 })); t.position.y = .06; dolly.add(t); }
+dolly.visible = false; T.add(dolly);
+// family bets with their own coloured roulette chips (like a real table: every player has a colour)
+const FAMC = { leanne: '#8b3fd9', jamie: '#19a7a0' }, famGeo = new THREE.CylinderGeometry(.026, .026, .006, 20), FAMCH = new THREE.Group(); T.add(FAMCH);
+const famMat = {}; for (const c in FAMC) famMat[c] = new THREE.MeshPhongMaterial({ color: FAMC[c], shininess: 50 });
+const FAMBETS = { leanne: () => pick([['n17', 2], ['red', 4], ['n17', 2], ['d2', 3], ['gsp:17-20', 2]]), jamie: () => pick([['hat', 2], ['black', 4], ['d1', 3], ['n9', 2], ['odd', 3]]) };
+function famBet() { RO.fam = []; while (FAMCH.children.length) FAMCH.remove(FAMCH.children[0]);
+  for (const p of CROWD.people) { const f = FAMBETS[p.c]; if (!f) continue; const [k, n] = f(); RO.fam.push({ c: p.c, k, n, p }); const [px, py] = spot(k), at = toLocal(px + (p.c === 'leanne' ? -22 : 22), py - 22);
+    for (let i = 0; i < n; i++) { const m = new THREE.Mesh(famGeo, famMat[p.c]); m.position.set(at.x, FY + .003 + i * .0062, at.z); FAMCH.add(m); } } }
+// the marquee: last results down a lit tower, with hot and cold numbers, like the real ones
+const [mqC, MQ] = mkCanvas(512, 1024), mqT = canvasTex(mqC);
+{ const m = new THREE.Mesh(new THREE.PlaneGeometry(.42, .84), new THREE.MeshBasicMaterial({ map: mqT })); m.position.set(-.35, 1.72, -.92); T.add(m);
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(.46, .88, .05), MAT.gold); fr.position.z = -.03; m.add(fr); const pole = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .5), MAT.gold); pole.position.set(0, -.6, -.05); m.add(pole); }
+const ALL = []; // longer history for hot and cold
+function drawMarquee() { const g = MQ; g.fillStyle = '#12060c'; g.fillRect(0, 0, 512, 1024); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#ffd54a'; g.font = `900 52px ${SANS}`; g.fillText('LAST 12', 256, 50);
+  RO.hist.slice(0, 12).forEach((p, i) => { const col = p === 'H' ? '#c98a3a' : p === 0 ? '#1fae4a' : REDS.has(p) ? '#e0303e' : '#eee'; const x = p === 'H' || p === 0 ? 256 : REDS.has(p) ? 150 : 362, y = 115 + i * 58;
+    if (i === 0) { g.fillStyle = 'rgba(255,213,74,.2)'; g.fillRect(20, y - 27, 472, 54); } g.fillStyle = col; g.font = `900 ${i === 0 ? 54 : 46}px ${SANS}`; g.fillText(p === 'H' ? 'HAT' : String(p), x, y); });
+  const cnt = {}; for (const p of ALL) cnt[p] = (cnt[p] || 0) + 1; const hot = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 3), cold = [...Array(37).keys()].filter(n => !cnt[n]).slice(0, 3);
+  g.fillStyle = '#ff7a3a'; g.font = `800 36px ${SANS}`; g.fillText('HOT  ' + (hot.length ? hot.map(h => h === 'H' ? 'HAT' : h).join(' · ') : '-'), 256, 845);
+  g.fillStyle = '#7fd3ff'; g.fillText('COLD  ' + (ALL.length ? cold.join(' · ') : '-'), 256, 905); g.fillStyle = '#bba'; g.font = `600 26px ${SANS}`; g.fillText(`last ${ALL.length} spins`, 256, 965); mqT.needsUpdate = true; }
+drawMarquee();
 function rebuildChips() { dirtyChips = false; while (CHIPS.children.length) CHIPS.remove(CHIPS.children[0]); for (const k in RO.bets) chipStack(CHIPS, RO.bets[k], toLocal(...spot(k))); }
 
 // ---- the wheel ----
@@ -88,7 +114,7 @@ const wheelPick = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .14, 24), 
 wheelPick.userData.click = () => {};
 function ballPos(phi, r, y) { ball.position.set(WC.x + Math.cos(phi) * r, y, WC.z - Math.sin(phi) * r); }
 function startSpin(w0, res, rel0, T0, remote) {
-  const tot = betTotal(); RO.staked = tot; if (tot) addChips(-tot); RO.busy = true; RO.take = false; dirtyFelt = true; BTNS.forEach(redraw);
+  const tot = betTotal(); RO.staked = tot; RO.last = { ...RO.bets }; dolly.visible = false; famBet(); RO.busy = true; for (const k in HOVER) showHL(k); RO.take = false; dirtyFelt = true; BTNS.forEach(redraw);
   const idx = WHEEL.indexOf(res); const Tt = T0; const turns = Math.max(3, Math.round(Tt * 1.1));
   let target = idx * STEP; const dir = w0 > 0 ? -1 : 1; let S = target - rel0; S = ((S % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); if (dir < 0) S -= 2 * Math.PI; S += dir * turns * 2 * Math.PI;
   W.spin = { t: 0, T: Tt, a0: W.a, w0, rel0, S, res, idx, lastTick: 0 }; W.w = 0; sfx('whoosh'); say('croup_nomore', 'Croupier Bot', 'No more bets!', { now: true }); pulseAll(.5, 60);
@@ -97,13 +123,22 @@ function spin(w0) { if (RO.busy || W.spin) return; if (!betTotal()) { toast('Pla
   const res = WHEEL[Math.floor(Math.random() * WHEEL.length)], rel0 = rnd(0, Math.PI * 2), Tt = clamp(5 + Math.abs(w0) * .3, 5.5, 9); startSpin(w0, res, rel0, Tt, false); }
 onNet('ro_spin', m => { if (W.spin) return; startSpin(m.w0, m.res, m.rel0, m.T, true); });
 function finish() { const p = W.spin.res, tot = RO.staked; let ret = 0; for (const k in RO.bets) ret += RO.bets[k] * betWins(k, p);
-  RO.hist.unshift(p); if (RO.hist.length > 10) RO.hist.pop(); const name = p === 'H' ? 'TRAPPER HAT' : p === 0 ? '0 GREEN' : `${p} ${REDS.has(p) ? 'RED' : 'BLACK'}`;
+  RO.hist.unshift(p); if (RO.hist.length > 12) RO.hist.pop(); ALL.unshift(p); if (ALL.length > 60) ALL.pop(); drawMarquee();
+  { const k = p === 'H' ? 'hat' : 'n' + p, [px, py] = spot(k); dolly.position.copy(toLocal(px, py)); dolly.visible = true; }
+  famResult(p); const name = p === 'H' ? 'TRAPPER HAT' : p === 0 ? '0 GREEN' : `${p} ${REDS.has(p) ? 'RED' : 'BLACK'}`;
   if (p === 'H') { if (RO.bets.hat) { say('croup_hatwin', 'Croupier Bot', 'Trapper hat! Big, big winner!', { now: true }); pop(T, 'TRAPPER HAT!', 0, 1.4, -.2, 1.9, 3); } else { say('croup_hat', 'Croupier Bot', 'Trapper hat! The house wins!', { now: true }); if (me() === 'stef') say('stef_hat', 'Stef', 'Is everything on this planet a trapper hat?'); } }
   else if (p === 0) say('croup_zero', 'Croupier Bot', 'Zero! Green!', { now: true }); else say(REDS.has(p) ? 'croup_red' : 'croup_black', 'Croupier Bot', REDS.has(p) ? 'Red!' : 'Black!', { now: true });
   pop(T, p === 'H' ? 'HAT' : String(p), WC.x, 1.25, WC.z, .5, 2.4, p === 'H' ? '#ffe08a' : p === 0 ? '#5aff8a' : REDS.has(p) ? '#ff6b6b' : '#ffffff');
   if (ret > 0) { addChips(ret); sfx(ret >= tot * 5 ? 'big' : 'win'); if (p !== 'H') say('croup_win', 'Croupier Bot', 'We have a winner!'); RO.msg = `${name}  ·  You win ${ret} chips!`; pulsePattern([[.5, 60, 0], [.8, 80, 130], [1, 120, 280]]); CROWD.cheer(ret >= tot * 5); confetti(T.localToWorld(new THREE.Vector3(.3, 1.1, 0)), 80); }
   else if (tot) { sfx('lose'); if (p !== 'H' && Math.random() < .5) say('croup_lose', 'Croupier Bot', 'Better luck next spin!'); RO.msg = `${name}  ·  No win this time`; CROWD.groan(); } else RO.msg = name;
   RO.bets = {}; RO.busy = false; dirtyChips = dirtyFelt = true; UI.dirty = true; if (!betTotal()) refillIfBroke(); }
+const FAMWIN = { leanne: ['ro_leanne_win', 'Leanne', 'Get in! I won, love!'], jamie: ['ro_jamie_win', 'Jamie', 'Woo hoo! I won!'] }, FAMLOSE = { leanne: ['ro_leanne_lose', 'Leanne', 'Oh, go on then.'], jamie: ['ro_jamie_lose', 'Jamie', 'Next time!'] };
+function famResult(p) { let i = 0; for (const f of RO.fam) { const w = betWins(f.k, p) > 0; setTimeout(() => { const L = (w ? FAMWIN : FAMLOSE)[f.c]; if (w) { f.p.hop = 1.6; say(L[0], L[1], L[2]); } else { f.p.slump = 1.2; if (Math.random() < .3) say(L[0], L[1], L[2], { ifQuiet: true }); } }, 1600 + 900 * i++); }
+  setTimeout(() => { while (FAMCH.children.length) FAMCH.remove(FAMCH.children[0]); }, 4500); }
+function repeatBets() { if (RO.busy) return; const need = Object.values(RO.last).reduce((a, b) => a + b, 0); if (!need) { toast('No bets from last spin to repeat'); return; }
+  if (SAVE.chips < need) { toast(`Repeat needs ${need} chips`); sfx('back'); return; } addChips(-need); for (const k in RO.last) RO.bets[k] = (RO.bets[k] || 0) + RO.last[k]; dolly.visible = false; sfx('chip'); dirtyChips = true; UI.dirty = true; }
+function doubleBets() { if (RO.busy) return; const b = betTotal(); if (!b) { toast('Place some bets first'); return; } if (SAVE.chips < b) { toast(`Doubling needs ${b} more chips`); sfx('back'); return; }
+  addChips(-b); for (const k in RO.bets) RO.bets[k] *= 2; sfx('chip'); dirtyChips = true; UI.dirty = true; }
 // flick it: grab the wheel near its rim and swipe
 GRABS.push({ mesh: wheelPick, near: pW => { const l = T.worldToLocal(pW.clone()); return Math.hypot(l.x - WC.x, l.z - WC.z) < .42 && Math.abs(l.y - FY - .05) < .14; },
   can: () => !W.spin, why: () => toast('The ball is rolling!'),
@@ -128,14 +163,15 @@ onFrame((dt, t) => {
 
 // ---- people, board, buttons ----
 standee(T, 'croupier', 1.1, WC.x, -.8, { y: .5 });
-const CROWD = crowd(st, [[HX + .35, -.3], [HX + .35, .45], [-HX - .35, .5], [1.0, 1.35], [-1.0, 1.35]], { hfX: .6, hfZ: .85 });
+const CROWD = crowd(st, [[HX + .35, -.3], [1.0, 1.35]], { who: ['leanne', 'jamie'], hfX: .6, hfZ: .85 });
 BOARDS.push(makeBoard(T, .95, 1.45, -.95, -.15, 'TRAPPER HAT ROULETTE', () => ({ right: RO.hist.length ? 'Last: ' + (RO.hist[0] === 'H' ? 'HAT' : RO.hist[0]) : '', sub: 'History: ' + RO.hist.slice(0, 8).map(p => p === 'H' ? 'HAT' : p).join(' · '), subR: `Bets: ${betTotal()}`,
   msg: W.spin ? 'No more bets! Watch the ball...' : RO.take ? 'Take back: point at a bet to take chips off' : RO.msg || 'Place bets on the layout, then flick the wheel (or press SPIN)' })));
 const RY2 = RY + .045, RZ = HZ + RAILW / 2 + .005;
 DEN.forEach((d, i) => chipButton(T, d, -.55 + i * .11, RY2, RZ, () => RO.denom, v => { RO.denom = v; }));
-railButton(T, .22, .0, RY2, RZ, btnText('SPIN', 'for me'), () => spin(rnd(5, 8) * (Math.random() < .5 ? 1 : -1)));
-railButton(T, .22, .25, RY2, RZ, btnText(() => RO.take ? 'DONE' : 'TAKE', () => RO.take ? 'taking back' : 'back'), () => { if (RO.busy) return; RO.take = !RO.take; dirtyFelt = true; });
-railButton(T, .22, .5, RY2, RZ, btnText('CLEAR', 'all bets'), () => { if (RO.busy) return; const b = betTotal(); if (b) addChips(b); RO.bets = {}; dirtyChips = true; });
+railButton(T, .2, -.02, RY2, RZ, btnText('SPIN', 'for me'), () => spin(rnd(5, 8) * (Math.random() < .5 ? 1 : -1)));
+railButton(T, .2, .73, RY2, RZ, btnText('REPEAT', 'last bets'), repeatBets); railButton(T, .2, .95, RY2, RZ, btnText('x2', 'double bets'), doubleBets);
+railButton(T, .2, .2, RY2, RZ, btnText(() => RO.take ? 'DONE' : 'TAKE', () => RO.take ? 'taking back' : 'back'), () => { if (RO.busy) return; RO.take = !RO.take; dirtyFelt = true; });
+railButton(T, .2, .42, RY2, RZ, btnText('CLEAR', 'all bets'), () => { if (RO.busy) return; const b = betTotal(); if (b) addChips(b); RO.bets = {}; dirtyChips = true; });
 railButton(T, .3, -.88, RY2, RZ, btnText(() => SAVE.chips.toLocaleString(), 'Freak Chips', '#fff'), () => {});
 LEAVERS.push(() => { if (!RO.busy) { const b = betTotal(); if (b) addChips(b); RO.bets = {}; } });
 st.onEnter = () => say('croup_bets', 'Croupier Bot', 'Place your bets, please!', { ifQuiet: true });

@@ -41,6 +41,8 @@ More to do on the casino floor and behind its doors (press the left Y button, th
 - Crab-Leg Buffet (catch crab legs and lobsters, treats go to the dogs, never chocolate), Photo Booth (the family squeezes in, SAVE downloads it), Nanna's Hover Chair ride, and 8 hidden holocrons that each play a family memory.
 - Doors: Darth Sanchez's gym (saber duel with water breaks and heart-rate checks, plus saber training), the Freakinator Cinema, a Falcon ride over Sooke (Engage Party Drive!), Art Farm drums, a VR London bike ride, a speeder race to the DQ, the Sooke Potholes with Dad and Uncle Jingles, and the kitchen island home base with your saved progress on the fridge.
 - Your progress (holocrons, photos, best scores) is saved in the browser on that headset.
+- The tables play like the real ones. Craps: Pass and Don't Pass, Come and Don't Come, Odds, Place bets, Field, hardways and the one-roll center bets (Any 7, Any Craps, Aces, Ace-Deuce, Yo, Boxcars). Blackjack: Imogen and Tawni play the seats beside you (basic strategy), dealer peeks for blackjack, insurance, double, split, surrender. Roulette: inside and outside bets, a marquee of the last results with hot and cold numbers, the dolly on the winning number, REPEAT and x2, and Leanne and Jamie betting with their own coloured chips. Nanna's Slots: 3 reels x 3 rows, up to 5 paylines, Trapper Hat wild, ducks give free spins.
+- Each family member appears once on the casino floor. The cinema starts a movie as soon as you walk in, with big PLAY, SOUND ON and START OVER buttons in front of your seat.
 Real hand and controller models: WebXR Input Profiles (MIT). Extra music: "Rollin at 5" by Kevin MacLeod (incompetech.com), CC BY 4.0.
 
 ## Credits

@@ -27,38 +27,54 @@ const felt = new THREE.Mesh(new THREE.PlaneGeometry(2 * HX, 2 * HZ), new THREE.M
 const toLocal = (px, py) => new THREE.Vector3(px / CW * 2 * HX - HX, FY, py / CH * 2 * HZ - HZ);
 const toCanvas = v => [(v.x + HX) / (2 * HX) * CW, (v.z + HZ) / (2 * HZ) * CH];
 const NUMS = [4, 5, 6, 8, 9, 10], BX0 = 200, BW = (1848 - 200) / 6;
-const REG = { come: [200, 540, 1648, 140], field: [200, 690, 1648, 140], pass: [200, 840, 1300, 150], odds: [1520, 840, 328, 150] };
+const REG = { come: [200, 540, 1050, 140], dc: [1260, 540, 588, 140], field: [200, 690, 1648, 140], pass: [200, 840, 900, 150], dp: [1110, 840, 400, 150], odds: [1520, 840, 328, 150] };
+// center action along the top: hardways and one-roll proposition bets (stickman's bets)
+const PROPS = [['h4', 'HARD 4', '7 to 1', 7], ['h6', 'HARD 6', '9 to 1', 9], ['h8', 'HARD 8', '9 to 1', 9], ['h10', 'HARD 10', '7 to 1', 7], ['any7', 'ANY 7', '4 to 1', 4],
+  ['anyc', 'ANY CRAPS', '7 to 1', 7], ['p2', 'ACES 2', '30 to 1', 30], ['p3', 'ACE-DEUCE 3', '15 to 1', 15], ['p11', 'YO 11', '15 to 1', 15], ['p12', 'BOXCARS 12', '30 to 1', 30]];
+const PROPPAY = Object.fromEntries(PROPS.map(p => [p[0], p[3]])), PW = (1848 - 200) / 5;
+PROPS.forEach((p, i) => REG[p[0]] = [200 + (i % 5) * PW, 30 + Math.floor(i / 5) * 140, PW, 135]);
 NUMS.forEach((n, i) => REG['pl' + n] = [BX0 + i * BW, 330, BW, 200]);
 const regionAt = (px, py) => { for (const k in REG) { const [x, y, w, h] = REG[k]; if (px >= x && px <= x + w && py >= y && py <= y + h) return k; } return null; };
 const keyOf = hit => regionAt(...toCanvas(T.worldToLocal(hit.point.clone())));
 const HOVER = {}; let dirtyFelt = true;
 felt.userData.click = (hit) => placeBet(keyOf(hit));
-felt.userData.hover = (hit, src) => { const k = hit ? keyOf(hit) : null; if (HOVER[src] !== k) { HOVER[src] = k; dirtyFelt = true; } };
+export function hoverMarks(parent, y) { const [c, g] = mkCanvas(256, 128); g.fillStyle = 'rgba(255,213,74,.22)'; rr(g, 6, 6, 244, 116, 22); g.fill(); g.lineWidth = 10; g.strokeStyle = '#ffd54a'; rr(g, 6, 6, 244, 116, 22); g.stroke();
+  const mat = new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, depthWrite: false }), M = {};
+  return (src, rect) => { let m = M[src]; if (!m) { m = M[src] = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; parent.add(m); }
+    m.visible = !!rect; if (rect) { const [x0, z0, x1, z1] = rect; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.scale.set(Math.abs(x1 - x0), Math.abs(z1 - z0), 1); } }; }
+const HL = hoverMarks(T, FY + .002);
+felt.userData.hover = (hit, src) => { const k = hit ? keyOf(hit) : null; if (HOVER[src] !== k) { HOVER[src] = k; showHL(src); } };
+function showHL(src) { const k = HOVER[src]; if (!k || !canClick(k)) return HL(src, null); const [x, y, w, h] = REG[k], a = toLocal(x, y), b = toLocal(x + w, y + h); HL(src, [a.x, a.z, b.x, b.z]); }
 
 // ---- rules ----
 const ODDS_PAY = { 4: [2, 1], 10: [2, 1], 5: [3, 2], 9: [3, 2], 6: [6, 5], 8: [6, 5] }, ODDS_MAX = { 4: 3, 10: 3, 5: 4, 9: 4, 6: 5, 8: 5 };
 const PLACE_PAY = { 4: [9, 5], 10: [9, 5], 5: [7, 5], 9: [7, 5], 6: [7, 6], 8: [7, 6] };
 export const DEN = [5, 25, 100, 500], CHIPCOL = { 5: '#e8343f', 10: '#2f7bff', 25: '#1fa85a', 50: '#ff8a1f', 100: '#222', 500: '#8b3fd9' };
-const CR = { phase: 'come', point: 0, pass: 0, field: 0, come: 0, odds: 0, cp: { 4: 0, 5: 0, 6: 0, 8: 0, 9: 0, 10: 0 }, pl: { 4: 0, 5: 0, 6: 0, 8: 0, 9: 0, 10: 0 }, denom: 25, streak: 0, msg: '', rolls: 0, take: false };
-const crCP = () => Object.values(CR.cp).reduce((a, b) => a + b, 0), crPL = () => Object.values(CR.pl).reduce((a, b) => a + b, 0);
-const onTable = () => CR.pass + CR.field + CR.come + CR.odds + crCP() + crPL();
+const z6 = () => ({ 4: 0, 5: 0, 6: 0, 8: 0, 9: 0, 10: 0 });
+const CR = { phase: 'come', point: 0, pass: 0, field: 0, come: 0, odds: 0, dp: 0, dc: 0, cp: z6(), dcp: z6(), pl: z6(), pr: Object.fromEntries(PROPS.map(p => [p[0], 0])), denom: 25, streak: 0, msg: '', rolls: 0, take: false };
+const sum = o => Object.values(o).reduce((a, b) => a + b, 0), crCP = () => sum(CR.cp), crPL = () => sum(CR.pl);
+const onTable = () => CR.pass + CR.field + CR.come + CR.odds + CR.dp + CR.dc + crCP() + crPL() + sum(CR.dcp) + sum(CR.pr);
 const busy = () => DICE.state !== 'rest' && DICE.state !== 'held';
 function canClick(k) { if (!k || busy()) return false; const canPass = CR.phase === 'come';
   if (k === 'pass') return CR.take ? !!(CR.pass && canPass) : canPass; if (k === 'come') return CR.take ? !!CR.come : CR.phase === 'point'; if (k === 'field') return CR.take ? !!CR.field : true;
   if (k === 'odds') { const oMax = CR.point ? CR.pass * ODDS_MAX[CR.point] : 0; return CR.take ? !!CR.odds : !!(CR.phase === 'point' && CR.pass && CR.odds < oMax); }
+  if (k === 'dp') return CR.take ? !!CR.dp : canPass; if (k === 'dc') return CR.take ? !!CR.dc : CR.phase === 'point';
+  if (k in CR.pr) return CR.take ? !!CR.pr[k] : true;
   if (k.startsWith('pl')) return CR.take ? !!CR.pl[+k.slice(2)] : true; return false; }
 function why(k) { if (busy()) return 'Wait for the dice to stop'; if (CR.take) return 'No chips there to take back';
   if (k === 'pass') return 'The Pass Line is locked while the point is on. Try Odds, Come or Place bets.'; if (k === 'come') return 'The Come box opens once the point is on';
+  if (k === 'dp') return "Don't Pass bets go down before the come-out roll"; if (k === 'dc') return "The Don't Come box opens once the point is on";
   if (k === 'odds') return CR.point ? (CR.pass ? `Odds are at the ${ODDS_MAX[CR.point]}x max` : 'Odds need a Pass Line bet') : 'Odds open once the point is on'; return ''; }
-const canTakeAny = () => !!(CR.field || CR.come || CR.odds || crPL() || (CR.pass && CR.phase === 'come'));
+const canTakeAny = () => !!(CR.field || CR.come || CR.odds || CR.dp || CR.dc || crPL() || sum(CR.pr) || (CR.pass && CR.phase === 'come'));
 function placeBet(k) {
   if (!k) return; if (!canClick(k)) { const w = why(k); if (w) toast(w); sfx('back'); return; }
   const take = (o, key) => { const v = Math.min(CR.denom, o[key]); o[key] -= v; addChips(v); };
   const need = a => { if (SAVE.chips >= a) return true; toast('Not enough chips for that chip. Pick a smaller one.'); sfx('back'); return false; };
   if (k.startsWith('pl')) { const n = +k.slice(2); if (CR.take) take(CR.pl, n); else { if (!need(CR.denom)) return; addChips(-CR.denom); CR.pl[n] += CR.denom; if (CR.phase === 'come') toast('Place bets are off on the come-out roll. They work once the point is on.'); } }
+  else if (k in CR.pr) { if (CR.take) take(CR.pr, k); else { if (!need(CR.denom)) return; addChips(-CR.denom); CR.pr[k] += CR.denom; if (k[0] === 'h' && CR.phase === 'come') toast('Hardways are off on the come-out roll. They work once the point is on.'); } }
   else if (k === 'odds') { if (CR.take) take(CR, 'odds'); else { const amt = Math.min(CR.denom, CR.pass * ODDS_MAX[CR.point] - CR.odds); if (!need(amt)) return; addChips(-amt); CR.odds += amt; } }
   else { if (CR.take) take(CR, k); else { if (!need(CR.denom)) return; addChips(-CR.denom); CR[k] += CR.denom; } }
-  sfx('chip'); pulseAll(.15, 15); dirtyChips = dirtyFelt = true; if (CR.take && !canTakeAny()) CR.take = false; UI.dirty = true;
+  sfx('chip'); pulseAll(.15, 15); dirtyChips = dirtyFelt = true; if (CR.take && !canTakeAny()) CR.take = false; UI.dirty = true; for (const k in HOVER) showHL(k);
 }
 function stickCall(d) { const s = d[0] + d[1], hard = d[0] === d[1];
   const id = { 2: 'num_2', 3: 'num_3', 5: 'num_5', 7: 'num_7', 9: 'num_9', 11: 'num_11', 12: 'num_12' }[s] || `num_${s}${hard ? 'h' : 'e'}`;
@@ -66,6 +82,18 @@ function stickCall(d) { const s = d[0] + d[1], hard = d[0] === d[1];
   say(id, 'Stickman Bot', txt, { now: true }); }
 function resolve(d) {
   const s = d[0] + d[1]; let ret = 0, lost = 0; const notes = []; stickCall(d);
+  const hard = d[0] === d[1];
+  // one-roll props
+  for (const k of ['any7', 'anyc', 'p2', 'p3', 'p11', 'p12']) { const v = CR.pr[k]; if (!v) continue; const w = k === 'any7' ? s === 7 : k === 'anyc' ? [2, 3, 12].includes(s) : s === +k.slice(1);
+    if (w) { ret += v * (PROPPAY[k] + 1); notes.push(`${PROPS.find(p => p[0] === k)[1]} pays ${PROPPAY[k]} to 1!`); } else lost += v; CR.pr[k] = 0; }
+  // hardways (off on the come-out): win on the hard number, lose on the easy way or a 7; a winning hardway stays up
+  if (CR.phase === 'point') for (const n of [4, 6, 8, 10]) { const k = 'h' + n, v = CR.pr[k]; if (!v) continue;
+    if (s === n && hard) { const w = v * PROPPAY[k]; ret += w; notes.push(`Hard ${n} pays ${w}!`); } else if (s === n || s === 7) { lost += v; CR.pr[k] = 0; notes.push(`Hard ${n} loses`); } }
+  // don't come bets that already moved to a number: 7 wins, the number loses
+  for (const n in CR.dcp) { const v = CR.dcp[n]; if (!v) continue; if (s === 7) { ret += v * 2; CR.dcp[n] = 0; notes.push(`Don't Come ${n} wins`); } else if (s === +n) { lost += v; CR.dcp[n] = 0; notes.push(`Don't Come ${n} loses`); } }
+  if (CR.dc) { const v = CR.dc; CR.dc = 0; if (s === 2 || s === 3) { ret += v * 2; notes.push("Don't Come wins"); } else if (s === 12) { ret += v; notes.push("Don't Come pushes on 12"); } else if (s === 7 || s === 11) { lost += v; notes.push("Don't Come loses"); } else { CR.dcp[s] += v; notes.push(`Don't Come moves behind the ${s}`); } }
+  if (CR.dp) { if (CR.phase === 'come') { if (s === 2 || s === 3) { ret += CR.dp; notes.push("Don't Pass wins"); } else if (s === 12) notes.push("Don't Pass pushes on 12"); else if (s === 7 || s === 11) { lost += CR.dp; CR.dp = 0; notes.push("Don't Pass loses"); } }
+    else if (s === 7) { ret += CR.dp * 2; CR.dp = 0; notes.push("Don't Pass wins!"); } else if (s === CR.point) { lost += CR.dp; CR.dp = 0; notes.push("Don't Pass loses"); } }
   if (CR.field) { if ([3, 4, 9, 10, 11].includes(s)) { ret += CR.field * 2; notes.push('Field wins'); } else if (s === 2 || s === 12) { ret += CR.field * 3; notes.push('Field pays double'); } else { lost += CR.field; notes.push('Field loses'); } CR.field = 0; }
   for (const n in CR.cp) { const v = CR.cp[n]; if (!v) continue; if (s === +n) { ret += v * 2; CR.cp[n] = 0; notes.push(`Come ${n} wins`); } else if (s === 7) { lost += v; CR.cp[n] = 0; notes.push(`Come ${n} loses`); } }
   if (CR.come) { const v = CR.come; CR.come = 0; if (s === 7 || s === 11) { ret += v * 2; notes.push('Come wins'); } else if (s === 2 || s === 3 || s === 12) { lost += v; notes.push('Come loses'); } else { CR.cp[s] += v; notes.push(`Come bet moves to ${s}`); } }
@@ -108,33 +136,41 @@ const puckOff = toLocal(110, 430); puck.position.copy(puckOff).setY(FY + .007);
 const CHIPS3D = new THREE.Group(); T.add(CHIPS3D); let dirtyChips = true;
 function rebuildChips() { dirtyChips = false; while (CHIPS3D.children.length) CHIPS3D.remove(CHIPS3D.children[0]);
   const S = (a, px, py, off) => a && chipStack(CHIPS3D, a, toLocal(px, py), off);
-  S(CR.pass, 1380, 915); S(CR.odds, 1684, 920); S(CR.field, 1740, 760); S(CR.come, 1740, 610);
-  NUMS.forEach((n, i) => { const bx = BX0 + i * BW; S(CR.pl[n], bx + BW * .72, 475, CR.phase === 'come'); S(CR.cp[n], bx + BW * .28, 475); });
+  S(CR.pass, 1000, 915); S(CR.dp, 1440, 915); S(CR.odds, 1684, 920); S(CR.field, 1740, 760); S(CR.come, 1160, 610); S(CR.dc, 1780, 610);
+  PROPS.forEach(p => { const [x, y, w, h] = REG[p[0]]; S(CR.pr[p[0]], x + 78, y + h / 2, p[0][0] === 'h' && CR.phase === 'come'); });
+  NUMS.forEach((n, i) => { const bx = BX0 + i * BW; S(CR.pl[n], bx + BW * .72, 475, CR.phase === 'come'); S(CR.cp[n], bx + BW * .28, 475); S(CR.dcp[n], bx + BW * .5, 360); });
   puck.material[1] = puck.material[2] = CR.point ? PUCK_ON : PUCK_OFF; puck.material[0].color.set(CR.point ? '#eee' : '#222'); }
 
-function drawFelt() { dirtyFelt = false; const g = FG; const hov = new Set(Object.values(HOVER).filter(k => k && canClick(k)));
+function drawFelt() { dirtyFelt = false; const g = FG;
   const grd = g.createRadialGradient(CW / 2, CH * .55, 100, CW / 2, CH * .55, CW * .7); grd.addColorStop(0, '#148a47'); grd.addColorStop(1, '#0b5a2e'); g.fillStyle = grd; g.fillRect(0, 0, CW, CH);
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.save(); g.globalAlpha = .9; g.font = `900 96px ${SANS}`; g.lineWidth = 10; g.strokeStyle = '#0a3d1f'; g.strokeText('CASINO FREAKINATOR', CW / 2, 130); g.fillStyle = '#e8c35a'; g.fillText('CASINO FREAKINATOR', CW / 2, 130);
-  g.font = `700 34px ${SANS}`; g.fillStyle = '#bfe3c9'; g.fillText('dice must hit the back wall · pretend Freak Chips only', CW / 2, 215); g.restore();
-  g.strokeStyle = '#e8c35a'; g.lineWidth = 6; rr(g, 40, 24, CW - 80, 280, 40); g.stroke();
-  const boxS = (k, fn) => { const [x, y, w, h] = REG[k]; const hv = hov.has(k), th = CR.take && canClick(k);
-    g.fillStyle = hv ? 'rgba(255,213,74,.22)' : th ? 'rgba(255,213,74,.1)' : 'rgba(0,0,0,.08)'; rr(g, x + 4, y + 4, w - 8, h - 8, 18); g.fill();
-    g.lineWidth = hv ? 10 : 5; g.strokeStyle = hv ? '#ffd54a' : '#fff'; if (th && !hv) { g.setLineDash([22, 14]); g.strokeStyle = '#ffd54a'; } g.stroke(); g.setLineDash([]); fn(x, y, w, h); };
+  const boxS = (k, fn) => { const [x, y, w, h] = REG[k]; const th = CR.take && canClick(k);
+    g.fillStyle = th ? 'rgba(255,213,74,.12)' : 'rgba(0,0,0,.08)'; rr(g, x + 4, y + 4, w - 8, h - 8, 18); g.fill();
+    g.lineWidth = 5; g.strokeStyle = '#fff'; if (th) { g.setLineDash([22, 14]); g.strokeStyle = '#ffd54a'; } g.stroke(); g.setLineDash([]); fn(x, y, w, h); };
+  // center action: hardways and one-roll bets, with little dice so you can read them at a glance
+  const pip = (cx, cy, v, sz) => { g.fillStyle = '#fff'; rr(g, cx - sz / 2, cy - sz / 2, sz, sz, 8); g.fill(); g.fillStyle = '#c41d2a'; const P = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[v];
+    for (const [a, b] of P) { g.beginPath(); g.arc(cx + a * sz * .27, cy + b * sz * .27, sz * .09, 0, 7); g.fill(); } };
+  const DICEOF = { h4: [2, 2], h6: [3, 3], h8: [4, 4], h10: [5, 5], any7: [1, 6], anyc: [1, 2], p2: [1, 1], p3: [1, 2], p11: [5, 6], p12: [6, 6] };
+  PROPS.forEach(([k, name, pays]) => boxS(k, (x, y, w, h) => { const off = k[0] === 'h' && CR.phase === 'come';
+    const [a, b] = DICEOF[k]; pip(x + 48, y + h / 2, a, 52); pip(x + 108, y + h / 2, b, 52);
+    g.fillStyle = k === 'any7' ? '#ff6b6b' : '#ffe08a'; g.font = `900 ${name.length > 9 ? 34 : 42}px ${SANS}`; g.fillText(name, x + 225, y + 50); g.font = `700 30px ${SANS}`; g.fillStyle = off ? '#9fbfa8' : '#cfe8d6'; g.fillText(off ? 'off on come-out' : 'pays ' + pays, x + 225, y + 98); }));
   NUMS.forEach(n => boxS('pl' + n, (x, y, w) => { const p = PLACE_PAY[n]; g.fillStyle = '#fff'; g.font = `900 ${n === 6 || n === 9 ? 64 : 86}px ${SANS}`; g.fillText(n === 6 ? 'SIX' : n === 9 ? 'NINE' : String(n), x + w / 2, y + 95); g.font = `700 30px ${SANS}`; g.fillStyle = '#cfe8d6'; g.fillText(`place pays ${p[0]} to ${p[1]}`, x + w / 2, y + 168); }));
   const pc = CR.phase === 'point';
-  boxS('come', (x, y, w, h) => { g.fillStyle = '#e8343f'; g.font = `900 92px ${SANS}`; g.fillText('COME', x + w / 2 - 200, y + h / 2 + 4); g.font = `700 30px ${SANS}`; g.fillStyle = '#cfe8d6'; g.textAlign = 'left'; g.fillText(pc ? '7 or 11 wins · 2, 3, 12 lose' : 'opens once the point is on', x + w / 2 + 40, y + 50); g.fillText(pc ? 'other numbers move to their box' : '', x + w / 2 + 40, y + 95); g.textAlign = 'center'; });
+  boxS('come', (x, y, w, h) => { g.fillStyle = '#e8343f'; g.font = `900 92px ${SANS}`; g.fillText('COME', x + 190, y + h / 2 + 4); g.font = `700 30px ${SANS}`; g.fillStyle = '#cfe8d6'; g.textAlign = 'left'; g.fillText(pc ? '7 or 11 wins · 2, 3, 12 lose' : 'opens once the point is on', x + 400, y + 50); g.fillText(pc ? 'other numbers move to their box' : '', x + 400, y + 95); g.textAlign = 'center'; });
+  boxS('dc', (x, y, w, h) => { g.fillStyle = '#fff'; g.font = `900 50px ${SANS}`; g.fillText("DON'T COME", x + w / 2, y + 50); g.font = `700 28px ${SANS}`; g.fillStyle = '#cfe8d6'; g.fillText(pc ? '2, 3 win · 12 pushes · 7, 11 lose' : 'opens once the point is on', x + w / 2, y + 105); });
   boxS('field', (x, y, w, h) => { g.fillStyle = '#ffe08a'; g.font = `900 70px ${SANS}`; g.fillText('FIELD', x + 220, y + h / 2 + 4); g.fillStyle = '#fff'; g.font = `800 60px ${SANS}`; g.fillText('2 · 3 · 4 · 9 · 10 · 11 · 12', x + w / 2 + 160, y + 58); g.font = `700 28px ${SANS}`; g.fillStyle = '#cfe8d6'; g.fillText('2 and 12 pay double · one roll', x + w / 2 + 160, y + 112); });
-  boxS('pass', (x, y, w, h) => { g.fillStyle = '#fff'; g.font = `900 84px ${SANS}`; g.fillText('PASS LINE', x + 420, y + h / 2 + 4); g.font = `700 28px ${SANS}`; g.fillStyle = '#cfe8d6'; g.textAlign = 'left'; g.fillText(CR.phase === 'come' ? '7 or 11 wins now' : 'Point is on:', x + 760, y + 55); g.fillText(CR.phase === 'come' ? 'then hit the point before a 7' : 'roll it again before a 7!', x + 760, y + 100); g.textAlign = 'center'; });
+  boxS('pass', (x, y, w, h) => { g.fillStyle = '#fff'; g.font = `900 80px ${SANS}`; g.fillText('PASS LINE', x + 300, y + h / 2 + 4); g.font = `700 28px ${SANS}`; g.fillStyle = '#cfe8d6'; g.textAlign = 'left'; g.fillText(CR.phase === 'come' ? '7 or 11 wins now' : 'Point is on:', x + 600, y + 55); g.fillText(CR.phase === 'come' ? 'then the point before 7' : 'roll it before a 7!', x + 600, y + 100); g.textAlign = 'center'; });
+  boxS('dp', (x, y, w) => { g.fillStyle = '#fff'; g.font = `900 46px ${SANS}`; g.fillText("DON'T PASS BAR", x + w / 2, y + 50); g.font = `700 26px ${SANS}`; g.fillStyle = '#cfe8d6'; g.fillText(CR.phase === 'come' ? '2, 3 win · 12 push · 7, 11 lose' : '7 wins before the point', x + w / 2, y + 108); });
   boxS('odds', (x, y, w) => { g.fillStyle = '#ffe08a'; g.font = `900 60px ${SANS}`; g.fillText('ODDS', x + w / 2, y + 55); g.font = `700 26px ${SANS}`; g.fillStyle = '#cfe8d6'; const p = CR.point ? ODDS_PAY[CR.point] : null; g.fillText(p ? `pays ${p[0]} to ${p[1]} · max ${ODDS_MAX[CR.point]}x` : 'after the point', x + w / 2, y + 112); });
-  g.save(); g.font = `90px ${SANS}`; g.fillText('🦆', 105, 640); g.fillText('🦆', 1948, 600); g.restore(); g.font = `700 26px ${SANS}`; g.fillStyle = '#e8c35a'; g.fillText('puck', 110, 490);
+  g.save(); g.font = `90px ${SANS}`; g.fillText('🦆', 105, 640); g.restore(); g.font = `700 26px ${SANS}`; g.fillStyle = '#e8c35a'; g.fillText('puck', 110, 490);
+  g.save(); g.translate(105, 180); g.rotate(-Math.PI / 2); g.font = `900 34px ${SANS}`; g.fillStyle = '#e8c35a'; g.fillText('CENTER ACTION', 0, 0); g.restore();
   feltT.needsUpdate = true; }
 
 // ---- people ----
 const BUDDY = me() === 'joe' ? 'ross' : 'joe';
 const JOE = standee(T, BUDDY, 1.8, -1.88, -.45); person(JOE, BUDDY); standee(T, 'pit', 1.62, -.75, -1.15); standee(T, 'bot', 1.0, .8, -1.12, { y: .55 });
 let joeHopT = 0; const joeHop = d => { joeHopT = Math.max(joeHopT, d); };
-const CROWD = crowd(st, [[1.9, -.4], [1.95, .45], [-1.9, .55], [1.05, 1.4], [-1.05, 1.4]], { skip: [BUDDY], hfX: .6, hfZ: 1.0 });
+const CROWD = crowd(st, [[1.9, -.4], [1.95, .45], [-1.9, .55], [1.05, 1.4], [-1.05, 1.4]], { who: ['stef', 'dylan', 'ross', 'danni', 'joe'], skip: [BUDDY], hfX: .6, hfZ: 1.0 });
 
 // ---- scoreboard + rail buttons ----
 export function makeBoard(parent, x, y, z, ry, title, lines) {
@@ -142,14 +178,23 @@ export function makeBoard(parent, x, y, z, ry, title, lines) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55 * 440 / 1024), new THREE.MeshBasicMaterial({ map: t, transparent: true })); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m);
   const frame = new THREE.Mesh(new THREE.BoxGeometry(1.62, 1.62 * 440 / 1024 + .05, .04), MAT.gold); frame.position.z = -.025; m.add(frame);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, y), MAT.gold); pole.position.set(0, -y / 2, -.05); m.add(pole);
-  return { draw() { const Wd = 1024, Hd = 440; g.clearRect(0, 0, Wd, Hd); g.fillStyle = 'rgba(22,8,14,.96)'; rr(g, 0, 0, Wd, Hd, 34); g.fill(); g.lineWidth = 8; g.strokeStyle = '#c89b3c'; rr(g, 6, 6, Wd - 12, Hd - 12, 30); g.stroke();
+  let last = '';
+  const paint = g => { const Wd = 1024, Hd = 440; g.clearRect(0, 0, Wd, Hd); g.fillStyle = 'rgba(22,8,14,.96)'; rr(g, 0, 0, Wd, Hd, 34); g.fill(); g.lineWidth = 8; g.strokeStyle = '#c89b3c'; rr(g, 6, 6, Wd - 12, Hd - 12, 30); g.stroke();
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 54px ${SANS}`; g.fillStyle = '#ffd54a'; g.fillText(title, Wd / 2, 58);
     const L = lines(); g.textAlign = 'left'; g.font = `800 40px ${SANS}`; g.fillStyle = '#fff'; g.fillText('Freak Chips: ' + SAVE.chips.toLocaleString(), 44, 128);
     g.textAlign = 'right'; g.fillStyle = L.rightCol || '#fff'; g.fillText(L.right || '', Wd - 44, 128);
     g.textAlign = 'left'; g.font = `700 30px ${SANS}`; g.fillStyle = '#ffe9a8'; g.fillText(L.sub || '', 44, 182); g.textAlign = 'right'; g.fillText(L.subR || '', Wd - 44, 182);
     g.textAlign = 'center'; g.font = `800 32px ${SANS}`; const tt = getToast(); g.fillStyle = tt ? '#ffd54a' : '#ffe9a8'; wrap(g, tt || L.msg || '', Wd / 2, 248, Wd - 80, 40, 2);
-    if (caption) { g.font = `italic 700 30px ${SANS}`; g.fillStyle = '#ff9fd6'; wrap(g, caption, Wd / 2, 360, Wd - 80, 36, 2); } t.needsUpdate = true; } };
+    if (caption) { g.font = `italic 700 30px ${SANS}`; g.fillStyle = '#ff9fd6'; wrap(g, caption, Wd / 2, 360, Wd - 80, 36, 2); } };
+  // only re-upload the texture when what it shows actually changed
+  return { m, draw() { const sig = sigOf(paint); if (sig === last) return; last = sig; paint(g); t.needsUpdate = true; } };
 }
+// records the drawing calls instead of drawing, so a board or button is only redrawn (and re-sent to the GPU) when it changed
+const sigOf = (() => { let sig = ''; const grad = { addColorStop() {} };
+  const P = new Proxy({}, { get(_, k) { if (k === 'measureText') return s => ({ width: String(s).length * 20 }); if (k === 'createRadialGradient' || k === 'createLinearGradient') return () => grad; return (...a) => { sig += k + a.join() + ';'; }; },
+    set(_, k, v) { sig += k + '=' + v + ';'; return true; } });
+  return fn => { sig = ''; fn(P); return sig; }; })();
+const isShown = o => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
 export const BTNS = [];
 export function railButton(parent, w, x, y, z, draw, onClick, tilt = .55) {
   const [c, g] = mkCanvas(Math.round(512 * w / .2), 192); const t = canvasTex(c);
@@ -158,7 +203,8 @@ export function railButton(parent, w, x, y, z, draw, onClick, tilt = .55) {
   const b = { m, c, g, t, draw, hov: {} }; m.userData.click = () => { onClick(); sfx('click'); redraw(b); UI.dirty = true; };
   m.userData.hover = (hit, src) => { b.hov[src] = !!hit; redraw(b); }; BTNS.push(b); redraw(b); return b;
 }
-export function redraw(b) { const g = b.g, Wc = b.c.width, Hc = b.c.height, hv = Object.values(b.hov).some(Boolean); g.clearRect(0, 0, Wc, Hc); g.fillStyle = hv ? '#5a3410' : '#24120a'; g.fillRect(0, 0, Wc, Hc); g.lineWidth = 12; g.strokeStyle = hv ? '#fff' : '#d9a93e'; g.strokeRect(6, 6, Wc - 12, Hc - 12); g.textAlign = 'center'; g.textBaseline = 'middle'; b.draw(g, Wc, Hc); b.t.needsUpdate = true; }
+export function redraw(b) { if (!isShown(b.m)) { b.stale = true; return; } b.stale = false; const sig = sigOf(g => paintBtn(b, g)); if (sig === b.sig) return; b.sig = sig; paintBtn(b, b.g); b.t.needsUpdate = true; }
+function paintBtn(b, g) { const Wc = b.c.width, Hc = b.c.height, hv = Object.values(b.hov).some(Boolean); g.clearRect(0, 0, Wc, Hc); g.fillStyle = hv ? '#5a3410' : '#24120a'; g.fillRect(0, 0, Wc, Hc); g.lineWidth = 12; g.strokeStyle = hv ? '#fff' : '#d9a93e'; g.strokeRect(6, 6, Wc - 12, Hc - 12); g.textAlign = 'center'; g.textBaseline = 'middle'; b.draw(g, Wc, Hc); }
 export const btnText = (s, sub, col = '#ffd54a') => (g, Wc) => { g.fillStyle = col; g.font = `900 ${sub ? 64 : 72}px ${SANS}`; g.fillText(typeof s === 'function' ? s() : s, Wc / 2, sub ? 72 : 98); if (sub) { g.font = `700 38px ${SANS}`; g.fillStyle = '#f3d9b0'; g.fillText(typeof sub === 'function' ? sub() : sub, Wc / 2, 140); } };
 export function chipButton(parent, d, x, y, z, sel, onPick) { return railButton(parent, .1, x, y, z, (g, Wc, Hc) => { const s = sel() === d; g.fillStyle = CHIPCOL[d]; g.beginPath(); g.arc(Wc / 2, Hc / 2, 74, 0, 7); g.fill(); g.lineWidth = 12; g.strokeStyle = s ? '#ffd54a' : '#fff'; g.setLineDash(s ? [] : [16, 14]); g.beginPath(); g.arc(Wc / 2, Hc / 2, 68, 0, 7); g.stroke(); g.setLineDash([]);
   g.fillStyle = '#fff'; g.beginPath(); g.arc(Wc / 2, Hc / 2, 40, 0, 7); g.fill(); g.fillStyle = '#222'; g.font = `900 40px ${SANS}`; g.fillText(String(d), Wc / 2, Hc / 2 + 2); if (s) { g.strokeStyle = '#ffd54a'; g.lineWidth = 10; g.strokeRect(5, 5, Wc - 10, Hc - 10); } }, () => { onPick(d); sfx('chip'); BTNS.forEach(redraw); }); }
@@ -173,7 +219,7 @@ railButton(T, .22, .54, RY2, RZ, btnText(() => CR.take ? 'DONE' : 'TAKE', () => 
 import { toggleMusic } from './core.js';
 railButton(T, .18, .76, RY2, RZ, btnText('♪', () => SAVE.music ? 'music on' : 'music off'), () => toggleMusic());
 function toggleTake() { if (busy()) return; if (!CR.take && !canTakeAny()) { toast('Nothing you can take back right now'); return; } CR.take = !CR.take; dirtyFelt = true; UI.dirty = true; BTNS.forEach(redraw); }
-export function returnBets() { const back = onTable(); if (back) addChips(back); CR.pass = CR.field = CR.come = CR.odds = 0; for (const n in CR.cp) CR.cp[n] = 0; for (const n in CR.pl) CR.pl[n] = 0; dirtyChips = true; }
+export function returnBets() { const back = onTable(); if (back) addChips(back); CR.pass = CR.field = CR.come = CR.odds = CR.dp = CR.dc = 0; for (const o of [CR.cp, CR.pl, CR.dcp, CR.pr]) for (const n in o) o[n] = 0; dirtyChips = true; }
 export const LEAVERS = [returnBets];
 export function leaveAll() { LEAVERS.forEach(f => f()); save(); setTimeout(() => { location.href = '../'; }, 150); }
 addEventListener('pagehide', () => { LEAVERS.forEach(f => f()); save(); });
@@ -268,7 +314,10 @@ onFrame((dt, t) => {
   if (joeHopT > 0) joeHopT -= dt; JOE.liftY = joeHopT > 0 ? Math.abs(Math.sin(t * 9)) * .12 : 0;
   if (dirtyChips) rebuildChips(); if (dirtyFelt) drawFelt();
 });
-let boardT = 0; onFrame(dt => { boardT -= dt; if (UI.dirty && boardT <= 0) { boardT = .1; BOARDS.forEach(b => b.draw()); UI.dirty = false; BTNS.forEach(redraw); } });
+// boards and buttons: redraw what you can see when something changed; the rest catch up when they come into view
+let boardT = 0; onFrame(dt => { boardT -= dt; if (boardT > 0) return; boardT = .1;
+  if (UI.dirty) { UI.dirty = false; for (const b of BOARDS) { if (isShown(b.m)) { b.stale = false; b.draw(); } else b.stale = true; } BTNS.forEach(redraw); return; }
+  for (const b of BOARDS) if (b.stale && isShown(b.m)) { b.stale = false; b.draw(); } for (const b of BTNS) if (b.stale) redraw(b); });
 export const BOARDS = [BOARD];
 KEYS.push(e => { if (RIG.at !== 'craps') return; if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyR') { e.preventDefault(); autoRoll(); } else if (e.code === 'KeyT' || e.code === 'Backspace') { e.preventDefault(); toggleTake(); } else if (/^Digit[1-4]$/.test(e.code)) { CR.denom = DEN[+e.code.slice(5) - 1]; BTNS.forEach(redraw); sfx('chip'); } });
 BUTTONS.push(k => { if (RIG.at !== 'craps') return; if (k === 'a') autoRoll(); else toggleTake(); });
