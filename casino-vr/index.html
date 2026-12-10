@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Casino Freakinator VR Craps</title>
+<style>
+@font-face{font-family:Starjout;src:url(../img/starjout.ttf)}
+html,body{margin:0;height:100%;background:#12050b;overflow:hidden;font-family:system-ui,"Segoe UI",sans-serif;color:#ffe9a8;touch-action:none;user-select:none}
+canvas{display:block}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 35%,#4a1028 0%,#12050b 70%);text-align:center;padding:20px;z-index:5}
+#start h1{font-family:Starjout,"Trebuchet MS",sans-serif;font-weight:400;color:#ffd54a;font-size:clamp(30px,6vw,72px);margin:0;line-height:1.05;text-shadow:0 0 24px rgba(255,213,74,.4)}
+#start h1 small{display:block;font-size:.45em;color:#ff7fc8;margin-top:.3em}
+#start p{max-width:640px;margin:0;color:#f3d9b0;line-height:1.5;font-size:clamp(14px,1.8vw,18px)}
+.row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+button.big{font:800 clamp(18px,2.4vw,26px) system-ui,sans-serif;padding:16px 30px;border-radius:14px;border:3px solid #ffd54a;background:#7a1020;color:#fff;cursor:pointer}
+button.big.alt{background:#24120a}
+button.big:disabled{opacity:.45;cursor:default}
+button.big:focus-visible,button.big:hover:not(:disabled){outline:3px solid #fff;outline-offset:3px}
+#help{position:fixed;left:12px;bottom:10px;font-size:13px;color:#f3d9b0cc;pointer-events:none;text-shadow:0 1px 2px #000}
+#vrnote{font-size:14px;color:#ffb3b3}
+#home{position:fixed;left:12px;top:10px;z-index:3;font:700 14px system-ui;background:#24120acc;color:#ffd54a;border:1px solid #ffd54a;border-radius:8px;padding:7px 12px;text-decoration:none}
+</style>
+</head>
+<body>
+<a id="home" href="../">⌂ Arcade</a>
+<div id="start">
+  <h1>Casino Freakinator<small>VR Craps with Joe</small></h1>
+  <p>Step up to the table, grab the dice and throw them at the back wall. Pretend Freak Chips only, the same chips as the Casino Freakinator game.</p>
+  <div class="row">
+    <button class="big" id="bVR" disabled>Checking for VR...</button>
+    <button class="big alt" id="bFlat">Play on this screen</button>
+  </div>
+  <p id="vrnote"></p>
+  <p style="font-size:13px;opacity:.8">On a Meta Quest: open this page in the Quest browser and press Enter VR. Trigger points and places chips. Grab the dice with the grip (or trigger) button, shake, and throw. A / X rolls for you, B / Y is Take back.</p>
+</div>
+<div id="help">Click a betting box to place chips · drag the dice and let go to throw (or Space / Roll) · T = Take back · M = music</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
