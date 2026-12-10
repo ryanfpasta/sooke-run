@@ -58,10 +58,12 @@ RIDERS.forEach(r => { r.tag = nameTag(r.g, r.name, r.c === 'sith' ? '#ff6b6b' : 
 // your bike and dashboard
 const ME = bike('#ffd54a'); G.add(ME); ME.children.forEach(o => { if (o.position.z > .3) o.visible = false; });
 const LR = { v: 0, d: 0, pow: 0, key: false, ann: {}, guardCool: 0, rideOn: 0, race: 'free', t: 0, count: 0, x: -1.8, boost: 0, draft: false, place: 0, best: VRS.londonBest || 0 };
+const GD = { on: false, ph: 'off', t: 0, you: 0, him: 0, hearts: 3, next: 420, n: 0, open: 0, high: 0, side: 0, x: 0, dz: -6, hitCool: 0, target: new THREE.Vector3(), off: new THREE.Vector3(), click: 0 };
 const RACE_D = 2000; // metres from the start to the finish line under the clock tower
 const ord = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 function placeNow() { return 1 + RIDERS.filter(r => r.d > LR.d).length; }
 const dashBoard = makeBoard(ME, -.55, 1.25, -.7, .5, 'LONDON GRAND PRIX', () => {
+  if (GD.on && GD.ph !== 'leave') return { right: '♥'.repeat(Math.max(0, GD.hearts)) + '♡'.repeat(3 - Math.max(0, GD.hearts)), rightCol: '#ff6b6b', sub: `SABER DUEL · hits on the guard ${GD.you}/3`, subR: LR.race === 'race' ? `${ord(LR.place)} · ${Math.max(0, (RACE_D - LR.d) / 1000).toFixed(2)} km` : '', msg: GD.open > 0 ? 'He glows: STRIKE HIM NOW!' : GD.ph === 'wind' || GD.ph === 'strike' ? 'BLOCK: put your blade on the red ring!' : 'Keep pedalling. Watch for the red ring...' };
   if (LR.race === 'count') return { right: `${(LR.v * 3.6).toFixed(0)} km/h`, sub: 'Race to Big Ben: 2 km', msg: 'Get ready... ' + Math.max(1, Math.ceil(LR.count)) };
   if (LR.race === 'race') { const ahead = RIDERS.filter(r => r.d > LR.d).sort((a, b) => a.d - b.d)[0]; return { right: `${ord(LR.place)} of ${RIDERS.length + 1}`, rightCol: LR.place === 1 ? '#7dff9a' : '#fff',
     sub: `${(LR.v * 3.6).toFixed(0)} km/h · ${Math.max(0, (RACE_D - LR.d) / 1000).toFixed(2)} km to go`, subR: LR.boost > 0 ? 'PARTY DRIVE!' : LR.draft ? 'DRAFTING +' : fmt(LR.t),
@@ -83,7 +85,7 @@ const tower2 = tower.clone(); tower2.position.set(-24, 0, -RACE_D - 40); G.add(t
 // gold boost rings on the road (Party Drive!)
 const ringMat = new THREE.MeshBasicMaterial({ color: '#ffd54a', transparent: true, opacity: .9 });
 const RINGS = Array.from({ length: 16 }, (_, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(.5, .07, 8, 24), ringMat); m.position.set(rnd(-4.2, -.8), 1.0, -(140 + i * 115)); G.add(m); return m; });
-function startRace() { LR.race = 'count'; LR.count = 3.5; LR.d = 0; LR.v = 0; LR.t = 0; LR.boost = 0; LR.x = -1.8; LR.ann = {}; LR.lastPlace = 0;
+function startRace() { GD.next = 380; LR.race = 'count'; LR.count = 3.5; LR.d = 0; LR.v = 0; LR.t = 0; LR.boost = 0; LR.x = -1.8; LR.ann = {}; LR.lastPlace = 0;
   RIDERS.forEach((r, i) => { r.d = 9 - i * 1.7 + rnd(-.4, .4); r.lane = -4.2 + (i % 5) * .8; r.g.position.x = r.lane; r.base = r.c === 'sith' ? rnd(9.4, 10.4) : r.c === 'jedi' ? rnd(8.8, 9.8) : rnd(7.6, 9.2); r.v = 0; r.surge = 0; r.tag.visible = true; });
   RINGS.forEach((m, i) => { m.visible = true; m.position.set(rnd(-4.2, -.8), 1.0, -(140 + i * 115)); });
   say('race_ready', 'Announcer', 'Riders, take your marks! The London Grand Prix. First to Big Ben wins!', { now: true }); UI.dirty = true; }
@@ -147,6 +149,70 @@ onFrame((dt, t) => {
   if (LR.race === 'race' && LR.d > RACE_D - 300 && !LR.ann.fin) { LR.ann.fin = 1; say('l_ann_finish', 'Announcer', 'Finish line ahead!'); }
   if (LR.race === 'free' && LR.d > 1500 && !LR.ann.fin) { LR.ann.fin = 1; say('l_ann_finish', 'Announcer', 'Finish line ahead!'); setTimeout(() => { confetti(ME.localToWorld(new THREE.Vector3(0, 1.6, -1.5)), 120); pulseAll(.7, 200); toast('1.5 km ridden! Keep going as long as you like.', 5); }, 4000); }
 });
-A.onEnter = () => { RIG.lock = true; LR.d = 0; LR.v = 0; LR.ann = {}; LR.x = -1.8; setTimeout(() => { if (RIG.area === 'london' && LR.race === 'free') startRace(); }, 7000); LR.race = 'free'; RIDERS.forEach(r => r.d = 0); say('l_ann_welcome', 'Announcer', 'Welcome, riders. Loading world. London.', { now: true }); setTimeout(() => say('ann_pedal', 'Announcer', 'Pedal to ride! Pump your arms, or hold the trigger.'), 3500); };
+A.onEnter = () => { GD.next = 380; RIG.lock = true; LR.d = 0; LR.v = 0; LR.ann = {}; LR.x = -1.8; setTimeout(() => { if (RIG.area === 'london' && LR.race === 'free') startRace(); }, 7000); LR.race = 'free'; RIDERS.forEach(r => r.d = 0); say('l_ann_welcome', 'Announcer', 'Welcome, riders. Loading world. London.', { now: true }); setTimeout(() => say('ann_pedal', 'Announcer', 'Pedal to ride! Pump your arms, or hold the trigger.'), 3500); };
 A.onExit = () => { saveVR(); };
 st.desk = [new THREE.Vector3(0, 1.75, .9), new THREE.Vector3(0, 1.0, -6)];
+
+// =====================================================================================================
+// ROYAL GUARD SABER DUELS: now and then a Royal Guard bot pedals up on your right with a red saber.
+// Block his swings by putting your blade on the red ring, then strike him while he glows. Three hits
+// knock him off his bike (Party Drive boost + chips); three hits on you and he rides off laughing.
+// =====================================================================================================
+import { SABER, setSaber, saberColor } from './saber.js';
+import { camW, camera } from './core.js';
+const GB = bike('#c41a1a'); GB.visible = false; G.add(GB);
+const gMan = new THREE.Mesh(new THREE.PlaneGeometry(.62, 1.85), new THREE.MeshLambertMaterial({ map: guardTex, alphaTest: .3, side: THREE.DoubleSide })); gMan.position.set(0, 1.35, .1); GB.add(gMan);
+const gTag = nameTag(GB, 'Royal Guard', '#ff6b6b');
+const gGlow = new THREE.Mesh(new THREE.PlaneGeometry(.8, 2.0), new THREE.MeshBasicMaterial({ color: '#ffd54a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); gGlow.position.set(0, 1.35, .08); GB.add(gGlow);
+const gSab = new THREE.Group(); G.add(gSab); gSab.visible = false;
+{ const c = new THREE.Mesh(new THREE.CylinderGeometry(.009, .009, .9, 8), new THREE.MeshBasicMaterial({ color: '#fff0f0' })); c.position.y = .45; gSab.add(c);
+  const gl = new THREE.Mesh(new THREE.CylinderGeometry(.028, .028, .92, 10), new THREE.MeshBasicMaterial({ color: '#ff2030', transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false })); gl.position.y = .45; gSab.add(gl);
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .22, 10), MAT.dark); h.position.y = -.08; gSab.add(h); }
+const ring = new THREE.Mesh(new THREE.RingGeometry(.11, .16, 28), new THREE.MeshBasicMaterial({ color: '#ff4040', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); G.add(ring);
+const flash = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ color: '#ff2030', transparent: true, opacity: 0, depthTest: false, depthWrite: false })); flash.renderOrder = 99; flash.frustumCulled = false; scene.add(flash);
+VRS.guardWins = VRS.guardWins || 0;
+const Y1 = new THREE.Vector3(0, 1, 0), _h = new THREE.Vector3(), _d = new THREE.Vector3(), _b0 = new THREE.Vector3(), _b1 = new THREE.Vector3(), _hd = new THREE.Vector3();
+function segPoint(a, b, p) { const ab = _d.subVectors(b, a), t = clamp(_hd.subVectors(p, a).dot(ab) / Math.max(1e-6, ab.lengthSq()), 0, 1); return a.clone().addScaledVector(ab, t).distanceTo(p); }
+function guardStart() { Object.assign(GD, { on: true, ph: 'arrive', t: 0, you: 0, him: 0, hearts: 3, open: 0, dz: -9 }); GB.visible = true; gSab.visible = true; setSaber(true); saberColor('#3aa8ff');
+  say(pick(['l_guard_ayup', 'l_guard_duck']), 'Royal Guard Bot', 'Ay up, me duck.', { now: true }); setTimeout(() => say('guard_duel', 'Royal Guard Bot', 'Draw your saber, cyclist. En garde!'), 1800);
+  toast(renderer.xr.isPresenting ? 'A Royal Guard wants a duel! Your saber is in your right hand: block the red ring, then hit him when he glows.' : 'Saber duel! Point the mouse at the red ring to block, then click the guard when he glows.', 6); UI.dirty = true; }
+function guardEnd(won) { GD.ph = 'leave'; GD.t = 0; ring.material.opacity = 0; gGlow.material.opacity = 0; setTimeout(() => { if (!GD.on || GD.ph === 'leave') setSaber(false); }, 1200);
+  if (won) { VRS.guardWins++; saveVR(); addChips(50); LR.boost = 4; say('guard_lose', 'Royal Guard Bot', 'Hmph. Jolly good show. Off you pop!', { now: true }); pop(ME, 'GUARD DEFEATED!', 0, 2.0, -2.2, 1.5, 2.5, '#7dff9a'); confetti(ME.localToWorld(new THREE.Vector3(1.2, 1.5, -.6)), 90); pulseAll(.8, 200); toast('Guard knocked off his bike! +50 chips and a Party Drive boost', 4); }
+  else { say('guard_win', 'Royal Guard Bot', "Ha! Tally ho! Better luck next time, me duck!", { now: true }); toast('The guard got you three times. He rides off laughing.', 4); }
+  GD.next = LR.d + (LR.race === 'race' ? 520 : 450); UI.dirty = true; }
+function guardTick(dt, t) {
+  if (!GD.on) { if (LR.d > GD.next && LR.v > 3 && LR.race !== 'count' && !(LR.race === 'race' && RACE_D - LR.d < 250)) guardStart(); return; }
+  GD.t += dt; GD.hitCool = Math.max(0, GD.hitCool - dt); flash.material.opacity = Math.max(0, flash.material.opacity - dt * 2);
+  if (flash.material.opacity > 0) { flash.position.copy(camW); (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera).getWorldDirection(_d); flash.position.addScaledVector(_d, .3); flash.lookAt(camW); }
+  // ride alongside on your right
+  const wantDz = GD.ph === 'leave' ? (GD.won ? 12 : -25) : (renderer.xr.isPresenting ? -.35 : -1.6); GD.dz += (wantDz - GD.dz) * dt * (GD.ph === 'leave' ? .6 : 1.4);
+  GB.position.set(LR.x + 1.25, 0, -LR.d + GD.dz); GB.children[0].rotation.x -= LR.v * dt / .34; GB.children[1].rotation.x -= LR.v * dt / .34; gMan.position.y = 1.35 + Math.sin(t * 6) * .015;
+  if (GD.ph === 'leave') { GB.rotation.z = GD.won ? Math.min(1.3, GB.rotation.z + dt * 1.5) : 0; gSab.visible = false; if (GD.t > 4) { GD.on = false; GB.visible = false; GB.rotation.z = 0; } return; }
+  // where you are (in this room's coordinates)
+  const head = G.worldToLocal(camW.clone()); const sb = G.worldToLocal(SABER.base.clone()), st2 = G.worldToLocal(SABER.tip.clone());
+  const hand = _h.set(GB.position.x - .22, 1.3, GB.position.z + .05);
+  if (GD.ph === 'arrive') { gSab.position.copy(hand); gSab.quaternion.setFromUnitVectors(Y1, _d.set(-.2, 1, .1).normalize()); if (GD.t > 3) { GD.ph = 'idle'; GD.t = 0; } return; }
+  if (GD.ph === 'idle') { gSab.position.copy(hand); gSab.quaternion.setFromUnitVectors(Y1, _d.set(-.3, 1, .15).normalize());
+    if (GD.t > (GD.open > 0 ? 1.3 : .7)) { GD.ph = 'wind'; GD.t = 0; GD.high = Math.random() < .5 ? 1 : 0; { const vr = renderer.xr.isPresenting; GD.off.set(head.x - LR.x + (vr ? rnd(.05, .3) : rnd(.1, .45)), head.y - (vr ? (GD.high ? .1 : .45) : (GD.high ? .05 : .3)), head.z + LR.d - (vr ? .45 : 1.1)); } ring.material.opacity = 0; } }
+  if (GD.ph === 'wind' || GD.ph === 'strike') { GD.target.set(LR.x + GD.off.x, GD.off.y, -LR.d + GD.off.z); ring.position.copy(GD.target); ring.lookAt(camW); }
+  if (GD.ph === 'wind') { const u = Math.min(1, GD.t / .9); ring.material.opacity = u * .9; ring.scale.setScalar(1.6 - u * .6);
+    gSab.position.copy(hand).add(_b0.set(.05, .15, 0)); gSab.quaternion.setFromUnitVectors(Y1, _d.set(.1, 1, -.4).normalize()); if (GD.t > .9) { GD.ph = 'strike'; GD.t = 0; sfx('whoosh'); } }
+  if (GD.ph === 'strike') { const u = Math.min(1, GD.t / .35); const dir = _d.subVectors(GD.target, hand).normalize(); const up = _b0.set(.1, 1, -.4).normalize(); dir.lerp(up, 1 - u).normalize();
+    gSab.position.copy(hand); gSab.quaternion.setFromUnitVectors(Y1, dir);
+    // blocked? your blade crosses the red ring
+    if (SABER.on && segPoint(sb, st2, GD.target) < .16) { GD.ph = 'block'; GD.t = 0; ring.material.opacity = 0; sfx('knock', 1.2); sfx('slap', .6); if (SABER.H) pulse(SABER.H, 1, 80); confetti(G.localToWorld(GD.target.clone()), 25); GD.open = 1.4; say('guard_block', 'Royal Guard Bot', 'Blimey! Well blocked!', { ifQuiet: true }); }
+    else if (u >= 1) { GD.hearts--; GD.him++; ring.material.opacity = 0; flash.material.opacity = .45; sfx('lose'); pulseAll(.9, 160); LR.v *= .7; GD.ph = 'idle'; GD.t = 0; if (GD.hearts <= 0) { GD.won = false; guardEnd(false); } UI.dirty = true; } }
+  if (GD.ph === 'block') { gSab.position.copy(hand); gSab.quaternion.setFromUnitVectors(Y1, _d.set(.4, 1, .3).normalize()); if (GD.t > .25) { GD.ph = 'idle'; GD.t = 0; } }
+  // your strike: while he glows, slash his body
+  GD.open = Math.max(0, GD.open - dt); gGlow.material.opacity = GD.open > 0 ? .25 + Math.sin(t * 18) * .12 : 0;
+  if (GD.open > 0 && GD.hitCool === 0 && SABER.on) { _b0.set(GB.position.x, .8, GB.position.z); _b1.set(GB.position.x, 2.0, GB.position.z);
+    const near = Math.min(segPoint(_b0, _b1, st2), segPoint(_b0, _b1, sb.clone().lerp(st2, .6)));
+    const hitIt = renderer.xr.isPresenting ? (near < .22 && SABER.speed > 1.2) : (GD.click === 1 || near < .5); GD.click = 0;
+    if (hitIt) { GD.you++; GD.open = 0; GD.hitCool = .6; sfx('slap', 1.2); sfx('crowd', .5); if (SABER.H) pulse(SABER.H, 1, 120); gMan.rotation.z = .3; setTimeout(() => gMan.rotation.z = 0, 300);
+      pop(ME, 'HIT ' + GD.you + '/3', .9, 2.0, -1.2, .7, 1.2, '#7dff9a'); UI.dirty = true; if (GD.you >= 3) { GD.won = true; guardEnd(true); } } }
+}
+onFrame((dt, t) => { if (RIG.area !== 'london') { if (GD.on) { GD.on = false; GB.visible = false; gSab.visible = false; ring.material.opacity = 0; setSaber(false); } return; } guardTick(dt, t); });
+// desktop: swipe with the mouse button held to strike while he glows
+const _rc = new THREE.Raycaster(), _m2 = new THREE.Vector2();
+renderer.domElement.addEventListener('pointerdown', e => { if (RIG.area !== 'london' || !GD.on || GD.open <= 0 || renderer.xr.isPresenting) return; const r = renderer.domElement.getBoundingClientRect(); _m2.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); _rc.setFromCamera(_m2, camera); if (_rc.intersectObjects([gMan, gGlow], false).length) GD.click = 1; });
+if (location.search.includes('debug')) setTimeout(() => { if (window.DBG) Object.assign(window.DBG, { GD, guardStart, LR, GB, ring, GRP: G, camW }); }, 500);
