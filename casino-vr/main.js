@@ -33,6 +33,8 @@ async function enterVR() { try { audio(); startMusic(); const s = await navigato
 const bVR = $('bVR');
 if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { bVR.disabled = false; bVR.textContent = 'Enter VR'; bVR.onclick = enterVR; bVR.focus(); } else { bVR.textContent = 'VR not available here'; $('vrnote').textContent = 'No VR headset found on this device. Play on this screen, or open this page in the Meta Quest browser.'; } }).catch(() => { bVR.textContent = 'VR not available here'; });
 else { bVR.textContent = 'VR not available here'; $('vrnote').textContent = 'This browser has no WebXR. Play on this screen, or open this page in the Meta Quest browser.'; }
+$('songBtn').onclick = () => { $('songBtn').classList.remove('pulse'); import('./drums.js').then(m => m.addSongs()); };
+setInterval(() => { $('reVR').style.display = begun && !renderer.xr.isPresenting && !bVR.disabled ? '' : 'none'; }, 500); $('reVR').onclick = () => enterVR();
 $('home').onclick = e => { e.preventDefault(); import('./craps.js').then(m => m.leaveAll()); };
 goStation('craps', true); startLoop();
 if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { begin, goStation, RIG, NET, camera, THREE, openMenu, STATIONS, renderer, PEOPLE });

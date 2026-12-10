@@ -24,10 +24,12 @@ button.big:focus-visible,button.big:hover:not(:disabled){outline:3px solid #fff;
 #nav{position:fixed;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;z-index:3}#nav button{font:700 13px system-ui;background:#24120acc;color:#ffd54a;border:1px solid #ffd54a;border-radius:8px;padding:7px 10px;cursor:pointer}#nav button.on{background:#7a1020;color:#fff}#navSel{font:700 15px system-ui;padding:7px 10px;max-width:46vw}
 #hudNet{position:fixed;left:12px;top:50px;font:700 13px system-ui;color:#7fd3ff;text-shadow:0 1px 2px #000}
 #home{position:fixed;left:12px;top:10px;z-index:3;font:700 14px system-ui;background:#24120acc;color:#ffd54a;border:1px solid #ffd54a;border-radius:8px;padding:7px 12px;text-decoration:none}
+#songBtn,#reVR{position:fixed;left:12px;top:50px;z-index:3;font:700 14px system-ui;background:#24120acc;color:#7fd3ff;border:1px solid #7fd3ff;border-radius:8px;padding:7px 12px;cursor:pointer}#reVR{top:90px;color:#fff;background:#7a1020;border-color:#ffd54a}#songBtn.pulse{animation:pl 1s infinite alternate}@keyframes pl{to{box-shadow:0 0 18px #7fd3ff}}#hudNet{top:130px!important}
 </style>
 </head>
 <body>
 <a id="home" href="../">⌂ Arcade</a>
+<button id="songBtn" title="Songs for the Art Farm drums stay on this device">♪ Add drum songs</button><button id="reVR" style="display:none">Enter VR</button>
 <div id="start">
   <h1>Casino Freakinator<small>VR Casino</small></h1>
   <p>Craps with Joe, roulette, blackjack and Nanna's Slots on one walkable casino floor. Pretend Freak Chips only, the same chips as the Casino Freakinator game.</p>
