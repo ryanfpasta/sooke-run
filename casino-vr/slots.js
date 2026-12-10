@@ -1,3 +1,4 @@
+import { person } from './life.js';
 // Nanna's Slots: pull the lever with your hand. Same symbols and pays as the 2D game (3 ducks = jackpot + duck rain).
 import { THREE, rnd, pick, clamp, SANS, SAVE, save, addChips, toast, UI, refillIfBroke, sfx, say, mkCanvas, canvasTex, rr, MAT, box, standee, station, PICK, GRABS, onFrame, KEYS, BUTTONS, RIG, pop, pulseAll, pulsePattern, confetti, me, STANDEES, WORLD } from './core.js';
 import { makeBoard, railButton, btnText, BOARDS, BTNS, redraw } from './craps.js';
@@ -60,7 +61,7 @@ GRABS.push({ mesh: knob, near: pW => knob.getWorldPosition(new THREE.Vector3()).
   mousePlane: () => { const n = new THREE.Vector3(0, 0, 1).applyQuaternion(T.getWorldQuaternion(new THREE.Quaternion())); return new THREE.Plane().setFromNormalAndCoplanarPoint(n, knob.getWorldPosition(new THREE.Vector3())); } });
 
 // ---- Nanna ----
-const NAN = standee(T, 'mom', 1.45, -.85, .35, { y: .2 });
+const NAN = standee(T, 'mom', 1.45, -.85, .35, { y: .2 }); person(NAN, 'mom');
 function pickResult() { const r = () => STRIP[Math.floor(Math.random() * N)]; let res = [r(), r(), r()]; if ((SAVE.sinceJack || 0) > 70 && Math.random() < .04) res = ['duck', 'duck', 'duck']; return res; }
 function pull() { if (SL.busy) return;
   if (SAVE.chips < SL.bet) { if (!refillIfBroke()) { SL.bet = BETS.filter(b => b <= SAVE.chips).pop() || 5; toast('Bet lowered to ' + SL.bet); BTNS.forEach(redraw); } return; }
@@ -69,7 +70,7 @@ function pull() { if (SL.busy) return;
   const roll = Math.random(); if (SAVE.spins === 1) say('slot_spin', 'Slot Bot', 'Spin me, Nanna! Spin me!', { ifQuiet: true }); else if (roll < .12) say('mom_lucky', 'Nanna', 'Come on, ducks! Mama needs a jackpot!', { ifQuiet: true }); else if (roll < .2) say('mom_spin', 'Nanna', 'Just one more spin, dears. I can feel it!', { ifQuiet: true });
   UI.dirty = true; }
 const DUCKS = [];
-function duckRain(n) { for (let i = 0; i < n; i++) { const s = standee(WORLD, 'duck', rnd(.15, .3), 0, 0); const p = T.localToWorld(new THREE.Vector3(rnd(-2.5, 2.5), rnd(3, 6), rnd(-1, 2.5))); WORLD.worldToLocal(p); s.grp.position.copy(p); DUCKS.push({ s, vy: rnd(-1.5, -.5), spin: rnd(-3, 3) }); } }
+function duckRain(n) { for (let i = 0; i < n; i++) { const s = standee(WORLD, 'duck', rnd(.15, .3), 0, 0, { flat: true }); const p = T.localToWorld(new THREE.Vector3(rnd(-2.5, 2.5), rnd(3, 6), rnd(-1, 2.5))); WORLD.worldToLocal(p); s.grp.position.copy(p); DUCKS.push({ s, vy: rnd(-1.5, -.5), spin: rnd(-3, 3) }); } }
 function settle() { SL.busy = false; const res = SL.result, win = slotPay(res, SL.bet); SL.msg = res.map(s => SYMNAME[s]).join(' · ');
   if (res.every(s => s === 'duck')) { SAVE.jackpots = (SAVE.jackpots || 0) + 1; SAVE.sinceJack = 0; save(); say('slot_jackpot', 'Slot Bot', 'Jackpot! Jackpot!', { now: true }); say('mom_winner', 'Nanna', 'Winner, winner! Ducks for everybody!'); pop(T, 'JACKPOT!', 0, 2.25, .3, 1.6, 4); duckRain(40); sfx('big'); pulsePattern([[1, 200, 0], [1, 200, 300], [1, 400, 600]]); }
   else if (win) { say('slot_win', 'Slot Bot', 'Winner! Winner!', { ifQuiet: true }); sfx(win >= SL.bet * 10 ? 'big' : 'win'); pulsePattern([[.5, 60, 0], [.8, 80, 130]]); if (win >= SL.bet * 10) confetti(T.localToWorld(new THREE.Vector3(0, 1.8, .3)), 100); }

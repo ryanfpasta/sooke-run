@@ -21,7 +21,7 @@ button.big:focus-visible,button.big:hover:not(:disabled){outline:3px solid #fff;
 #help{position:fixed;left:12px;bottom:10px;font-size:13px;color:#f3d9b0cc;pointer-events:none;text-shadow:0 1px 2px #000}
 #vrnote{font-size:14px;color:#ffb3b3}
 .net{align-items:center;font-size:16px}.sm{font:700 15px system-ui;padding:8px 14px;border-radius:9px;border:2px solid #ffd54a;background:#24120a;color:#ffd54a;cursor:pointer}#code{width:70px;font:700 16px system-ui;padding:7px;border-radius:8px;border:2px solid #ffd54a;background:#12050b;color:#fff;text-align:center}select{font:700 16px system-ui;padding:6px;border-radius:8px;background:#24120a;color:#ffd54a;border:2px solid #ffd54a}
-#nav{position:fixed;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;z-index:3}#nav button{font:700 13px system-ui;background:#24120acc;color:#ffd54a;border:1px solid #ffd54a;border-radius:8px;padding:7px 10px;cursor:pointer}#nav button.on{background:#7a1020;color:#fff}
+#nav{position:fixed;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;z-index:3}#nav button{font:700 13px system-ui;background:#24120acc;color:#ffd54a;border:1px solid #ffd54a;border-radius:8px;padding:7px 10px;cursor:pointer}#nav button.on{background:#7a1020;color:#fff}#navSel{font:700 15px system-ui;padding:7px 10px;max-width:46vw}
 #hudNet{position:fixed;left:12px;top:50px;font:700 13px system-ui;color:#7fd3ff;text-shadow:0 1px 2px #000}
 #home{position:fixed;left:12px;top:10px;z-index:3;font:700 14px system-ui;background:#24120acc;color:#ffd54a;border:1px solid #ffd54a;border-radius:8px;padding:7px 12px;text-decoration:none}
 </style>
@@ -39,11 +39,12 @@ button.big:focus-visible,button.big:hover:not(:disabled){outline:3px solid #fff;
   <p id="vrnote"></p>
   <div class="row net"><b>Play together:</b> <button class="sm" id="bHost">Host a table</button> or <input id="code" inputmode="numeric" maxlength="4" placeholder="code"> <button class="sm" id="bJoin">Join</button></div>
   <p id="netStatus" style="font-size:14px;min-height:1.2em"></p>
-  <p style="font-size:13px;opacity:.8">On a Meta Quest: open this page in the Quest browser and press Enter VR. Trigger points and places chips. Grab the dice with the grip (or trigger), shake and throw. Left stick walks, right stick turns, point at the floor and pull the trigger to jump there, or point at a table sign. Put the controllers down to use your real hands: pinch to grab, tap the felt to bet.</p>
+  <p style="font-size:13px;opacity:.8">On a Meta Quest: open this page in the Quest browser and press Enter VR. Trigger points and places chips. Grab the dice with the grip (or trigger), shake and throw. Left stick walks, right stick turns, point at the floor and pull the trigger to jump there, or point at a table sign. Put the controllers down to use your real hands: tap the felt or a button with your fingertip to bet, pinch to grab the dice, the wheel or the lever.</p>
 </div>
-<div id="help">Click a box to bet · drag the dice to throw (or Space) · T = Take back · arrows / WASD walk and turn · M = music</div>
+<div id="help">Click to bet · drag the dice to throw (or Space) · T = Take back · arrows / WASD walk and turn · Tab = places menu · click people and dogs · M = music</div>
 <div id="nav"></div><div id="hudNet"></div>
 <script src="lib/peerjs.min.js"></script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
 <script type="module" src="main.js"></script>
 </body>
 </html>

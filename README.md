@@ -35,9 +35,17 @@ A bonus game at `ryanfpasta.github.io/sooke-run/casino/` (or the 🎰 Casino Fre
 
 A walkable 3D casino at `ryanfpasta.github.io/sooke-run/casino-vr/`: craps with Joe, Trapper Hat roulette (flick the wheel), blackjack against the dealer bot and Nanna's Slots (pull the lever). On a Meta Quest, open it in the Quest browser and press Enter VR. Trigger points and places chips, the grip (or trigger) grabs dice, the wheel and the lever. Left stick walks, right stick turns, point at the floor or a table sign to jump there. Put the controllers down to use real hands: pinch to grab, tap the felt to bet. Controllers buzz on dice hits and wins; the stickman calls the numbers; family around the tables cheer, groan and hold up a hand for a high five. Play together: one headset hosts a table and shows a 4-digit code, the others join with it (uses the public PeerJS server). On a computer or phone: click boxes to bet, drag the dice or the wheel, Space plays, arrow keys or WASD walk. Same rules and pretend Freak Chips as the 2D casino. Built with three.js (MIT licence, in `casino-vr/lib`) and PeerJS (MIT). Music: "Hep Cats" by Kevin MacLeod (incompetech.com), CC BY 4.0.
 
+More to do on the casino floor and behind its doors (press the left Y button, the GO badge on your left wrist, or Tab, for the "Where to?" menu):
+- Everyone notices you: they turn to face you, wave and say hi as you walk by, and react when you touch them (real hands or a click). Characters are thick cutouts with shadows and a little breathing.
+- Kids roam the floor, Garry and Mezzi follow you everywhere (they beg for treats, bark at your wins, and Garry plays fetch), and the ghost dogs Sabian, Darby and Nootka drift around.
+- Crab-Leg Buffet (catch crab legs and lobsters, treats go to the dogs, never chocolate), Photo Booth (the family squeezes in, SAVE downloads it), Nanna's Hover Chair ride, and 8 hidden holocrons that each play a family memory.
+- Doors: Darth Sanchez's gym (saber duel with water breaks and heart-rate checks, plus saber training), the Freakinator Cinema, a Falcon ride over Sooke (Engage Party Drive!), Art Farm drums, a VR London bike ride, a speeder race to the DQ, the Sooke Potholes with Dad and Uncle Jingles, and the kitchen island home base with your saved progress on the fridge.
+- Your progress (holocrons, photos, best scores) is saved in the browser on that headset.
+Real hand and controller models: WebXR Input Profiles (MIT). Extra music: "Rollin at 5" by Kevin MacLeod (incompetech.com), CC BY 4.0.
+
 ## Credits
 
-- Music: "Sock Hop" and "Wholesome" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
+- Music: "Sock Hop", "Wholesome", "Hep Cats" and "Rollin at 5" by Kevin MacLeod (incompetech.com), licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
 - Dog barks: ESC-50 dataset, Karol J. Piczak, freesound.org sound 114280, CC BY-NC
 - Costume photos (all via Wikimedia Commons):
   - Sith costume photo by LostplanetKD73, CC BY-SA 4.0

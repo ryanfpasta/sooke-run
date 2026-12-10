@@ -1,4 +1,5 @@
 // Family standing around a table: they cheer, groan on a seven-out and hold up a hand for a high five.
+import { person } from './life.js';
 import { THREE, standee, hOf, me, say, sfx, rnd, pick, confetti, PICK, mkCanvas, canvasTex, pulseAll, CNAME, onFrame, camW, HANDS, renderer } from './core.js';
 
 const NAMES = { stef: 'Stef', dylan: 'Dylan', leanne: 'Leanne', jamie: 'Jamie', imogen: 'Imogen', danni: 'Danni', ross: 'Ross', tawni: 'Tawni', joe: 'Joe' };
@@ -9,7 +10,7 @@ const palmTex = (() => { const [c, g] = mkCanvas(256, 256); g.font = '200px seri
 export function crowd(st, spots, opt = {}) {
   const skip = new Set([me(), ...(opt.skip || [])]); if (me() === 'nibs' || me() === 'ryan') { skip.add('nibs'); skip.add('ryan'); }
   const who = VOICED.filter(c => !skip.has(c)).slice(0, spots.length);
-  const people = who.map((c, i) => { const s = standee(st.grp, c, hOf(c), spots[i][0], spots[i][1]); return { c, s, hop: 0, slump: 0, x: spots[i][0], z: spots[i][1] }; });
+  const people = who.map((c, i) => { const s = standee(st.grp, c, hOf(c), spots[i][0], spots[i][1]); person(s, c); return { c, s, hop: 0, slump: 0, x: spots[i][0], z: spots[i][1] }; });
   // the high-five hand: shows up near your right side after a win
   const palm = new THREE.Mesh(new THREE.PlaneGeometry(.2, .2), new THREE.MeshBasicMaterial({ map: palmTex, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
   palm.visible = false; st.grp.add(palm); PICK.push(palm);
@@ -21,8 +22,8 @@ export function crowd(st, spots, opt = {}) {
   palm.userData.click = (hit, src) => slap(src);
   onFrame((dt, t) => {
     for (const p of people) { if (p.hop > 0) p.hop -= dt; if (p.slump > 0) p.slump -= dt;
-      p.s.grp.position.y = p.hop > 0 ? Math.abs(Math.sin(t * 10 + p.x * 3)) * .12 : 0;
-      p.s.mesh.rotation.z = p.slump > 0 ? Math.sin(t * 3 + p.x) * .05 : 0; p.s.mesh.position.y = p.s.h / 2 - (p.slump > 0 ? .06 : 0); }
+      p.s.liftY = p.hop > 0 ? Math.abs(Math.sin(t * 10 + p.x * 3)) * .12 : 0;
+      p.s.tilt = p.slump > 0 ? Math.sin(t * 3 + p.x) * .05 : 0; if (p.slump > 0) p.s.liftY = -.05; }
     if (hf) { hf.t += dt; palm.lookAt(camW); palm.scale.setScalar(1 + Math.sin(t * 8) * .08);
       // touch it with a controller or a real hand
       if (renderer.xr.isPresenting) for (const H of HANDS) { if (!H.src) continue; const hp = H.isHand ? (H.tips[2].visible ? H.tips[2].position : null) : H.grip.getWorldPosition(new THREE.Vector3()); if (hp && hp.distanceTo(palm.getWorldPosition(new THREE.Vector3())) < .17) { slap(H); break; } }

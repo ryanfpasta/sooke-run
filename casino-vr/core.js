@@ -1,5 +1,7 @@
 // Casino Freakinator VR: shared core (renderer, room, audio, chips, input for controllers, hands and mouse, walking).
-import * as THREE from './lib/three.module.js';
+import * as THREE from 'three';
+import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
+import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 export { THREE };
 
 export const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -13,6 +15,9 @@ export const hOf = c => HEIGHT[c] || 1.8;
 export const SAVE = Object.assign({ chips: 1000, char: 'stef', bestChips: 1000, streakBest: 0, music: 1, voices: 1, spins: 0, sinceJack: 0, jackpots: 0 }, (() => { try { return JSON.parse(localStorage.getItem('pdCasino') || '{}'); } catch (e) { return {}; } })());
 export function save() { try { const cur = JSON.parse(localStorage.getItem('pdCasino') || '{}'); for (const k of ['chips', 'bestChips', 'streakBest', 'music', 'char', 'spins', 'sinceJack', 'jackpots']) cur[k] = SAVE[k]; localStorage.setItem('pdCasino', JSON.stringify(cur)); } catch (e) {} }
 export const me = () => SAVE.char || 'stef';
+// VR-only progress (holocrons, photos, best scores), kept between visits
+export const VRS = Object.assign({ holo: [], photos: 0, duelWins: 0, buffetBest: 0, raceBest: 0, drumBest: 0, londonKm: 0, fetches: 0, treats: 0, trainBest: 0, visits: 0 }, (() => { try { return JSON.parse(localStorage.getItem('pdVR') || '{}'); } catch (e) { return {}; } })());
+export function saveVR() { try { localStorage.setItem('pdVR', JSON.stringify(VRS)); } catch (e) {} }
 export const UI = { dirty: true }; // any station board redraw flag
 export function addChips(n) { SAVE.chips = Math.max(0, Math.round(SAVE.chips + n)); SAVE.bestChips = Math.max(SAVE.bestChips || 0, SAVE.chips); save(); UI.dirty = true; for (const f of CHIP_LISTENERS) f(); }
 export const CHIP_LISTENERS = [];
@@ -72,8 +77,10 @@ function voiceTick(dt) {
   if (!SAVE.voices) return; const sp = speaking;
   getBuf(v.id).then(b => { if (!b || !AC) return; const s = AC.createBufferSource(); s.buffer = b; const g = AC.createGain(); g.gain.value = v.opt.gain || 1.1; s.connect(g); g.connect(voiceBus); s.start(); sp.end = AC.currentTime + b.duration + .12; captionT = Math.max(captionT, b.duration + .8); });
 }
-export function startMusic() { if (MUS) return; MUS = new Audio('vo/music_hepcats.mp3'); MUS.loop = true; MUS.volume = 0; if (SAVE.music) MUS.play().catch(() => {}); }
-function musicTick(dt) { if (!MUS) return; const want = SAVE.music ? (speaking ? .1 : .28) : 0; MUS.volume = clamp(MUS.volume + (want - MUS.volume) * Math.min(1, dt * 4), 0, 1); }
+export function startMusic() { if (MUS) return; MUS = new Audio(musSrc); MUS.loop = true; MUS.volume = 0; if (SAVE.music) MUS.play().catch(() => {}); }
+let musSrc = 'vo/music_hepcats.mp3', musMul = 1;
+export function setMusic(src, mul = 1) { musMul = mul; if (!src || src === musSrc) return; musSrc = src; if (!MUS) return; MUS.src = src; MUS.load(); if (SAVE.music) MUS.play().catch(() => {}); }
+function musicTick(dt) { if (!MUS) return; const want = SAVE.music ? (speaking ? .1 : .28) * musMul : 0; MUS.volume = clamp(MUS.volume + (want - MUS.volume) * Math.min(1, dt * 4), 0, 1); }
 export function toggleMusic() { SAVE.music = SAVE.music ? 0 : 1; save(); if (MUS) { if (SAVE.music) MUS.play().catch(() => {}); else MUS.pause(); } UI.dirty = true; }
 
 // ---------------- renderer / scene ----------------
@@ -108,19 +115,35 @@ export const MAT = {
 };
 export const box = (parent, w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); parent.add(b); return b; };
 
-// ---- standees: flat cast cutouts that turn to face you ----
+// ---- standees: cast cutouts with real thickness (stacked layers make a solid edge), a soft floor shadow, breathing, and they turn to face you ----
 export const STANDEES = [];
 const imgSize = {};
+const LAYERS = 9;
+const thickGeo = (() => { const pos = [], uv = [], col = [], idx = [];
+  for (let k = 0; k < LAYERS; k++) { const z = .5 - k / (LAYERS - 1), c = k === 0 ? 1 : k === LAYERS - 1 ? .78 : .42 + .1 * Math.sin(k), o = pos.length / 3;
+    pos.push(-.5, -.5, z, .5, -.5, z, .5, .5, z, -.5, .5, z); uv.push(0, 0, 1, 0, 1, 1, 0, 1); for (let i = 0; i < 4; i++) col.push(c, c * .97, c * .95); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(LAYERS * 4).fill([0, 0, 1]).flat(), 3)); g.setIndex(idx); return g; })();
+const shadowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const r = g.createRadialGradient(64, 64, 4, 64, 64, 62); r.addColorStop(0, 'rgba(0,0,0,.55)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }), shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 export function standee(parent, img, h, x, z, opt = {}) {
-  const t = tex('img/' + img + '.webp');
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: .4, side: THREE.DoubleSide }));
+  const t = tex('img/' + img + '.webp'), flat = !!opt.flat;
+  const m = new THREE.Mesh(flat ? new THREE.PlaneGeometry(1, 1) : thickGeo, new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: .45, side: THREE.DoubleSide, vertexColors: !flat }));
   const grp = new THREE.Group(); grp.add(m); grp.position.set(x, opt.y || 0, z); parent.add(grp);
-  const fit = (w0, h0) => { m.scale.set(h * w0 / h0, h, 1); m.position.y = h / 2; };
+  let sh = null; if (!flat && !opt.y) { sh = new THREE.Mesh(shadowGeo, shadowMat); sh.position.y = .006; sh.renderOrder = -1; grp.add(sh); }
+  const fit = (w0, h0) => { const w = h * w0 / h0; m.scale.set(w, h, flat ? 1 : Math.max(.025, Math.min(.09, h * .045))); m.position.y = h / 2; if (sh) sh.scale.set(w * .85, 1, Math.max(.35, w * .5)); };
   if (imgSize[img]) fit(...imgSize[img]); else { const i = new Image(); i.onload = () => { imgSize[img] = [i.width, i.height]; fit(i.width, i.height); }; i.src = 'img/' + img + '.webp'; }
-  const s = { grp, mesh: m, face: opt.face !== false, baseY: opt.y || 0, h, img }; STANDEES.push(s); return s;
+  const s = { grp, mesh: m, shadow: sh, face: opt.face !== false, baseY: opt.y || 0, h, img, alive: !flat && opt.alive !== false, ph: Math.random() * 7, yaw: null, wave: 0 }; STANDEES.push(s); return s;
 }
-export function setStandeeImg(s, img) { if (s.img === img) return; s.img = img; s.mesh.material.map = tex('img/' + img + '.webp'); s.mesh.material.needsUpdate = true; const i = new Image(); i.onload = () => { s.mesh.scale.set(s.h * i.width / i.height, s.h, 1); s.mesh.position.y = s.h / 2; }; i.src = 'img/' + img + '.webp'; }
-
+export function setStandeeImg(s, img) { if (s.img === img) return; s.img = img; s.mesh.material.map = tex('img/' + img + '.webp'); s.mesh.material.needsUpdate = true; const i = new Image(); i.onload = () => { s.mesh.scale.set(s.h * i.width / i.height, s.h, s.mesh.scale.z); s.mesh.position.y = s.h / 2; }; i.src = 'img/' + img + '.webp'; }
+const _sp = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
+function standeeTick(dt, t) {
+  for (const s of STANDEES) {
+    if (s.face) { s.grp.getWorldPosition(_sp); const parentYaw = s.grp.parent ? _e.setFromQuaternion(s.grp.parent.getWorldQuaternion(_q), 'YXZ').y : 0; const want = Math.atan2(camW.x - _sp.x, camW.z - _sp.z) - parentYaw;
+      if (s.yaw === null) s.yaw = want; let d = want - s.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); s.yaw += d * Math.min(1, dt * (s.alive ? 3.5 : 20)); s.grp.rotation.y = s.yaw; }
+    if (s.alive) { const br = Math.sin(t * 1.7 + s.ph); s.mesh.scale.y = s.h * (1 + br * .008); s.mesh.position.y = s.mesh.scale.y / 2 + (s.liftY || 0);
+      let rz = Math.sin(t * .6 + s.ph) * .018 + (s.tilt || 0); if (s.wave > 0) { s.wave -= dt; rz += Math.sin(s.wave * 14) * .07; } s.mesh.rotation.z = rz; }
+  }
+}
 // ---- text planes / pops ----
 export function textPlane(parent, w, h, font, col, edge) { const [c, g] = mkCanvas(1024, Math.round(1024 * h / w)); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, depthWrite: false }));
   m.userData.draw = (txt) => { g.clearRect(0, 0, c.width, c.height); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = font; g.lineWidth = 22; g.strokeStyle = edge; g.lineJoin = 'round'; g.strokeText(txt, c.width / 2, c.height / 2); g.fillStyle = col; g.fillText(txt, c.width / 2, c.height / 2); m.material.map.needsUpdate = true; };
@@ -151,38 +174,78 @@ export const floorMesh = (() => {
   const neon = new THREE.Mesh(new THREE.PlaneGeometry(5.2, .85), new THREE.MeshBasicMaterial({ map: tex('img/neon.webp'), transparent: true })); neon.position.set(0, 3.1, -FLOOR_R + .2); WORLD.add(neon);
   return f;
 })();
-for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, r = FLOOR_R - .7; if (Math.abs(Math.sin(a / 2 - .0)) < .08) continue; const s = standee(WORLD, 'slot', 1.55, Math.sin(a) * r, Math.cos(a) * r, { face: false }); s.grp.rotation.y = a + Math.PI; }
-for (const [x, z] of [[0, -1.2], [-4.6, .6], [4.6, .6], [0, 5.2], [-5, -5], [5, -5], [-5, 5.5], [5, 5.5]]) standee(WORLD, 'chand', 1.0, x, z, { y: 2.95 });
+for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, r = FLOOR_R - .7; if (Math.abs(Math.sin(a / 2 - .0)) < .08) continue; const s = standee(WORLD, 'slot', 1.55, Math.sin(a) * r, Math.cos(a) * r, { face: false, flat: true }); s.grp.rotation.y = a + Math.PI; }
+for (const [x, z] of [[0, -1.2], [-4.6, .6], [4.6, .6], [0, 5.2], [-5, -5], [5, -5], [-5, 5.5], [5, 5.5]]) standee(WORLD, 'chand', 1.0, x, z, { y: 2.95, flat: true });
 const WANDER = [standee(WORLD, 'showgirl', 1.8, -3, -4.5), standee(WORLD, 'bot', 1.0, 3.4, -4)];
+
+// ---------------- areas: the casino plus the rooms behind the doors (each far away inside WORLD) ----------------
+export const AREAS = { casino: { name: 'casino', cx: 0, cz: 0, r: FLOOR_R - 1.2, bg: '#14060c', fog: [12, 28] } };
+export const AREA_LISTENERS = [];
+export function area(name, cx, cz, opt = {}) {
+  const grp = new THREE.Group(); grp.position.set(cx, 0, cz); grp.userData.area = name; grp.visible = false; WORLD.add(grp);
+  const A = Object.assign({ name, cx, cz, grp, r: 8, bg: '#10131c', fog: [14, 40] }, opt); AREAS[name] = A;
+  if (opt.floor !== false) { const f = new THREE.Mesh(new THREE.CircleGeometry(opt.floorR || A.r + 1.5, 48), opt.floorMat || new THREE.MeshLambertMaterial({ color: opt.floorCol || '#333' })); f.rotation.x = -Math.PI / 2; f.position.y = .002; grp.add(f);
+    f.userData.floor = true; f.userData.click = (hit) => { if (renderer.xr.isPresenting) teleportTo(WORLD.worldToLocal(hit.point.clone())); }; PICK.push(f); A.floor = f; }
+  return A;
+}
+export function setArea(name) { if (RIG.area === name && AREAS[name].shown) return; const old = AREAS[RIG.area]; if (old && old.name !== name) { old.shown = false; if (old.onExit) old.onExit(); }
+  RIG.area = name; const A = AREAS[name]; A.shown = true; RIG.lock = false;
+  for (const c of WORLD.children) { const a = c.userData.area || 'casino'; c.visible = a === name || a === '*'; }
+  setMusic(A.music || 'vo/music_hepcats.mp3', A.musMul === undefined ? 1 : A.musMul); scene.background = new THREE.Color(A.bg); scene.fog = A.fog ? new THREE.Fog(A.bg, A.fog[0], A.fog[1]) : null; if (A.onEnter) A.onEnter(); AREA_LISTENERS.forEach(f => f(name)); }
+export function setRig(x, z, yaw) { RIG.x = x; RIG.z = z; if (yaw !== undefined) RIG.yaw = yaw; applyRig(); }
+// a door: pillars, a glowing picture of the place behind it and a sign; walk through it or point and click
+export function door(parent, label, img, x, z, yaw, target, opt = {}) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; parent.add(g);
+  for (const sx of [-.75, .75]) box(g, .14, 2.5, .14, MAT.gold, sx, 1.25, 0); box(g, 1.7, .16, .18, MAT.gold, 0, 2.5, 0);
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 2.3), new THREE.MeshBasicMaterial({ map: img ? (img.isTexture ? img : tex('img/' + img + '.webp')) : null, color: img ? '#fff' : (opt.col || '#335'), transparent: true, opacity: .92 })); pic.position.set(0, 1.2, .01); g.add(pic);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.45), new THREE.MeshBasicMaterial({ color: opt.glow || '#7fd3ff', transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false })); glow.position.set(0, 1.22, -.01); g.add(glow);
+  const [c, gg] = mkCanvas(1024, 220); gg.fillStyle = 'rgba(22,8,14,.94)'; rr(gg, 4, 4, 1016, 212, 40); gg.fill(); gg.lineWidth = 8; gg.strokeStyle = '#ffd54a'; rr(gg, 8, 8, 1008, 204, 36); gg.stroke();
+  gg.fillStyle = '#ffd54a'; gg.textAlign = 'center'; gg.textBaseline = 'middle'; gg.font = `900 ${label.length > 16 ? 72 : 88}px ${SANS}`; gg.fillText(label, 512, 112);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.7, .37), new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, side: THREE.DoubleSide })); sign.position.set(0, 2.85, .02); g.add(sign);
+  const go = () => { if (typeof target === 'function') target(); else goStation(target); };
+  pic.userData.click = go; sign.userData.click = go; PICK.push(pic, sign);
+  pic.userData.hover = (h) => { glow.material.opacity = h ? .8 : .35; };
+  DOORS.push({ g, go, glow, t: Math.random() * 6 }); return g;
+}
+export const DOORS = [];
+const _dp = new THREE.Vector3();
+function doorTick(dt, t) { for (const d of DOORS) { if (!d.g.parent || !d.g.parent.visible && d.g.parent !== WORLD) continue; d.glow.material.opacity = Math.max(d.glow.material.opacity * .98, .3 + Math.sin(t * 2 + d.t) * .08);
+  if (renderer.xr.isPresenting && (d.cool = Math.max(0, (d.cool || 0) - dt)) === 0) { d.g.getWorldPosition(_dp); if (Math.hypot(_dp.x - camW.x, _dp.z - camW.z) < .45 && isShown(d.g)) { d.cool = 3; d.go(); } } } }
+function isShown(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
 
 // ---------------- stations (tables) and walking ----------------
 export const STATIONS = {};
-export const RIG = { x: 0, z: 0, yaw: 0, at: 'craps' }; // where you stand in the casino
-export function station(name, label, x, z, yaw) {
-  const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; WORLD.add(grp);
-  const st = { name, label, grp, yaw, onEnter: null, onFrame: null }; STATIONS[name] = st;
+export const RIG = { x: 0, z: 0, y: 0, yaw: 0, at: 'craps', area: 'casino', lock: false }; // where you stand in the casino
+export function station(name, label, x, z, yaw, areaName = 'casino', opt = {}) {
+  const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.rotation.y = yaw; grp.userData.area = areaName; WORLD.add(grp);
+  const st = { name, label, grp, yaw, area: areaName, onEnter: null, onFrame: null, onLeave: null, place: opt.place }; STATIONS[name] = st;
   // floating sign you can point at to jump to this table
   const [c, g] = mkCanvas(1024, 200); g.fillStyle = 'rgba(22,8,14,.92)'; rr(g, 4, 4, 1016, 192, 40); g.fill(); g.lineWidth = 8; g.strokeStyle = '#ffd54a'; rr(g, 8, 8, 1008, 184, 36); g.stroke();
   g.fillStyle = '#ffd54a'; g.font = `900 92px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, 512, 104);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .31), new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, side: THREE.DoubleSide }));
-  sign.position.set(0, 2.75, -.4); grp.add(sign); sign.userData.click = () => goStation(name); sign.userData.sign = name; PICK.push(sign); st.sign = sign;
+  sign.position.set(0, 2.75, -.4); grp.add(sign); if (opt.noSign) sign.visible = false; sign.userData.click = () => goStation(name); sign.userData.sign = name; PICK.push(sign); st.sign = sign;
   return st;
 }
 export function applyRig() { // WORLD = inverse of your rig
   WORLD.rotation.y = -RIG.yaw; const c = Math.cos(-RIG.yaw), s = Math.sin(-RIG.yaw);
-  WORLD.position.set(-(c * RIG.x + s * RIG.z), 0, -(-s * RIG.x + c * RIG.z)); WORLD.updateMatrixWorld(true); }
+  WORLD.position.set(-(c * RIG.x + s * RIG.z), -(RIG.y || 0), -(-s * RIG.x + c * RIG.z)); WORLD.updateMatrixWorld(true); }
+// where you are, in casino (WORLD) coordinates
+export function playerW() { return WORLD.worldToLocal(camW.clone()); }
+export function playerFwdW() { const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; const f = new THREE.Vector3(); cam.getWorldDirection(f); f.y = 0; f.normalize(); const a = RIG.yaw; return new THREE.Vector3(Math.cos(a) * f.x + Math.sin(a) * f.z, 0, -Math.sin(a) * f.x + Math.cos(a) * f.z).normalize(); }
 export function goStation(name, quiet) { const st = STATIONS[name]; if (!st) return; const p = new THREE.Vector3(0, 0, 1.15).applyAxisAngle(new THREE.Vector3(0, 1, 0), st.yaw).add(st.grp.position);
   const head = headLocal(); const c = Math.cos(st.yaw), s = Math.sin(st.yaw);
-  RIG.yaw = st.yaw; RIG.x = p.x - (c * head.x + s * head.z) * 0; RIG.z = p.z; RIG.at = name; applyRig(); if (!renderer.xr.isPresenting) fitDesk(); if (!quiet) sfx('whoosh'); if (st.onEnter) st.onEnter(); UI.dirty = true; NAV.forEach(f => f(name)); }
+  const prev = STATIONS[RIG.at]; if (prev && prev !== st && prev.onLeave) prev.onLeave();
+  RIG.yaw = st.yaw; RIG.x = p.x; RIG.z = p.z; RIG.at = name; setArea(st.area); applyRig(); if (!renderer.xr.isPresenting) fitDesk(); if (!quiet) sfx('whoosh'); if (st.onEnter) st.onEnter(); UI.dirty = true; NAV.forEach(f => f(name)); }
 export const NAV = [];
 function headLocal() { const v = new THREE.Vector3(); if (renderer.xr.isPresenting) renderer.xr.getCamera().getWorldPosition(v); else v.copy(camera.position); return v; }
-export function nearestStation() { let best = null, bd = 1e9; const hp = WORLD.worldToLocal(headLocal()); for (const k in STATIONS) { const d = STATIONS[k].grp.position.distanceTo(new THREE.Vector3(hp.x, 0, hp.z)); if (d < bd) { bd = d; best = k; } } return best; }
-function teleportTo(pW) { // pW in WORLD coords: put your head there
+export function nearestStation() { let best = null, bd = 1e9; const hp = WORLD.worldToLocal(headLocal()); for (const k in STATIONS) { if (STATIONS[k].area !== RIG.area || STATIONS[k].noNear) continue; const d = STATIONS[k].grp.position.distanceTo(new THREE.Vector3(hp.x, 0, hp.z)); if (d < bd) { bd = d; best = k; } } return best; }
+export function teleportTo(pW) { if (RIG.lock) return; // pW in WORLD coords: put your head there
   const head = headLocal(); const c = Math.cos(RIG.yaw), s = Math.sin(RIG.yaw); RIG.x = pW.x - (c * head.x + s * head.z); RIG.z = pW.z - (-s * head.x + c * head.z);
-  const r = Math.hypot(RIG.x, RIG.z); if (r > FLOOR_R - 1.2) { RIG.x *= (FLOOR_R - 1.2) / r; RIG.z *= (FLOOR_R - 1.2) / r; } applyRig(); sfx('whoosh'); checkStation(); }
-function snapTurn(da) { const head = headLocal(); const c0 = Math.cos(RIG.yaw), s0 = Math.sin(RIG.yaw); const hx = RIG.x + c0 * head.x + s0 * head.z, hz = RIG.z - s0 * head.x + c0 * head.z;
+  clampRig(); applyRig(); sfx('whoosh'); checkStation(); }
+export function snapTurn(da) { const head = headLocal(); const c0 = Math.cos(RIG.yaw), s0 = Math.sin(RIG.yaw); const hx = RIG.x + c0 * head.x + s0 * head.z, hz = RIG.z - s0 * head.x + c0 * head.z;
   RIG.yaw += da; const c = Math.cos(RIG.yaw), s = Math.sin(RIG.yaw); RIG.x = hx - (c * head.x + s * head.z); RIG.z = hz - (-s * head.x + c * head.z); applyRig(); }
-function walk(dx, dz) { RIG.x += dx; RIG.z += dz; const r = Math.hypot(RIG.x, RIG.z); if (r > FLOOR_R - 1.2) { RIG.x *= (FLOOR_R - 1.2) / r; RIG.z *= (FLOOR_R - 1.2) / r; } applyRig(); }
+function walk(dx, dz) { if (RIG.lock) return; RIG.x += dx; RIG.z += dz; clampRig(); applyRig(); }
+function clampRig() { const A = AREAS[RIG.area] || AREAS.casino; const dx = RIG.x - A.cx, dz = RIG.z - A.cz, r = Math.hypot(dx, dz); if (r > A.r) { RIG.x = A.cx + dx * A.r / r; RIG.z = A.cz + dz * A.r / r; } }
 function checkStation() { const n = nearestStation(); if (n !== RIG.at) { RIG.at = n; UI.dirty = true; NAV.forEach(f => f(n)); } }
 floorMesh.userData.click = (hit) => { if (renderer.xr.isPresenting) teleportTo(WORLD.worldToLocal(hit.point.clone())); };
 floorMesh.userData.floor = true;
@@ -208,16 +271,21 @@ export function pulsePattern(list) { list.forEach(([a, ms, at]) => setTimeout(()
 
 // ---- VR controllers + tracked hands ----
 const JOINTS = ['wrist', 'thumb-tip', 'index-finger-tip', 'middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip', 'index-finger-metacarpal', 'pinky-finger-metacarpal'];
-const jointGeo = new THREE.SphereGeometry(1, 10, 8), jointMat = new THREE.MeshPhongMaterial({ color: '#f1c9a5', emissive: '#3a2010' });
+const jointGeo = new THREE.SphereGeometry(1, 10, 8), jointMat = new THREE.MeshPhongMaterial({ color: '#f1c9a5', emissive: '#3a2010' }), tipMat = new THREE.MeshBasicMaterial({ color: '#ffd54a' });
+const HANDF = new XRHandModelFactory(); HANDF.setPath('lib/hands/'); const CTLF = new XRControllerModelFactory();
+let HANDMESH = false; // true once a real hand mesh loaded
 for (let i = 0; i < 2; i++) {
   const ctl = renderer.xr.getController(i), grip = renderer.xr.getControllerGrip(i), hand = renderer.xr.getHand(i); scene.add(ctl); scene.add(grip); scene.add(hand);
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: '#ffd54a', transparent: true, opacity: .8 })); ctl.add(line);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(.008, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff' })); scene.add(dot); dot.visible = false;
   const body = new THREE.Group(); grip.add(body);
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.017, .02, .1, 14), MAT.dark); handle.rotation.x = -1.1; handle.position.set(0, -.015, .03); body.add(handle);
+  
   const ring = new THREE.Mesh(new THREE.TorusGeometry(.035, .006, 8, 24), MAT.gold); ring.position.set(0, .01, -.03); ring.rotation.x = .5; body.add(ring);
-  const tips = JOINTS.map(j => { const m = new THREE.Mesh(jointGeo, jointMat); m.scale.setScalar(j === 'wrist' ? .02 : j.includes('metacarpal') ? .014 : .009); m.visible = false; scene.add(m); return m; });
-  const H = { i, id: 'h' + i, ctl, grip, hand, line, dot, body, tips, src: null, isHand: false, hist: [], held: null, holdKind: null, prevBtn: [], pinch: false, pokeLock: null, turnLock: false };
+  const tips = JOINTS.map(j => { const m = new THREE.Mesh(jointGeo, j === 'index-finger-tip' ? tipMat : jointMat); m.scale.setScalar(j === 'wrist' ? .02 : j.includes('metacarpal') ? .014 : j === 'index-finger-tip' ? .006 : .009); m.visible = false; scene.add(m); return m; });
+  // real hand mesh (local copy of the WebXR generic hand) and the real controller model
+  let handModel = null; try { handModel = HANDF.createHandModel(hand, 'mesh'); hand.add(handModel); } catch (e) {}
+  try { const cm = CTLF.createControllerModel(grip); grip.add(cm); } catch (e) {}
+  const H = { i, id: 'h' + i, ctl, grip, hand, line, dot, body, tips, handModel, src: null, isHand: false, hist: [], held: null, holdKind: null, prevBtn: [], pinch: false, pokeLock: null, turnLock: false };
   ctl.addEventListener('connected', e => { H.src = e.data; H.isHand = !!e.data.hand; body.visible = !H.isHand; });
   ctl.addEventListener('disconnected', () => { H.src = null; H.isHand = false; tips.forEach(t => t.visible = false); });
   ctl.addEventListener('selectstart', () => { if (!H.isHand) press(H, 'select'); }); ctl.addEventListener('selectend', () => { if (!H.isHand) release(H, 'select'); });
@@ -225,8 +293,8 @@ for (let i = 0; i < 2; i++) {
   HANDS.push(H);
 }
 const _m = new THREE.Matrix4();
-function handRay(H) { H.ctl.updateMatrixWorld(); _m.identity().extractRotation(H.ctl.matrixWorld); return [new THREE.Vector3().setFromMatrixPosition(H.ctl.matrixWorld), new THREE.Vector3(0, 0, -1).applyMatrix4(_m)]; }
-function joint(H, name) { const j = H.hand.joints && H.hand.joints[name]; return j && j.visible !== false ? new THREE.Vector3().setFromMatrixPosition(j.matrixWorld) : null; }
+export function handRay(H) { H.ctl.updateMatrixWorld(); _m.identity().extractRotation(H.ctl.matrixWorld); return [new THREE.Vector3().setFromMatrixPosition(H.ctl.matrixWorld), new THREE.Vector3(0, 0, -1).applyMatrix4(_m)]; }
+export function joint(H, name) { const j = H.hand.joints && H.hand.joints[name]; return j && j.visible !== false ? new THREE.Vector3().setFromMatrixPosition(j.matrixWorld) : null; }
 export function handPos(H) { if (H.isHand) { const a = joint(H, 'thumb-tip'), b = joint(H, 'index-finger-tip'); if (a && b) return a.add(b).multiplyScalar(.5); }
   const o = H.src && H.src.gripSpace ? H.grip : H.ctl; o.updateMatrixWorld(); return new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); }
 function press(H, kind) { audio(); if (H.held) return;
@@ -243,20 +311,27 @@ function vrTick(dt, t) {
     if (!H.src) { H.line.visible = false; H.dot.visible = false; setHover(H.id, null); continue; }
     const pos = handPos(H); H.hist.push({ t, p: pos.clone() }); while (H.hist.length > 16) H.hist.shift();
     if (H.isHand) { // joints, pinch and poke
-      JOINTS.forEach((j, k) => { const p = joint(H, j); H.tips[k].visible = !!p; if (p) H.tips[k].position.copy(p); });
+      const meshOn = !!(H.handModel && H.handModel.motionController && H.handModel.motionController.bones && H.handModel.motionController.bones.length);
+      JOINTS.forEach((j, k) => { const p = joint(H, j); H.tips[k].visible = !!p && (!meshOn || j === 'index-finger-tip'); if (p) H.tips[k].position.copy(p); });
       const a = joint(H, 'thumb-tip'), b = joint(H, 'index-finger-tip');
-      if (a && b) { const d = a.distanceTo(b); if (!H.pinch && d < .018) { H.pinch = true; press(H, 'select'); } else if (H.pinch && d > .035) { H.pinch = false; release(H, 'select'); }
-        if (!H.held) { const tip = b; // poke: fingertip touching a surface
-          if (H.pokeLock) { if (tip.distanceTo(H.pokeLock) > .035) H.pokeLock = null; }
-          else { POKEPICK.set(tip.clone().add(new THREE.Vector3(0, .03, 0)), new THREE.Vector3(0, -1, 0)); POKEPICK.far = .045; const hit = POKEPICK.intersectObjects(PICK, false).find(h => !h.object.userData.floor && h.object.visible !== false);
-            if (hit && hit.distance > .02) { H.pokeLock = tip.clone(); if (doClick(hit, H)) sfx('tick'); } } } }
+      if (a && b) { const d = a.distanceTo(b); if (!H.pinch && d < .025) { H.pinch = true; press(H, 'select'); } else if (H.pinch && d > .045) { H.pinch = false; release(H, 'select'); }
+        if (!H.held && !H.pinch) { const tip = b; // poke: fingertip touches or pushes into a surface (felt, buttons, boards)
+          POKEPICK.set(tip.clone().add(new THREE.Vector3(0, .07, 0)), new THREE.Vector3(0, -1, 0)); POKEPICK.far = .14;
+          const hit = POKEPICK.intersectObjects(PICK, false).find(h => !h.object.userData.floor && h.object.visible !== false && h.object.userData.click);
+          const above = hit ? hit.distance - .07 : 1; // tip height above the surface (negative = pushed through)
+          if (H.pokeLock) { if (!hit || above > .04 || tip.distanceTo(H.pokeLock) > .08) H.pokeLock = null; }
+          else if (hit && above < .012 && above > -.06) { H.pokeLock = tip.clone(); pulse(H, .3, 25); if (doClick(hit, H)) sfx('tick'); }
+          // poke upright boards/buttons too: short ray along the finger
+          if (!H.pokeLock) { const dir = b.clone().sub(joint(H, 'index-finger-metacarpal') || H.tips[0].position).normalize(); POKEPICK.set(tip.clone().addScaledVector(dir, -.05), dir); POKEPICK.far = .056;
+            const h2 = POKEPICK.intersectObjects(PICK, false).find(h => !h.object.userData.floor && h.object.visible !== false && h.object.userData.click && h.distance > .035);
+            if (h2 && Math.abs(dir.y) < .8) { H.pokeLock = tip.clone(); pulse(H, .3, 25); if (doClick(h2, H)) sfx('tick'); } } } }
     }
     const holding = !!H.held; H.line.visible = !holding && !H.pinch; H.dot.visible = false;
     if (holding) { H.held.hold(H, pos, t); const n = H.hist.length; if (n > 3 && H.held.shake) { const sp = H.hist[n - 1].p.distanceTo(H.hist[n - 3].p) / Math.max(.001, H.hist[n - 1].t - H.hist[n - 3].t); H.rattleT = (H.rattleT || 0) - dt; if (sp > 1.2 && H.rattleT <= 0) { H.held.shake(); pulse(H, .25, 20); H.rattleT = .22; } } setHover(H.id, null); }
     else { const [o, d] = handRay(H); const hit = pick3(o, d); setHover(H.id, hit && !hit.object.userData.floor ? hit : null); H.line.scale.z = hit ? hit.distance : 1.5; if (hit) { H.dot.visible = true; H.dot.position.copy(hit.point); } }
     const gp = H.src.gamepad; if (gp) {
       const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), ax = gp.axes || [], sx = ax[2] || 0, sy = ax[3] || 0, hand = H.src.handedness;
-      for (const i of [4, 5]) { if (b(i) && !H.prevBtn[i]) BUTTONS.forEach(f => f(i === 4 ? 'a' : 'b', H)); H.prevBtn[i] = b(i); }
+      for (const i of [4, 5]) { if (b(i) && !H.prevBtn[i]) BUTTONS.forEach(f => f(i === 4 ? 'a' : hand === 'left' ? 'menu' : 'b', H)); H.prevBtn[i] = b(i); }
       if (hand === 'right') { if (Math.abs(sx) > .7 && !H.turnLock) { H.turnLock = true; snapTurn(sx > 0 ? -Math.PI / 6 : Math.PI / 6); } else if (Math.abs(sx) < .3) H.turnLock = false; }
       else if (Math.hypot(sx, sy) > .2) { const cam = renderer.xr.getCamera(); const f = new THREE.Vector3(); cam.getWorldDirection(f); f.y = 0; f.normalize(); const r = new THREE.Vector3(-f.z, 0, f.x);
         const mv = f.multiplyScalar(-sy).add(r.multiplyScalar(sx)).multiplyScalar(1.7 * dt); const c = Math.cos(RIG.yaw), s = Math.sin(RIG.yaw); walk(c * mv.x + s * mv.z, -s * mv.x + c * mv.z); H.walkT = (H.walkT || 0) + dt; if (H.walkT > .45) { H.walkT = 0; sfx('step'); checkStation(); } }
@@ -293,7 +368,7 @@ export function startLoop() {
     voiceTick(dt); musicTick(dt); confTick(dt); if (toastT > 0) { toastT -= dt; if (toastT <= 0) UI.dirty = true; }
     (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera).getWorldPosition(camW);
     for (const f of FRAME) f(dt, t);
-    for (const s of STANDEES) if (s.face) { const p = s.grp.getWorldPosition(new THREE.Vector3()); const parentYaw = s.grp.parent ? new THREE.Euler().setFromQuaternion(s.grp.parent.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y : 0; s.grp.rotation.y = Math.atan2(camW.x - p.x, camW.z - p.z) - parentYaw; }
+    standeeTick(dt, t); doorTick(dt, t);
     WANDER[0].grp.position.set(-3 + Math.sin(t * .12) * 2.2, 0, -6.5 + Math.cos(t * .12) * .8); WANDER[1].grp.position.set(3.4 + Math.sin(t * .2) * 1.5, Math.abs(Math.sin(t * 3)) * .03, -6 + Math.cos(t * .2) * 1.2);
     for (let i = POPS.length - 1; i >= 0; i--) { const p = POPS[i]; p.t += dt; const s = p.t < .3 ? p.t / .3 * 1.15 : 1 + Math.sin(p.t * 6) * .04; p.m.scale.setScalar(s); p.m.lookAt(camW); p.m.material.opacity = clamp(p.dur - p.t, 0, 1); if (p.t > p.dur) { p.m.parent.remove(p.m); POPS.splice(i, 1); } }
     renderer.render(scene, camera);

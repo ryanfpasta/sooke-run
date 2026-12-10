@@ -1,3 +1,4 @@
+import { person } from './life.js';
 // Craps with Joe: same rules as the 2D Casino Freakinator craps (Pass Line, Come, Odds 3-4-5x, Place 4/5/6/8/9/10, Field, Take back).
 import { THREE, rnd, clamp, pick, SANS, SAVE, save, me, addChips, toast, getToast, UI, refillIfBroke, sfx, say, caption, mkCanvas, canvasTex, rr, wrap, MAT, box, standee, station, PICK, GRABS, confetti, pop, pulse, pulseAll, pulsePattern, onFrame, KEYS, BUTTONS, RIG, playClip } from './core.js';
 import { crowd } from './family.js';
@@ -131,7 +132,7 @@ function drawFelt() { dirtyFelt = false; const g = FG; const hov = new Set(Objec
 
 // ---- people ----
 const BUDDY = me() === 'joe' ? 'ross' : 'joe';
-const JOE = standee(T, BUDDY, 1.8, -1.88, -.45); standee(T, 'pit', 1.62, -.75, -1.15); standee(T, 'bot', 1.0, .8, -1.12, { y: .55 });
+const JOE = standee(T, BUDDY, 1.8, -1.88, -.45); person(JOE, BUDDY); standee(T, 'pit', 1.62, -.75, -1.15); standee(T, 'bot', 1.0, .8, -1.12, { y: .55 });
 let joeHopT = 0; const joeHop = d => { joeHopT = Math.max(joeHopT, d); };
 const CROWD = crowd(st, [[1.9, -.4], [1.95, .45], [-1.9, .55], [1.05, 1.4], [-1.05, 1.4]], { skip: [BUDDY], hfX: .6, hfZ: 1.0 });
 
@@ -264,7 +265,7 @@ onFrame((dt, t) => {
   else if (DICE.state === 'return') { DICE.ret += dt / .7; const u = Math.min(1, DICE.ret), e = u * u * (3 - 2 * u); DIE.forEach((d, i) => { d.m.position.lerpVectors(DICE.from[i], REST[i], e); d.m.position.y += Math.sin(u * Math.PI) * .12; }); if (u >= 1) { restDice(); afterRoll(); } }
   for (const d of DIE) { const p = d.m.position, onT = Math.abs(p.x) < HX && Math.abs(p.z) < HZ; d.sh.visible = onT && DICE.state !== 'rest' && DICE.state !== 'held'; if (d.sh.visible) { d.sh.position.set(p.x, FY + .001, p.z); d.sh.scale.setScalar(clamp(1 - (p.y - FY) * 2, .3, 1)); } }
   const i = NUMS.indexOf(CR.point), want = i >= 0 ? toLocal(BX0 + i * BW + BW / 2, 370) : puckOff; puck.position.x += (want.x - puck.position.x) * Math.min(1, dt * 6); puck.position.z += (want.z - puck.position.z) * Math.min(1, dt * 6);
-  if (joeHopT > 0) joeHopT -= dt; JOE.grp.position.y = joeHopT > 0 ? Math.abs(Math.sin(t * 9)) * .12 : 0;
+  if (joeHopT > 0) joeHopT -= dt; JOE.liftY = joeHopT > 0 ? Math.abs(Math.sin(t * 9)) * .12 : 0;
   if (dirtyChips) rebuildChips(); if (dirtyFelt) drawFelt();
 });
 let boardT = 0; onFrame(dt => { boardT -= dt; if (UI.dirty && boardT <= 0) { boardT = .1; BOARDS.forEach(b => b.draw()); UI.dirty = false; BTNS.forEach(redraw); } });
