@@ -34,9 +34,10 @@ export function touch(p, src) {
   if (p.opt.onTouch) return p.opt.onTouch(p, src);
   const t = p.c === 'joe' ? ['you_know', 'You know!'] : TOUCH[p.c]; if (t) say(t[0], NM[p.c] || p.c, t[1], { now: true });
 }
+const HAPE = new Set(['stef', 'dylan', 'ross', 'danni', 'joe', 'leanne', 'jamie', 'imogen', 'tawni', 'mom', 'cayden', 'quin', 'kaylee', 'kane']);
 function greet(p) {
   if (p.opt.onGreet) return p.opt.onGreet(p);
-  const g = GREET[p.c]; if (!g) return; const [id, txt] = g(); p.s.wave = 1.4; say(id, NM[p.c] || p.c, txt, { ifQuiet: true });
+  const g = GREET[p.c]; if (!g) return; let [id, txt] = g(); if (HAPE.has(p.c) && Math.random() < .25) { id = 'hape_' + p.c; txt = 'Hape!'; } /* the family hello, now and then */ p.s.wave = 1.4; say(id, NM[p.c] || p.c, txt, { ifQuiet: true });
   const top = new THREE.Vector3(0, p.s.h + .25, 0); pop(p.s.grp, '👋', top.x, top.y, top.z, .5, 1.6, '#fff');
 }
 const _pp = new THREE.Vector3();
