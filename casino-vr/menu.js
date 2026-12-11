@@ -21,7 +21,7 @@ function draw() { const L = layout(); if (!cv || cv.height !== L.H) { [cv, g] = 
 function hitIndex(hit) { if (!hit || !hit.uv) return -1; const x = hit.uv.x * cv.width, y = (1 - hit.uv.y) * cv.height; return PLACES.findIndex(p => x >= p.x && x <= p.x + BW && y >= p.y && y <= p.y + BH); }
 export function openMenu(show = !(panel && panel.visible)) {
   if (!panel) { draw(); panel = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthTest: false })); panel.renderOrder = 20; panel.scale.set(1, cv.height / cv.width, 1); scene.add(panel);
-    panel.userData.click = (hit) => { const i = hitIndex(hit); if (i >= 0) { panel.visible = false; goStation(PLACES[i].st); } };
+    panel.userData.click = (hit) => { const i = hitIndex(hit); if (i >= 0) { panel.visible = false; if (PLACES[i].act) PLACES[i].act(); else goStation(PLACES[i].st); } };
     panel.userData.hover = (hit) => { const i = hitIndex(hit); if (i !== hovI) { hovI = i; draw(); } }; PICK.push(panel); }
   panel.visible = show; if (!show) return; draw(); sfx('click');
   const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; const f = new THREE.Vector3(); cam.getWorldDirection(f); f.y = 0; f.normalize();
@@ -39,3 +39,6 @@ onFrame(() => {
   if (panel && panel.visible && camW.distanceTo(panel.position) > 3) panel.visible = false;
 });
 export function refreshMenu() { if (panel && panel.visible) draw(); }
+
+import { toggleSeated, recenter, COMFORT } from './core.js';
+setTimeout(() => PLACES.push({ group: 'Comfort', get label() { return COMFORT.seated ? 'Seated mode: ON' : 'Seated mode: OFF'; }, act: toggleSeated }, { group: 'Comfort', label: 'Recenter to table', act: recenter }), 0);

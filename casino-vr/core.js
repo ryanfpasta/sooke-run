@@ -87,7 +87,7 @@ export function toggleMusic() { SAVE.music = SAVE.music ? 0 : 1; save(); if (MUS
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
-try { renderer.xr.setFoveation(.5); } catch (e) {}
+try { renderer.xr.setFoveation(1); } catch (e) {} // Quest: strongest fixed foveation = steadier frame rate
 document.body.appendChild(renderer.domElement);
 export const scene = new THREE.Scene(); scene.background = new THREE.Color('#14060c'); scene.fog = new THREE.Fog('#14060c', 12, 28);
 export const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, .02, 80); scene.add(camera);
@@ -232,7 +232,11 @@ export function station(name, label, x, z, yaw, areaName = 'casino', opt = {}) {
 }
 export function applyRig() { // WORLD = inverse of your rig
   WORLD.rotation.y = -RIG.yaw; const c = Math.cos(-RIG.yaw), s = Math.sin(-RIG.yaw);
-  WORLD.position.set(-(c * RIG.x + s * RIG.z), -(RIG.y || 0), -(-s * RIG.x + c * RIG.z)); WORLD.updateMatrixWorld(true); }
+  WORLD.position.set(-(c * RIG.x + s * RIG.z), -(RIG.y || 0) - (renderer.xr.isPresenting && COMFORT.seated ? .5 : 0), -(-s * RIG.x + c * RIG.z)); WORLD.updateMatrixWorld(true); }
+// ---- comfort: seated mode (+50 cm view), recenter to the nearest table, vignette while moving ----
+export const COMFORT = { seated: (() => { try { return localStorage.getItem('pdVRSeated') === '1'; } catch (e) { return false; } })(), move: 0 };
+export function toggleSeated() { COMFORT.seated = !COMFORT.seated; try { localStorage.setItem('pdVRSeated', COMFORT.seated ? '1' : '0'); } catch (e) {} applyRig(); toast(COMFORT.seated ? 'Seated mode ON: view raised to standing height' : 'Seated mode OFF', 3); sfx('click'); }
+export function recenter() { const n = RIG.area === 'casino' ? nearestStation() : RIG.at; if (n && STATIONS[n]) goStation(n, true); toast('Recentered: facing ' + ((STATIONS[n] && STATIONS[n].label) || 'the table'), 2.5); }
 // where you are, in casino (WORLD) coordinates
 export function playerW() { return WORLD.worldToLocal(camW.clone()); }
 export function playerFwdW() { const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; const f = new THREE.Vector3(); cam.getWorldDirection(f); f.y = 0; f.normalize(); const a = RIG.yaw; return new THREE.Vector3(Math.cos(a) * f.x + Math.sin(a) * f.z, 0, -Math.sin(a) * f.x + Math.cos(a) * f.z).normalize(); }
@@ -324,9 +328,9 @@ function vrTick(dt, t) {
           const hit = POKEPICK.intersectObjects(PICK, false).find(h => !h.object.userData.floor && h.object.visible !== false && h.object.userData.click);
           const above = hit ? hit.distance - .07 : 1; // tip height above the surface (negative = pushed through)
           if (H.pokeLock) { if (!hit || above > .04 || tip.distanceTo(H.pokeLock) > .08) H.pokeLock = null; }
-          else if (hit && above < .012 && above > -.06) { H.pokeLock = tip.clone(); pulse(H, .3, 25); if (doClick(hit, H)) sfx('tick'); }
+          else if (hit && above < .025 && above > -.07) { H.pokeLock = tip.clone(); pulse(H, .3, 25); if (doClick(hit, H)) sfx('tick'); }
           // poke upright boards/buttons too: short ray along the finger
-          if (!H.pokeLock) { const dir = b.clone().sub(joint(H, 'index-finger-metacarpal') || H.tips[0].position).normalize(); POKEPICK.set(tip.clone().addScaledVector(dir, -.05), dir); POKEPICK.far = .056;
+          if (!H.pokeLock) { const dir = b.clone().sub(joint(H, 'index-finger-metacarpal') || H.tips[0].position).normalize(); POKEPICK.set(tip.clone().addScaledVector(dir, -.05), dir); POKEPICK.far = .075;
             const h2 = POKEPICK.intersectObjects(PICK, false).find(h => !h.object.userData.floor && h.object.visible !== false && h.object.userData.click && h.distance > .035);
             if (h2 && Math.abs(dir.y) < .8) { H.pokeLock = tip.clone(); pulse(H, .3, 25); if (doClick(h2, H)) sfx('tick'); } } } }
     }
@@ -336,9 +340,10 @@ function vrTick(dt, t) {
     const gp = H.src.gamepad; if (gp) {
       const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), ax = gp.axes || [], sx = ax[2] || 0, sy = ax[3] || 0, hand = H.src.handedness;
       for (const i of [4, 5]) { if (b(i) && !H.prevBtn[i]) BUTTONS.forEach(f => f(i === 4 ? 'a' : hand === 'left' ? 'menu' : 'b', H)); H.prevBtn[i] = b(i); }
+      if (b(3) && !H.prevBtn[3]) { if (hand === 'left') toggleSeated(); else recenter(); pulse(H, .4, 40); } H.prevBtn[3] = b(3);
       if (hand === 'right') { if (Math.abs(sx) > .7 && !H.turnLock) { H.turnLock = true; snapTurn(sx > 0 ? -Math.PI / 6 : Math.PI / 6); } else if (Math.abs(sx) < .3) H.turnLock = false; }
       else if (Math.hypot(sx, sy) > .2) { const cam = renderer.xr.getCamera(); const f = new THREE.Vector3(); cam.getWorldDirection(f); f.y = 0; f.normalize(); const r = new THREE.Vector3(-f.z, 0, f.x);
-        const mv = f.multiplyScalar(-sy).add(r.multiplyScalar(sx)).multiplyScalar(1.7 * dt); const c = Math.cos(RIG.yaw), s = Math.sin(RIG.yaw); walk(c * mv.x + s * mv.z, -s * mv.x + c * mv.z); H.walkT = (H.walkT || 0) + dt; if (H.walkT > .45) { H.walkT = 0; sfx('step'); checkStation(); } }
+        const mv = f.multiplyScalar(-sy).add(r.multiplyScalar(sx)).multiplyScalar(1.7 * dt); const c = Math.cos(RIG.yaw), s = Math.sin(RIG.yaw); walk(c * mv.x + s * mv.z, -s * mv.x + c * mv.z); COMFORT.move = 1; H.walkT = (H.walkT || 0) + dt; if (H.walkT > .45) { H.walkT = 0; sfx('step'); checkStation(); } }
     }
   }
 }
@@ -366,12 +371,18 @@ addEventListener('keydown', e => { if (!started) return; audio();
 const FRAME = []; export function onFrame(f) { FRAME.push(f); }
 const timer = new THREE.Timer(); export const camW = new THREE.Vector3();
 export function startLoop() {
+const VIG = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const r = g.createRadialGradient(128, 128, 40, 128, 128, 128); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(.55, 'rgba(0,0,0,0)'); r.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); const m = new THREE.Mesh(new THREE.PlaneGeometry(.62, .62), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthTest: false, depthWrite: false })); m.position.z = -.2; m.renderOrder = 999; m.frustumCulled = false; m.visible = false; camera.add(m); return m; })();
+let wasXR = false;
+function vigTick(dt) { const xr = renderer.xr.isPresenting; if (xr !== wasXR) { wasXR = xr; applyRig(); }
+  const want = xr && COMFORT.move ? .9 : 0; COMFORT.move = 0; VIG.material.opacity += (want - VIG.material.opacity) * Math.min(1, dt * 8); VIG.visible = VIG.material.opacity > .02; }
   renderer.setAnimationLoop(() => {
     timer.update(); const dt = Math.min(.05, timer.getDelta()), t = timer.getElapsed();
     if (renderer.xr.isPresenting) vrTick(dt, t); else HANDS.forEach(H => { H.line.visible = false; });
     voiceTick(dt); musicTick(dt); confTick(dt); if (toastT > 0) { toastT -= dt; if (toastT <= 0) UI.dirty = true; }
     (renderer.xr.isPresenting ? renderer.xr.getCamera() : camera).getWorldPosition(camW);
     for (const f of FRAME) f(dt, t);
+    vigTick(dt);
     standeeTick(dt, t); doorTick(dt, t);
     WANDER[0].grp.position.set(-3 + Math.sin(t * .12) * 2.2, 0, -6.5 + Math.cos(t * .12) * .8); WANDER[1].grp.position.set(3.4 + Math.sin(t * .2) * 1.5, Math.abs(Math.sin(t * 3)) * .03, -6 + Math.cos(t * .2) * 1.2);
     for (let i = POPS.length - 1; i >= 0; i--) { const p = POPS[i]; p.t += dt; const s = p.t < .3 ? p.t / .3 * 1.15 : 1 + Math.sin(p.t * 6) * .04; p.m.scale.setScalar(s); p.m.lookAt(camW); p.m.material.opacity = clamp(p.dur - p.t, 0, 1); if (p.t > p.dur) { p.m.parent.remove(p.m); POPS.splice(i, 1); } }
