@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { XRHandModelFactory } from 'three/addons/webxr/XRHandModelFactory.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+import { makeCtlHand, poseCtlHand } from './ctlhand.js';
 export { THREE };
 
 export const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -292,9 +293,11 @@ for (let i = 0; i < 2; i++) {
   const tips = JOINTS.map(j => { const m = new THREE.Mesh(jointGeo, j === 'index-finger-tip' ? tipMat : jointMat); m.scale.setScalar(j === 'wrist' ? .02 : j.includes('metacarpal') ? .014 : j === 'index-finger-tip' ? .006 : .009); m.visible = false; scene.add(m); return m; });
   // real hand mesh (local copy of the WebXR generic hand) and the real controller model
   let handModel = null; try { handModel = HANDF.createHandModel(hand, 'mesh'); hand.add(handModel); } catch (e) {}
-  try { const cm = CTLF.createControllerModel(grip); grip.add(cm); } catch (e) {}
-  const H = { i, id: 'h' + i, ctl, grip, hand, line, dot, body, tips, handModel, src: null, isHand: false, hist: [], held: null, holdKind: null, prevBtn: [], pinch: false, pokeLock: null, turnLock: false };
-  ctl.addEventListener('connected', e => { H.src = e.data; H.isHand = !!e.data.hand; body.visible = !H.isHand; });
+  let cm = null; try { cm = CTLF.createControllerModel(grip); grip.add(cm); } catch (e) {}
+  const H = { i, id: 'h' + i, ctl, grip, cm, hand, line, dot, body, tips, handModel, src: null, isHand: false, hist: [], held: null, holdKind: null, prevBtn: [], pinch: false, pokeLock: null, turnLock: false };
+  ctl.addEventListener('connected', e => { H.src = e.data; H.isHand = !!e.data.hand; body.visible = false; /* virtual hands instead of controller models (Ryan) */
+    if (!H.isHand && (e.data.handedness === 'left' || e.data.handedness === 'right')) { if (!H.vh || H.vh.side !== e.data.handedness) { if (H.vh) grip.remove(H.vh.root); H.vh = makeCtlHand(e.data.handedness); H.vh.side = e.data.handedness; grip.add(H.vh.root); } H.vh.root.visible = true; if (cm) cm.visible = false; }
+    else if (H.vh) H.vh.root.visible = false; });
   ctl.addEventListener('disconnected', () => { H.src = null; H.isHand = false; tips.forEach(t => t.visible = false); });
   ctl.addEventListener('selectstart', () => { if (!H.isHand) press(H, 'select'); }); ctl.addEventListener('selectend', () => { if (!H.isHand) release(H, 'select'); });
   ctl.addEventListener('squeezestart', () => { if (!H.isHand) press(H, 'squeeze'); }); ctl.addEventListener('squeezeend', () => { if (!H.isHand) release(H, 'squeeze'); });
@@ -337,7 +340,7 @@ function vrTick(dt, t) {
     const holding = !!H.held; H.line.visible = !holding && !H.pinch; H.dot.visible = false;
     if (holding) { H.held.hold(H, pos, t); const n = H.hist.length; if (n > 3 && H.held.shake) { const sp = H.hist[n - 1].p.distanceTo(H.hist[n - 3].p) / Math.max(.001, H.hist[n - 1].t - H.hist[n - 3].t); H.rattleT = (H.rattleT || 0) - dt; if (sp > 1.2 && H.rattleT <= 0) { H.held.shake(); pulse(H, .25, 20); H.rattleT = .22; } } setHover(H.id, null); }
     else { const [o, d] = handRay(H); const hit = pick3(o, d); setHover(H.id, hit && !hit.object.userData.floor ? hit : null); H.line.scale.z = hit ? hit.distance : 1.5; if (hit) { H.dot.visible = true; H.dot.position.copy(hit.point); } }
-    const gp = H.src.gamepad; if (gp) {
+    const gp = H.src.gamepad; if (H.vh && !H.isHand) { poseCtlHand(H.vh, gp, dt); if (H.cm) H.cm.visible = false; } if (gp) {
       const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), ax = gp.axes || [], sx = ax[2] || 0, sy = ax[3] || 0, hand = H.src.handedness;
       for (const i of [4, 5]) { if (b(i) && !H.prevBtn[i]) BUTTONS.forEach(f => f(i === 4 ? 'a' : hand === 'left' ? 'menu' : 'b', H)); H.prevBtn[i] = b(i); }
       if (b(3) && !H.prevBtn[3]) { if (hand === 'left') toggleSeated(); else recenter(); pulse(H, .4, 40); } H.prevBtn[3] = b(3);
