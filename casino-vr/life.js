@@ -108,9 +108,9 @@ const ball = new THREE.Mesh(new THREE.SphereGeometry(.045, 16, 12), new THREE.Me
 const ballV = new THREE.Vector3(); let ballMode = 'offer', heldBy = null; const GARRY = DOGS[0];
 ball.userData.click = (hit, src) => { if (!renderer.xr.isPresenting) throwBall(playerFwdW().multiplyScalar(rnd(5, 7)).add(new THREE.Vector3(0, 3, 0))); };
 PICK.push(ball);
-GRABS.push({ mesh: ball, near: p => ball.visible && ballMode !== 'fly' && ball.getWorldPosition(new THREE.Vector3()).distanceTo(p) < .2, can: () => ballMode === 'offer' || ballMode === 'floor',
+GRABS.push({ mesh: ball, near: p => ball.visible && ballMode !== 'fly' && ball.getWorldPosition(new THREE.Vector3()).distanceTo(p) < .4, can: () => ballMode === 'offer' || ballMode === 'floor',
   grab: H => { heldBy = H; ballMode = 'held'; }, hold: (H, posW) => { ball.position.copy(WORLD.worldToLocal(posW.clone())); },
-  release: (H, velW) => { heldBy = null; const v = velW.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), RIG.yaw); if (v.length() < .8) { ballMode = 'floor'; ballV.set(0, 0, 0); return; } throwBall(v.multiplyScalar(1.6)); } });
+  release: (H, velW) => { heldBy = null; const v = velW.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), RIG.yaw); if (v.length() < .8) { ballMode = 'ground'; ball.position.y = .045; ballV.set(0, 0, 0); GARRY.mode = 'fetch'; GARRY.tx = ball.position.x; GARRY.tz = ball.position.z; return; } /* dropped: Garry brings it back so you never bend down */ throwBall(v.multiplyScalar(1.6)); } });
 function throwBall(v) { ballMode = 'fly'; ballV.copy(v); sfx('whoosh'); GARRY.mode = 'wait'; GARRY.p.hop = .6; playClip('bark1', .6); }
 function fetchGot(d) { d.mode = 'return'; ballMode = 'carry'; sfx('tap', .5); }
 function fetchBack(d) { d.mode = 'follow'; ballMode = 'offer'; VRS.fetches++; saveVR(); d.p.hop = 1.2; if (VRS.fetches % 3 === 1) say('garry_fetch', 'Garry', 'Again! Again! Throw it again!', { ifQuiet: true }); }
@@ -121,7 +121,7 @@ function fetchTick(dt, t, pw, fw) {
     const A = AREAS[RIG.area], r = Math.hypot(ball.position.x - A.cx, ball.position.z - A.cz); if (r > A.r + .5) { ball.position.x = A.cx + (ball.position.x - A.cx) * (A.r + .5) / r; ball.position.z = A.cz + (ball.position.z - A.cz) * (A.r + .5) / r; ballV.x *= -.5; ballV.z *= -.5; } }
   else if (ballMode === 'carry') { const g = GARRY.s.grp.position; ball.position.set(g.x, .42, g.z); GARRY.tx = pw.x + fw.x * .6; GARRY.tz = pw.z + fw.z * .6; }
   else if (ballMode === 'offer') { const g = GARRY.s.grp.position; 
-    const vr = renderer.xr.isPresenting, tgt = new THREE.Vector3(g.x + (vr ? .12 : .22), vr ? .46 : .045, g.z + .12); /* in VR Garry holds it up in his mouth */ if (ball.position.distanceTo(tgt) > 1) ball.position.copy(tgt); else ball.position.lerp(tgt, Math.min(1, dt * 6)); }
+    const vr = renderer.xr.isPresenting, tgt = new THREE.Vector3(g.x + (vr ? .12 : .22), vr ? .8 : .045, g.z + .12); /* in VR Garry holds it up in his mouth */ if (ball.position.distanceTo(tgt) > 1) ball.position.copy(tgt); else ball.position.lerp(tgt, Math.min(1, dt * 6)); }
   else if (ballMode === 'floor') { ball.position.y = Math.max(.045, ball.position.y - dt * 2); if (pw.distanceTo(ball.position) > 3) { GARRY.mode = 'fetch'; GARRY.tx = ball.position.x; GARRY.tz = ball.position.z; ballMode = 'ground'; } }
 }
 
