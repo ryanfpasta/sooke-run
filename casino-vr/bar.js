@@ -1,0 +1,137 @@
+// The Freak Bar: the Bartender Bot shakes a drink and slides it down the bar. Pick it up and sip it,
+// carry it to someone in the family, or buy a round for everyone. Under-21s get mocktails.
+import { THREE, rnd, pick, hOf, me, say, sfx, PICK, GRABS, station, onFrame, renderer, camW, pulse, confetti, pop, toast, UI, mkCanvas, canvasTex, rr, SANS, MAT, box, KEYS, BUTTONS, RIG, CNAME } from './core.js';
+import { makeBoard, BOARDS } from './craps.js';
+import { PEOPLE } from './life.js';
+import { send, onNet } from './net.js';
+
+const ADULT = [
+  { n: 'Freakinator Fizz', d: 'gin, blood orange, fizz', c: ['#ff4fa3', '#ff8a1f', '#ffd54a'] },
+  { n: 'Jedi Blue Lagoon', d: 'blue curaçao, lemon', c: ['#1546c4', '#2fa8ff', '#9ff0ff'] },
+  { n: 'Sooke Sunset', d: 'rum, mango, grenadine', c: ['#c41d2a', '#ff8a1f', '#ffd54a'] },
+  { n: 'Trapper Hat Old Fashioned', d: 'whisky, maple, orange', c: ['#7a3d12', '#a85a1c', '#d9892f'] },
+  { n: "Nanna's Cuppa", d: 'a nice cup of tea', c: ['#8a5a2b', '#c99a5e', '#f3e2c4'], cup: true },
+  { n: 'Duck Pond Margarita', d: 'tequila, lime, salt', c: ['#2f8f4a', '#8ad94a', '#eaff9a'], duck: true },
+];
+const KID = [
+  { n: 'Lightsaber Lemonade', d: 'lemonade, lime', c: ['#32c463', '#8cf06a', '#eaff9a'] },
+  { n: 'Bubblegum Blaster', d: 'bubblegum soda', c: ['#ff4fa3', '#ff8ac6', '#ffd1e8'] },
+  { n: 'Galaxy Slushie', d: 'blue raspberry ice', c: ['#3a1d8a', '#3f5bd8', '#7fd3ff'] },
+  { n: 'Rubber Ducky Float', d: 'orange soda, ice cream', c: ['#ff8a1f', '#ffc04a', '#fff3c4'], duck: true },
+  { n: 'Hot Chocolate', d: 'with marshmallows', c: ['#3a1a0a', '#6b3a1c', '#f7efe2'], cup: true },
+  { n: 'Jedi Juice', d: 'fruit punch', c: ['#b3122b', '#e8343f', '#ff9a7a'] },
+];
+const THANKS = { stef: "Cheers! Now that's a proper drink.", dylan: 'Nice one. Keep them coming.', ross: "Finally. Something I can't get beaten at.", joe: "Oh, that's good stuff.", leanne: 'Ooh, lovely. Cheers, love!',
+  jamie: 'Yum! I need that recipe.', imogen: "Thank you! That's so pretty.", tawni: "Okay, that's delicious.", danni: 'For me? Thank you!', mom: 'Oh, how lovely. Just the one, dear.',
+  cayden: "Whoa! It's got a straw and everything!", quin: 'Best drink ever!', kaylee: "Ooh, it's sparkly!", kane: 'Can I have another one?' };
+const isKid = c => ['cayden', 'quin', 'kaylee', 'kane'].includes(c);
+const menuFor = c => isKid(c) ? KID : ADULT;
+const thank = (c, opt) => { if (THANKS[c]) say('thx_' + c, CNAME[c], THANKS[c], opt); };
+const BOT = (id, text, opt) => say(id, 'Bartender Bot', text, opt);
+
+const A = Math.PI * 40 / 180, st = station('bar', 'FREAK BAR', Math.sin(A) * 4.8, Math.cos(A) * 4.8, A + Math.PI); const T = st.grp;
+st.desk = [new THREE.Vector3(0, 2.0, 1.85), new THREE.Vector3(0, 1.2, -.2)];
+const TOP = 1.0;
+
+// ---- counter and back shelf ----
+box(T, 2.2, .96, .42, MAT.wood, 0, .48, .34); box(T, 2.32, .05, .52, MAT.gold, 0, TOP - .025, .34); box(T, 2.1, .04, .02, MAT.gold, 0, .2, .56);
+box(T, 2.2, 1.9, .06, MAT.leather, 0, .95, -.98);
+for (const y of [.9, 1.35, 1.8]) box(T, 2.1, .03, .18, MAT.gold, 0, y, -.88);
+{ const cols = ['#2f8f4a', '#8b3fd9', '#c41d2a', '#2f7bff', '#d9a93a', '#e8e8f0'].map(c => new THREE.MeshPhongMaterial({ color: c, shininess: 110, emissive: c, emissiveIntensity: .18 }));
+  const body = new THREE.CylinderGeometry(.045, .045, 1, 12), neck = new THREE.CylinderGeometry(.016, .022, .09, 8);
+  [.915, 1.365].forEach((y, row) => { for (let i = 0; i < 14; i++) { const m = cols[(i * 5 + row * 2) % cols.length], h = .2 + (i * 7 % 5) * .022, x = -.91 + i * .14;
+    const b = new THREE.Mesh(body, m); b.scale.y = h; b.position.set(x, y + h / 2, -.87); T.add(b); const n = new THREE.Mesh(neck, m); n.position.set(x, y + h + .045, -.87); T.add(n); } }); }
+
+// ---- Bartender Bot ----
+const white = new THREE.MeshPhongMaterial({ color: '#e9edf3', shininess: 90 }), metal = new THREE.MeshPhongMaterial({ color: '#b9c2cf', shininess: 140, specular: '#ffffff' });
+const red = new THREE.MeshPhongMaterial({ color: '#c41d2a' }), blue = new THREE.MeshBasicMaterial({ color: '#3fb8ff' }), brown = new THREE.MeshPhongMaterial({ color: '#6b4a2c' });
+const BOTG = new THREE.Group(); BOTG.position.set(-.2, 0, -.42); T.add(BOTG);
+const mesh = (parent, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); parent.add(o); return o; };
+mesh(BOTG, new THREE.CylinderGeometry(.17, .13, .56, 20), white, 0, 1.03, 0);
+mesh(BOTG, new THREE.CylinderGeometry(.1, .16, .76, 16), metal, 0, .38, 0);
+const head = new THREE.Group(); head.position.set(0, 1.5, 0); BOTG.add(head);
+mesh(head, new THREE.SphereGeometry(.17, 24, 18), white, 0, 0, 0);
+mesh(head, new THREE.SphereGeometry(.075, 18, 14), MAT.dark, 0, .01, .125);
+mesh(head, new THREE.SphereGeometry(.038, 14, 10), blue, 0, .01, .185);
+mesh(head, new THREE.CylinderGeometry(.19, .19, .02, 24), brown, 0, .13, 0); mesh(head, new THREE.CylinderGeometry(.11, .14, .11, 24), brown, 0, .19, 0);
+for (const s of [-1, 1]) { const tie = mesh(BOTG, new THREE.ConeGeometry(.04, .08, 10), red, s * .04, 1.29, .16); tie.rotation.z = s * Math.PI / 2; }
+const arms = [-1, 1].map(s => { const g = new THREE.Group(); g.position.set(s * .2, 1.22, 0); BOTG.add(g); mesh(g, new THREE.CylinderGeometry(.032, .032, .3, 10), metal, 0, -.13, 0); mesh(g, new THREE.SphereGeometry(.05, 12, 10), white, 0, -.3, 0); g.rotation.x = -.7; return g; });
+const shaker = new THREE.Group(); mesh(shaker, new THREE.CylinderGeometry(.052, .04, .15, 18), metal, 0, 0, 0); mesh(shaker, new THREE.CylinderGeometry(.026, .048, .06, 18), metal, 0, .1, 0); T.add(shaker); shaker.visible = false;
+const botHit = mesh(BOTG, new THREE.BoxGeometry(.45, .75, .35), new THREE.MeshBasicMaterial({ visible: false }), 0, 1.33, 0); botHit.userData.invisiblePick = true; botHit.userData.click = () => BOT('bar_hello', 'Welcome to the Freak Bar! What can I mix for you?', { now: true }); PICK.push(botHit);
+
+// ---- glasses ----
+const G = { shell: new THREE.CylinderGeometry(.042, .03, .14, 20, 1, true), base: new THREE.CircleGeometry(.03, 20).rotateX(-Math.PI / 2), straw: new THREE.CylinderGeometry(.004, .004, .14, 6), handle: new THREE.TorusGeometry(.028, .006, 8, 16), duck: new THREE.SphereGeometry(.018, 10, 8),
+  layer: [0, 1, 2].map(i => new THREE.CylinderGeometry(.03 + (i + 1) * .0036, .03 + i * .0036, .04, 20)) };
+const glassMat = new THREE.MeshPhongMaterial({ color: '#eaf6ff', transparent: true, opacity: .28, shininess: 160, specular: '#ffffff', side: THREE.DoubleSide, depthWrite: false });
+const liq = {}, liquid = c => liq[c] || (liq[c] = new THREE.MeshPhongMaterial({ color: c, emissive: c, emissiveIntensity: .25, shininess: 90 }));
+function makeGlass(d) { const g = new THREE.Group(), fill = new THREE.Group(); g.add(fill); fill.position.y = .004;
+  d.c.forEach((c, i) => mesh(fill, G.layer[i], liquid(c), 0, .02 + i * .04, 0));
+  mesh(g, G.base, glassMat, 0, .002, 0); mesh(g, G.shell, glassMat, 0, .07, 0).renderOrder = 2;
+  if (d.cup) mesh(g, G.handle, white, .058, .07, 0); else mesh(g, G.straw, red, .015, .13, 0).rotation.z = -.28;
+  if (d.duck) mesh(g, G.duck, liquid('#ffd54a'), -.02, .14, .01);
+  g.userData = { d, fill }; return g; }
+
+// ---- what each person is holding ----
+function give(p, d) { if (p.drink) p.s.grp.remove(p.drink); const g = makeGlass(d), h = hOf(p.c); g.scale.setScalar(1.25); g.position.set(h * .15, h * .5, .09); p.s.grp.add(g); p.drink = g; p.hop = .9; p.s.wave = 1.2; }
+const family = () => PEOPLE.filter(p => THANKS[p.c]);
+
+// ---- your own drink on the bar ----
+const SPOT = new THREE.Vector3(.05, TOP, .45);
+const BR = { t: -1, drink: null, round: false, mine: null, level: 1, held: null, sipT: 0, msg: 'Point at a card to order.', told: false };
+const hit = new THREE.Mesh(new THREE.BoxGeometry(.13, .19, .13), new THREE.MeshBasicMaterial({ visible: false })); hit.userData.invisiblePick = true; hit.visible = false; PICK.push(hit); T.add(hit);
+function say2(msg) { BR.msg = msg; UI.dirty = true; }
+function clearMine() { if (BR.mine) T.remove(BR.mine); BR.mine = null; BR.held = null; hit.visible = false; }
+function order(d) { if (BR.t >= 0 || BR.held) return; clearMine(); Object.assign(BR, { t: 0, drink: d, round: false }); say2(`Shaking a ${d.n}...`);
+  if (isKid(me()) && !BR.told) { BR.told = true; BOT('bar_kid', 'Under twenty-one? No problem. Mocktails only, my friend.', { now: true }); }
+  else BOT('bar_shake', 'Shaken, never stirred by a robot. Well. Maybe a little.', { ifQuiet: true }); }
+function orderRound() { if (BR.t >= 0 || BR.held) return; clearMine(); Object.assign(BR, { t: 0, drink: pick(menuFor(me())), round: true }); say2('A round for everyone...');
+  BOT('bar_round', "A round for everyone! They're pretend, so I'm feeling generous.", { now: true }); }
+function cheers() { const all = family(); all.forEach(p => give(p, p.c === 'mom' ? ADULT[4] : pick(menuFor(p.c)))); sfx('crowd', 1.2); sfx('big');
+  pop(T, 'CHEERS!', 0, 2.25, .2, 1.6, 2.6, '#7ff0ff'); confetti(T.localToWorld(new THREE.Vector3(0, 1.9, .2)), 120);
+  const p = all.length && pick(all); if (p) thank(p.c, {}); }
+function serve() { BR.mine = makeGlass(BR.drink); BR.level = 1; BR.mine.position.set(-.2, TOP, .25); T.add(BR.mine); sfx('whoosh');
+  if (BR.round) { cheers(); send({ t: 'round' }); say2('Everyone has a drink. Go and see them!'); }
+  else { BOT('bar_slide', 'One drink, coming down the bar!', { ifQuiet: true }); say2(renderer.xr.isPresenting ? `${BR.drink.n}: grab it and lift it to your mouth.` : `${BR.drink.n}: click the glass to sip.`); } }
+onNet('round', () => { cheers(); });
+function sip(amount) { if (!BR.mine) return; BR.level = Math.max(0, BR.level - amount); BR.mine.userData.fill.scale.y = Math.max(.001, BR.level); sfx('tap', .25);
+  if (BR.level <= 0) { const d = BR.drink, H = BR.held; if (H) { H.held = null; pulse(H, .7, 120); } clearMine(); sfx('ding'); say2(`Aah. That ${d.n} hit the spot.`); thank(me(), { now: true }); toast(`You finished a ${d.n}!`, 4); } }
+// carry it to someone and let go beside them
+function handOver(pos) { let best = null, bd = .55; const v = new THREE.Vector3();
+  for (const p of family()) { let o = p.s.grp, vis = true; while (o) { if (!o.visible) vis = false; o = o.parent; } if (!vis) continue; p.s.grp.getWorldPosition(v); const d = Math.hypot(v.x - pos.x, v.z - pos.z); if (d < bd) { bd = d; best = p; } }
+  if (!best) return false; give(best, BR.drink); thank(best.c, { now: true }); sfx('ding'); say2(`${CNAME[best.c]} says thanks for the ${BR.drink.n}.`); clearMine(); return true; }
+const _v = new THREE.Vector3(), _w = new THREE.Vector3();
+GRABS.push({ mesh: hit, near: p => hit.visible && !BR.held && hit.getWorldPosition(_v).distanceTo(p) < .17, can: () => !!BR.mine && !BR.held,
+  grab: H => { BR.held = H; }, hold: (H, posW) => { if (!BR.mine) return; BR.mine.position.copy(T.worldToLocal(_w.copy(posW))).y -= .07; hit.position.copy(BR.mine.position).y += .08; },
+  release: () => { BR.held = null; if (BR.mine && !handOver(BR.mine.getWorldPosition(_v))) { BR.mine.position.copy(SPOT); sfx('tap', .5); } } });
+hit.userData.click = () => { if (!renderer.xr.isPresenting) { sip(.34); } };
+
+// ---- drink cards (your menu depends on who you are) ----
+const CARDS = new THREE.Group(); CARDS.position.set(.74, 1.42, .06); CARDS.rotation.y = -.38; T.add(CARDS);
+function card(w, h, paint, onClick, x, y) { const [c, g] = mkCanvas(Math.round(w * 1200), Math.round(h * 1200)); g.fillStyle = '#24120a'; rr(g, 3, 3, c.width - 6, c.height - 6, 26); g.fill(); g.lineWidth = 8; g.strokeStyle = '#d9a93e'; rr(g, 6, 6, c.width - 12, c.height - 12, 22); g.stroke(); g.textAlign = 'center'; g.textBaseline = 'middle'; paint(g, c.width, c.height);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true })); m.position.set(x, y, 0); CARDS.add(m); PICK.push(m);
+  m.userData.click = () => { onClick(); sfx('click'); }; const hov = {}; m.userData.hover = (h2, src) => { hov[src] = !!h2; const on = Object.values(hov).some(Boolean); m.scale.setScalar(on ? 1.08 : 1); m.position.z = on ? .02 : 0; }; return m; }
+menuFor(me()).forEach((d, i) => card(.34, .2, (g, W, H) => { d.c.forEach((col, k) => { g.fillStyle = col; g.fillRect(40 + k * (W - 80) / 3, 30, (W - 80) / 3, 34); });
+  g.fillStyle = '#ffd54a'; const words = d.n.split(' '), two = d.n.length > 15, cut = Math.ceil(words.length / 2); g.font = `900 ${two ? 46 : 42}px ${SANS}`;
+  if (two) { g.fillText(words.slice(0, cut).join(' '), W / 2, 108); g.fillText(words.slice(cut).join(' '), W / 2, 156); } else g.fillText(d.n, W / 2, 128);
+  g.fillStyle = '#f3d9b0'; g.font = `700 30px ${SANS}`; g.fillText(d.d, W / 2, 205); }, () => order(d), (i % 2 - .5) * .36, .22 - Math.floor(i / 2) * .22));
+card(.7, .13, (g, W, H) => { g.fillStyle = '#fff'; g.font = `900 56px ${SANS}`; g.fillText('🥂 A round for everyone', W / 2, H / 2 + 3); }, orderRound, 0, -.4);
+
+BOARDS.push(makeBoard(T, -1.2, 1.75, -.15, .5, 'THE FREAK BAR', () => ({ right: 'Drinks are pretend', sub: isKid(me()) ? 'Mocktail menu' : 'Cocktail menu', subR: 'free refills', msg: BR.msg })));
+
+const _head = new THREE.Vector3();
+onFrame((dt, t) => {
+  T.worldToLocal(_head.copy(camW));
+  head.rotation.y = Math.max(-.9, Math.min(.9, Math.atan2(_head.x - BOTG.position.x, _head.z - BOTG.position.z)));
+  BOTG.position.y = Math.sin(t * 1.8) * .012;
+  const shaking = BR.t >= 0 && BR.t < 1.6;
+  shaker.visible = shaking; arms.forEach((a, i) => { a.rotation.x = shaking ? -2 + Math.sin(t * 26 + i) * .25 : -.7 + Math.sin(t * 1.8 + i * 2) * .06; });
+  if (shaking) { shaker.position.set(-.2 + Math.sin(t * 9) * .03, 1.42 + Math.sin(t * 26) * .06, -.14); shaker.rotation.z = Math.sin(t * 26) * .6; if (Math.floor(BR.t * 4) !== Math.floor((BR.t - dt) * 4)) sfx('rattle'); }
+  if (BR.t >= 0) { const was = BR.t; BR.t += dt; if (was < 1.6 && BR.t >= 1.6) serve();
+    if (BR.t >= 1.6) { if (BR.mine && !BR.held) { const u = Math.min(1, (BR.t - 1.6) / .6); BR.mine.position.lerpVectors(_v.set(-.2, TOP, .25), SPOT, u * u * (3 - 2 * u)); if (u >= 1) BR.t = -1; } else BR.t = -1;
+      if (BR.mine) { hit.visible = true; hit.position.copy(BR.mine.position).y += .08; } } }
+  if (BR.held && BR.mine) { BR.mine.getWorldPosition(_v); if (_v.distanceTo(camW) < .3) { BR.sipT += dt; if (BR.sipT > .45) { BR.sipT = 0; pulse(BR.held, .35, 60); sip(.26); } } else BR.sipT = .3; }
+});
+st.onEnter = () => BOT('bar_hello', 'Welcome to the Freak Bar! What can I mix for you?', { ifQuiet: true });
+KEYS.push(e => { if (RIG.at !== 'bar') return; if (e.code === 'Space') { e.preventDefault(); if (BR.mine && BR.t < 0) sip(.34); } });
+BUTTONS.push(k => { if (RIG.at === 'bar' && k === 'a') orderRound(); });
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { BAR: { BR, order, orderRound, menu: () => menuFor(me()), sip, handOver, family } });
