@@ -5,6 +5,7 @@ import { makeBoard, BOARDS } from './craps.js';
 import { PEOPLE } from './life.js';
 import { send, onNet } from './net.js';
 import * as VOICE from './voice.js';
+import * as TALK from './talk.js';
 
 const ADULT = [
   { n: 'Freakinator Fizz', d: 'gin, blood orange, fizz', c: ['#ff4fa3', '#ff8a1f', '#ffd54a'] },
@@ -152,8 +153,9 @@ let micCard = null, listening = false;
 function micLabel(label) { listening = !!label; if (!micCard) return; const t = micCard.material.map, c = t.image, g = c.getContext('2d');
   g.clearRect(0, 0, c.width, c.height); g.fillStyle = listening ? '#0f5a6a' : '#12303a'; rr(g, 3, 3, c.width - 6, c.height - 6, 26); g.fill(); g.lineWidth = 8; g.strokeStyle = '#7fd3ff'; rr(g, 6, 6, c.width - 12, c.height - 12, 22); g.stroke();
   g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 56px ${SANS}`; g.fillText(label || '🎤 Order by voice', c.width / 2, c.height / 2 + 3); t.needsUpdate = true; }
-function stopVoice() { VOICE.stop(); BR.voiceFor = null; micLabel(); }
+function stopVoice() { VOICE.stop(); BR.voiceFor = null; micLabel(); talkLabel(); }
 function toggleVoice() {
+  talkLabel();
   if (listening) { stopVoice(); say2('Point at a card to order.'); return; }
   if (BR.t >= 0) return;
   if (BR.held) { say2('Finish that one first, then order.'); return; }
@@ -162,11 +164,39 @@ function toggleVoice() {
 }
 if (VOICE.supported) { micCard = card(.7, .13, () => {}, toggleVoice, 0, .41); micLabel(); }
 
+// ---- chat with the bartender (Claude, through our relay) ----
+let talkCard = null, talking = false, waiting = false;
+function paint(mesh, label, on) { const t = mesh.material.map, c = t.image, g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height); g.fillStyle = on ? '#6a2a6a' : '#2c1230'; rr(g, 3, 3, c.width - 6, c.height - 6, 26); g.fill(); g.lineWidth = 8; g.strokeStyle = '#ff7fc8'; rr(g, 6, 6, c.width - 12, c.height - 12, 22); g.stroke();
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 56px ${SANS}`; g.fillText(label, c.width / 2, c.height / 2 + 3); t.needsUpdate = true; }
+function talkLabel(label) { talking = !!label; if (talkCard) paint(talkCard, label || '💬 Talk to the bartender', talking); }
+function pour(name, forName) {
+  const who = Object.keys(CNAME).find(c => CNAME[c].toLowerCase() === forName.toLowerCase() || (c === 'mom' && /nanna|mom/i.test(forName))) || me();
+  const d = menuFor(who).find(x => x.n.toLowerCase() === name.toLowerCase()); // a child can never be handed a cocktail
+  if (d) order(d, family().find(p => p.c === who && p.c !== me()) || null);
+}
+async function chat(text) {
+  waiting = true; say2(`You: ${text}`); talkLabel('Thinking...');
+  const r = await TALK.ask(CNAME[me()], text);
+  waiting = false; talkLabel(); if (RIG.at !== 'bar') return;
+  if (r.error) { say2(r.error); return; }
+  say2('Press "Talk" to answer.'); BOT('bar_ai', r.reply, { now: true });
+  if (r.pour) pour(r.pour[0], r.pour[1]);
+}
+function toggleTalk() {
+  if (waiting) return;
+  if (talking) { stopVoice(); say2('Point at a card to order.'); return; }
+  if (!TALK.hasCode()) { say2('Type the family code on the start page first, then reload.'); return; }
+  if (listening) stopVoice();
+  VOICE.listen(null, t => { talkLabel(); setTimeout(() => chat(t), 0); return true; }, s => { say2(s === 'listening' ? "I'm listening..." : STATE[s][0]); talkLabel(s === 'listening' || s === 'loading' ? 'Listening...' : null); });
+}
+if (VOICE.supported && TALK.ready) { talkCard = card(.7, .13, () => {}, toggleTalk, 0, .555); talkLabel(); }
+
 BOARDS.push(makeBoard(T, -1.2, 1.75, -.15, .5, 'THE FREAK BAR', () => ({ right: 'Drinks are pretend', sub: isKid(me()) ? 'Mocktail menu' : 'Cocktail menu', subR: 'free refills', msg: BR.msg })));
 
 const _head = new THREE.Vector3();
 onFrame((dt, t) => {
-  if (listening && RIG.at !== 'bar') stopVoice();
+  if ((listening || talking) && !waiting && RIG.at !== 'bar') stopVoice();
   T.worldToLocal(_head.copy(camW));
   head.rotation.y = Math.max(-.9, Math.min(.9, Math.atan2(_head.x - BOTG.position.x, _head.z - BOTG.position.z)));
   BOTG.position.y = Math.sin(t * 1.8) * .012;
@@ -181,4 +211,4 @@ onFrame((dt, t) => {
 st.onEnter = () => BOT('bar_hello', 'Welcome to the Freak Bar! What can I mix for you?', { ifQuiet: true });
 KEYS.push(e => { if (RIG.at !== 'bar') return; if (e.code === 'Space') { e.preventDefault(); if (BR.mine && BR.t < 0) sip(.34); } });
 BUTTONS.push(k => { if (RIG.at === 'bar' && k === 'a') orderRound(); });
-if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { BAR: { BR, WORDS, VOICE, heard, readOrder, toggleVoice, order, orderRound, menu: () => menuFor(me()), sip, handOver, family } });
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { BAR: { BR, WORDS, VOICE, heard, readOrder, toggleVoice, toggleTalk, chat, order, orderRound, menu: () => menuFor(me()), sip, handOver, family } });

@@ -18,7 +18,7 @@ export async function enable() { const s = await mic(); s.getTracks().forEach(t 
 export function stop() { const L = live; if (!L) return; live = null; L.dead = true; clearTimeout(L.timer); if (L.node) { L.node.onaudioprocess = null; L.node.disconnect(); L.src.disconnect(); }
   if (L.stream) L.stream.getTracks().forEach(t => t.stop()); if (L.rec) L.rec.remove(); hush(false); }
 
-// Listen until onText(words) returns true, or for ten seconds. onState: 'loading' | 'listening' | 'timeout' | 'blocked' | 'nomic' | 'failed'
+// Listen until onText(words) returns true, or for ten seconds (fifteen when words is null: open conversation). onState: 'loading' | 'listening' | 'timeout' | 'blocked' | 'nomic' | 'failed'
 export async function listen(words, onText, onState) {
   stop(); const L = live = {}; const AC = audio(); hush(true);
   const end = why => { if (live !== L) return; stop(); if (why) onState(why); };
@@ -26,12 +26,12 @@ export async function listen(words, onText, onState) {
     onState('loading');
     const stream = await mic(); if (L.dead) { stream.getTracks().forEach(t => t.stop()); return; } L.stream = stream;
     const model = await loadModel(); if (L.dead) return;
-    L.rec = new model.KaldiRecognizer(AC.sampleRate, JSON.stringify([...words, '[unk]']));
+    L.rec = words ? new model.KaldiRecognizer(AC.sampleRate, JSON.stringify([...words, '[unk]'])) : new model.KaldiRecognizer(AC.sampleRate);
     L.rec.on('result', m => { const t = (m.result.text || '').replace(/\[unk\]/g, ' ').replace(/\s+/g, ' ').trim(); if (live === L && t && onText(t)) end(); });
     L.src = AC.createMediaStreamSource(stream); L.node = AC.createScriptProcessor(4096, 1, 1);
     L.node.onaudioprocess = e => { try { L.rec.acceptWaveform(e.inputBuffer); } catch (er) { end('failed'); } };
     L.src.connect(L.node); L.node.connect(AC.destination); // the node writes silence; it has to be connected to run
-    L.timer = setTimeout(() => end('timeout'), 10000);
+    L.timer = setTimeout(() => end('timeout'), words ? 10000 : 15000);
     onState('listening');
   } catch (e) { end(e && e.name === 'NotAllowedError' ? 'blocked' : e && e.name === 'NotFoundError' ? 'nomic' : 'failed'); }
 }

@@ -1,0 +1,24 @@
+// Chat with the Bartender Bot. The page only knows the relay's address and the family code you type in;
+// the AI key stays on the relay. Only the recognised words are sent, never sound.
+const RELAY = ''; // set to the Cloudflare Worker address to switch chatting on
+const test = /debug/.test(location.search) && /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? new URLSearchParams(location.search).get('relay') : null;
+const url = test || RELAY;
+export const ready = !!url;
+const KEY = 'freakbar-code';
+export const getCode = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
+export const setCode = v => { try { localStorage.setItem(KEY, v.trim()); } catch (e) {} };
+export const hasCode = () => !!getCode();
+const history = [];
+export async function ask(who, text) {
+  history.push({ role: 'user', content: text });
+  const fail = error => { history.pop(); return { error }; };
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: getCode(), who, messages: history.slice(-11) }), signal: AbortSignal.timeout(20000) });
+    const d = await r.json();
+    if (!r.ok) return fail(d.error === 'code' ? 'That family code is not right.' : 'The bartender is busy. Try again in a moment.');
+    const tag = d.reply.match(/\[\[\s*pour:\s*([^|\]]+)\|\s*([^\]]+)\]\]/i);
+    const reply = d.reply.replace(/\[\[[^\]]*\]\]/g, '').trim() || 'Coming right up!';
+    history.push({ role: 'assistant', content: d.reply });
+    return { reply, pour: tag ? [tag[1].trim(), tag[2].trim()] : null };
+  } catch (e) { return fail('I cannot reach the bartender. Check the internet and try again.'); }
+}

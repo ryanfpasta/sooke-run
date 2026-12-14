@@ -12,6 +12,7 @@ import { place, openMenu, PLACES } from './menu.js';
 import './rooms.js';
 import './bar.js';
 import * as VOICE from './voice.js';
+import * as TALK from './talk.js';
 const $ = id => document.getElementById(id);
 // who are you?
 const sel = $('who'); CAST.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = CNAME[c]; sel.appendChild(o); }); sel.value = CAST.includes(SAVE.char) ? SAVE.char : 'stef';
@@ -40,6 +41,8 @@ if (!VOICE.supported) $('micRow').style.display = 'none';
 $('bMic').onclick = async () => { const b = $('bMic'); b.disabled = true; b.textContent = '🎤 Getting ready (one-time download, about 40 MB)...';
   try { await VOICE.enable(); b.textContent = '🎤 Voice ordering is ready'; }
   catch (e) { b.disabled = false; b.textContent = e && e.name === 'NotAllowedError' ? '🎤 Mic blocked: allow it for this site, then press again' : '🎤 That did not work. Press to try again'; } };
+if (!TALK.ready || !VOICE.supported) $('codeRow').style.display = 'none';
+$('fcode').value = TALK.getCode(); $('fcode').oninput = () => TALK.setCode($('fcode').value);
 $('songBtn').onclick = () => { $('songBtn').classList.remove('pulse'); import('./drums.js').then(m => m.addSongs()); };
 setInterval(() => { $('reVR').style.display = begun && !renderer.xr.isPresenting && !bVR.disabled ? '' : 'none'; }, 500); $('reVR').onclick = () => enterVR();
 $('home').onclick = e => { e.preventDefault(); import('./craps.js').then(m => m.leaveAll()); };
