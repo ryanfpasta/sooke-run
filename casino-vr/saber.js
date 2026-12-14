@@ -28,6 +28,8 @@ onFrame((dt) => {
   glow.material.opacity = .4 + Math.min(.4, SABER.speed * .05) + Math.random() * .05;
   if (HUM.g) { HUM.g.gain.value = .015 + Math.min(.05, SABER.speed * .006); HUM.o.frequency.value = 85 + Math.min(60, SABER.speed * 8); }
 });
+// for vehicles: after you've been moved, keep the blade in your hand (and the hit test with it)
+export function carrySaber(base, tip) { SABER.base.copy(base); SABER.tip.copy(tip); SABER.dir.copy(tip).sub(base).normalize(); grp.position.copy(base); grp.quaternion.setFromUnitVectors(Y, SABER.dir); }
 // closest distance between segments p1-q1 and p2-q2 (+ the point on the first one)
 export function segDist(p1, q1, p2, q2) {
   const d1 = q1.clone().sub(p1), d2 = q2.clone().sub(p2), r = p1.clone().sub(p2), a = d1.dot(d1), e = d2.dot(d2), f = d2.dot(r); let s, t;
