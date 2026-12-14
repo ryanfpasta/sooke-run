@@ -1,6 +1,6 @@
 // Chat with the Bartender Bot. The page only knows the relay's address and the family code you type in;
 // the AI key stays on the relay. Only the recognised words are sent, never sound.
-const RELAY = ''; // set to the Cloudflare Worker address to switch chatting on
+const RELAY = 'https://floral-leaf-243f.ryan-pasta.workers.dev'; // the Cloudflare Worker that talks to the AI
 const test = /debug/.test(location.search) && /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? new URLSearchParams(location.search).get('relay') : null;
 const url = test || RELAY;
 export const ready = !!url;
