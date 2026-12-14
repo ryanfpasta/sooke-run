@@ -4,6 +4,7 @@ import { THREE, rnd, pick, hOf, me, say, sfx, PICK, GRABS, station, onFrame, ren
 import { makeBoard, BOARDS } from './craps.js';
 import { PEOPLE } from './life.js';
 import { send, onNet } from './net.js';
+import * as VOICE from './voice.js';
 
 const ADULT = [
   { n: 'Freakinator Fizz', d: 'gin, blood orange, fizz', c: ['#ff4fa3', '#ff8a1f', '#ffd54a'] },
@@ -81,7 +82,7 @@ const BR = { t: -1, drink: null, round: false, mine: null, level: 1, held: null,
 const hit = new THREE.Mesh(new THREE.BoxGeometry(.13, .19, .13), new THREE.MeshBasicMaterial({ visible: false })); hit.userData.invisiblePick = true; hit.visible = false; PICK.push(hit); T.add(hit);
 function say2(msg) { BR.msg = msg; UI.dirty = true; }
 function clearMine() { if (BR.mine) T.remove(BR.mine); BR.mine = null; BR.held = null; hit.visible = false; }
-function order(d) { if (BR.t >= 0 || BR.held) return; clearMine(); Object.assign(BR, { t: 0, drink: d, round: false }); say2(`Shaking a ${d.n}...`);
+function order(d, to = null) { if (BR.t >= 0 || BR.held) return; clearMine(); Object.assign(BR, { t: 0, drink: d, round: false, to }); say2(`Shaking a ${d.n}${to ? ' for ' + CNAME[to.c] : ''}...`);
   if (isKid(me()) && !BR.told) { BR.told = true; BOT('bar_kid', 'Under twenty-one? No problem. Mocktails only, my friend.', { now: true }); }
   else BOT('bar_shake', 'Shaken, never stirred by a robot. Well. Maybe a little.', { ifQuiet: true }); }
 function orderRound() { if (BR.t >= 0 || BR.held) return; clearMine(); Object.assign(BR, { t: 0, drink: pick(menuFor(me())), round: true }); say2('A round for everyone...');
@@ -89,7 +90,10 @@ function orderRound() { if (BR.t >= 0 || BR.held) return; clearMine(); Object.as
 function cheers() { const all = family(); all.forEach(p => give(p, p.c === 'mom' ? ADULT[4] : pick(menuFor(p.c)))); sfx('crowd', 1.2); sfx('big');
   pop(T, 'CHEERS!', 0, 2.25, .2, 1.6, 2.6, '#7ff0ff'); confetti(T.localToWorld(new THREE.Vector3(0, 1.9, .2)), 120);
   const p = all.length && pick(all); if (p) thank(p.c, {}); }
-function serve() { BR.mine = makeGlass(BR.drink); BR.level = 1; BR.mine.position.set(-.2, TOP, .25); T.add(BR.mine); sfx('whoosh');
+function serve() {
+  // ordered by voice for someone in the family: it goes straight to them
+  if (BR.to && !BR.round) { const p = BR.to; BR.to = null; give(p, BR.drink); sfx('whoosh'); sfx('ding'); thank(p.c, { now: true }); say2(`${CNAME[p.c]} has a ${BR.drink.n}.`); return; }
+  BR.mine = makeGlass(BR.drink); BR.level = 1; BR.mine.position.set(-.2, TOP, .25); T.add(BR.mine); sfx('whoosh');
   if (BR.round) { cheers(); send({ t: 'round' }); say2('Everyone has a drink. Go and see them!'); }
   else { BOT('bar_slide', 'One drink, coming down the bar!', { ifQuiet: true }); say2(renderer.xr.isPresenting ? `${BR.drink.n}: grab it and lift it to your mouth.` : `${BR.drink.n}: click the glass to sip.`); } }
 onNet('round', () => { cheers(); });
@@ -116,10 +120,53 @@ menuFor(me()).forEach((d, i) => card(.34, .2, (g, W, H) => { d.c.forEach((col, k
   g.fillStyle = '#f3d9b0'; g.font = `700 30px ${SANS}`; g.fillText(d.d, W / 2, 205); }, () => order(d), (i % 2 - .5) * .36, .22 - Math.floor(i / 2) * .22));
 card(.7, .13, (g, W, H) => { g.fillStyle = '#fff'; g.font = `900 56px ${SANS}`; g.fillText('🥂 A round for everyone', W / 2, H / 2 + 3); }, orderRound, 0, -.4);
 
+// ---- order by voice ----
+const NAMES = { stef: ['steph', 'stef'], dylan: ['dylan'], ross: ['ross'], joe: ['joe'], leanne: ['leanne', 'lee ann'], jamie: ['jamie'], imogen: ['imogen'], tawni: ['tawny'], danni: ['danny'],
+  mom: ['nanna', 'mom', 'nana'], cayden: ['caden', 'hayden'], quin: ['quinn'], kaylee: ['kaylee', 'kay lee'], kane: ['kane', 'cain'] };
+const DRINK_WORDS = [ // same order as the two menus
+  [/fizz|freak/, /lagoon|blue/, /sunset/, /old fashioned|trapper|whisky|whiskey/, /\btea\b|cup of|cuppa/, /margarita|duck|pond/],
+  [/lemonade|light ?saber/, /bubble|blaster/, /slush|galaxy/, /duck|float/, /chocolate|cocoa/, /juice|punch/],
+];
+const WORDS = ['freak', 'freak in a tor', 'fizz', 'jedi', 'blue', 'lagoon', 'sunset', 'trapper', 'hat', 'old fashioned', 'whisky', 'cuppa', 'cup of tea', 'tea', 'duck', 'pond', 'margarita',
+  'lightsaber', 'light saber', 'lemonade', 'bubble gum', 'bubblegum', 'blaster', 'galaxy', 'slush', 'rubber', 'ducky', 'float', 'hot chocolate', 'cocoa', 'juice', 'fruit punch',
+  'a round for everyone', 'everyone', 'everybody', 'round', 'for', 'give', 'me', 'a', 'please', 'can i have', 'i want', ...Object.values(NAMES).flat()];
+function readOrder(s) {
+  const o = { who: null, drink: -1, round: /\bround\b|every ?one|every ?body/.test(s) };
+  // a name counts after "for" / "give", or at the start, so "Nanna's Cuppa" is still a drink
+  for (const c in NAMES) if (new RegExp(`(\\bfor |\\bgive |^)(${NAMES[c].join('|')})\\b(?!')`).test(s)) { o.who = c; break; }
+  if (!o.who && /\bfor me\b/.test(s)) o.who = me();
+  o.drink = DRINK_WORDS[isKid(o.who || BR.voiceFor || me()) ? 1 : 0].findIndex(r => r.test(s));
+  return o;
+}
+function heard(text) {
+  const o = readOrder(text), who = o.who || BR.voiceFor || me();
+  if (o.round) { orderRound(); return true; }
+  if (o.drink >= 0) { BR.voiceFor = null; order(menuFor(who)[o.drink], family().find(p => p.c === who && p.c !== me()) || null); return true; }
+  if (isKid(who) && DRINK_WORDS[0].some(r => r.test(text))) { say2('Mocktails only for under-21s. Press the mic and try again.'); VOICE.stop(); BOT('bar_kid', 'Under twenty-one? No problem. Mocktails only, my friend.', { now: true }); return true; }
+  if (o.who) { BR.voiceFor = o.who; say2(`For ${CNAME[o.who]}. Now say a drink.`); }
+  return false;
+}
+const STATE = { loading: ['Getting the microphone ready...', 'Getting ready...'], listening: ['Listening. Say a drink, or "a fizz for Dylan".', 'Listening...'], timeout: ["I didn't catch that. Press the mic and try again."],
+  blocked: ['The mic is blocked. Allow it for this site in the browser, then try again.'], nomic: ['No microphone found. Pick a card instead.'], failed: ['Voice ordering is not working. Pick a card instead.'] };
+let micCard = null, listening = false;
+function micLabel(label) { listening = !!label; if (!micCard) return; const t = micCard.material.map, c = t.image, g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height); g.fillStyle = listening ? '#0f5a6a' : '#12303a'; rr(g, 3, 3, c.width - 6, c.height - 6, 26); g.fill(); g.lineWidth = 8; g.strokeStyle = '#7fd3ff'; rr(g, 6, 6, c.width - 12, c.height - 12, 22); g.stroke();
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 56px ${SANS}`; g.fillText(label || '🎤 Order by voice', c.width / 2, c.height / 2 + 3); t.needsUpdate = true; }
+function stopVoice() { VOICE.stop(); BR.voiceFor = null; micLabel(); }
+function toggleVoice() {
+  if (listening) { stopVoice(); say2('Point at a card to order.'); return; }
+  if (BR.t >= 0) return;
+  if (BR.held) { say2('Finish that one first, then order.'); return; }
+  BR.voiceFor = null;
+  VOICE.listen(WORDS, text => { const done = heard(text); if (done) micLabel(); return done; }, s => { say2(STATE[s][0]); micLabel(STATE[s][1]); });
+}
+if (VOICE.supported) { micCard = card(.7, .13, () => {}, toggleVoice, 0, .41); micLabel(); }
+
 BOARDS.push(makeBoard(T, -1.2, 1.75, -.15, .5, 'THE FREAK BAR', () => ({ right: 'Drinks are pretend', sub: isKid(me()) ? 'Mocktail menu' : 'Cocktail menu', subR: 'free refills', msg: BR.msg })));
 
 const _head = new THREE.Vector3();
 onFrame((dt, t) => {
+  if (listening && RIG.at !== 'bar') stopVoice();
   T.worldToLocal(_head.copy(camW));
   head.rotation.y = Math.max(-.9, Math.min(.9, Math.atan2(_head.x - BOTG.position.x, _head.z - BOTG.position.z)));
   BOTG.position.y = Math.sin(t * 1.8) * .012;
@@ -134,4 +181,4 @@ onFrame((dt, t) => {
 st.onEnter = () => BOT('bar_hello', 'Welcome to the Freak Bar! What can I mix for you?', { ifQuiet: true });
 KEYS.push(e => { if (RIG.at !== 'bar') return; if (e.code === 'Space') { e.preventDefault(); if (BR.mine && BR.t < 0) sip(.34); } });
 BUTTONS.push(k => { if (RIG.at === 'bar' && k === 'a') orderRound(); });
-if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { BAR: { BR, order, orderRound, menu: () => menuFor(me()), sip, handOver, family } });
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { BAR: { BR, WORDS, VOICE, heard, readOrder, toggleVoice, order, orderRound, menu: () => menuFor(me()), sip, handOver, family } });

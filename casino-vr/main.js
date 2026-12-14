@@ -11,6 +11,7 @@ import './photo.js';
 import { place, openMenu, PLACES } from './menu.js';
 import './rooms.js';
 import './bar.js';
+import * as VOICE from './voice.js';
 const $ = id => document.getElementById(id);
 // who are you?
 const sel = $('who'); CAST.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = CNAME[c]; sel.appendChild(o); }); sel.value = CAST.includes(SAVE.char) ? SAVE.char : 'stef';
@@ -34,6 +35,11 @@ async function enterVR() { try { audio(); startMusic(); const s = await navigato
 const bVR = $('bVR');
 if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (ok) { bVR.disabled = false; bVR.textContent = 'Enter VR'; bVR.onclick = enterVR; bVR.focus(); } else { bVR.textContent = 'VR not available here'; $('vrnote').textContent = 'No VR headset found on this device. Play on this screen, or open this page in the Meta Quest browser.'; } }).catch(() => { bVR.textContent = 'VR not available here'; });
 else { bVR.textContent = 'VR not available here'; $('vrnote').textContent = 'This browser has no WebXR. Play on this screen, or open this page in the Meta Quest browser.'; }
+// voice ordering: ask for the mic on this flat page, before going into VR
+if (!VOICE.supported) $('micRow').style.display = 'none';
+$('bMic').onclick = async () => { const b = $('bMic'); b.disabled = true; b.textContent = '🎤 Getting ready (one-time download, about 40 MB)...';
+  try { await VOICE.enable(); b.textContent = '🎤 Voice ordering is ready'; }
+  catch (e) { b.disabled = false; b.textContent = e && e.name === 'NotAllowedError' ? '🎤 Mic blocked: allow it for this site, then press again' : '🎤 That did not work. Press to try again'; } };
 $('songBtn').onclick = () => { $('songBtn').classList.remove('pulse'); import('./drums.js').then(m => m.addSongs()); };
 setInterval(() => { $('reVR').style.display = begun && !renderer.xr.isPresenting && !bVR.disabled ? '' : 'none'; }, 500); $('reVR').onclick = () => enterVR();
 $('home').onclick = e => { e.preventDefault(); import('./craps.js').then(m => m.leaveAll()); };

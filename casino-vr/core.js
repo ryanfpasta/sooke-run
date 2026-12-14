@@ -66,8 +66,10 @@ export function sfx(k, g = 1) {
 const BUF = {};
 export function getBuf(id) { if (BUF[id]) return BUF[id]; if (!audio()) return Promise.resolve(null);
   return BUF[id] = fetch('vo/' + id + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(a => a && new Promise(res => AC.decodeAudioData(a, res, () => res(null)))).catch(() => null); }
-const VQ = []; let speaking = null; export let caption = '', captionT = 0;
-export function say(id, who, text, opt = {}) { if (opt.ifQuiet && (speaking || VQ.length)) return; if (opt.now) VQ.length = 0; VQ.push({ id, who, text, opt }); }
+const VQ = []; let speaking = null, hushed = false; export let caption = '', captionT = 0;
+// quiet the talking while the microphone is listening
+export function hush(on) { hushed = on; if (!on) return; VQ.length = 0; if (speaking && speaking.src) try { speaking.src.stop(); } catch (e) {} speaking = null; caption = ''; captionT = 0; UI.dirty = true; }
+export function say(id, who, text, opt = {}) { if (hushed || opt.ifQuiet && (speaking || VQ.length)) return; if (opt.now) VQ.length = 0; VQ.push({ id, who, text, opt }); }
 export function playClip(id, gain = 1) { getBuf(id).then(b => { if (!b || !AC) return; const s = AC.createBufferSource(); s.buffer = b; const g = AC.createGain(); g.gain.value = gain; s.connect(g); g.connect(voiceBus); s.start(); }); }
 function voiceTick(dt) {
   if (captionT > 0) { captionT -= dt; if (captionT <= 0) { caption = ''; UI.dirty = true; } }
@@ -76,12 +78,12 @@ function voiceTick(dt) {
   const v = VQ.shift(); if (!v) return;
   speaking = { end: now + 1 + v.text.length * .05 }; caption = v.who + ': ' + v.text; captionT = 3 + v.text.length * .04; UI.dirty = true;
   if (!SAVE.voices) return; const sp = speaking;
-  getBuf(v.id).then(b => { if (!b || !AC) return; const s = AC.createBufferSource(); s.buffer = b; const g = AC.createGain(); g.gain.value = v.opt.gain || 1.1; s.connect(g); g.connect(voiceBus); s.start(); sp.end = AC.currentTime + b.duration + .12; captionT = Math.max(captionT, b.duration + .8); });
+  getBuf(v.id).then(b => { if (!b || !AC) return; const s = AC.createBufferSource(); s.buffer = b; const g = AC.createGain(); g.gain.value = v.opt.gain || 1.1; s.connect(g); g.connect(voiceBus); s.start(); sp.src = s; sp.end = AC.currentTime + b.duration + .12; captionT = Math.max(captionT, b.duration + .8); });
 }
 export function startMusic() { if (MUS) return; MUS = new Audio(musSrc); MUS.loop = true; MUS.volume = 0; if (SAVE.music) MUS.play().catch(() => {}); }
 let musSrc = 'vo/music_hepcats.mp3', musMul = 1;
 export function setMusic(src, mul = 1) { musMul = mul; if (!src || src === musSrc) return; musSrc = src; if (!MUS) return; MUS.src = src; MUS.load(); if (SAVE.music) MUS.play().catch(() => {}); }
-function musicTick(dt) { if (!MUS) return; const want = SAVE.music ? (speaking ? .1 : .28) * musMul : 0; MUS.volume = clamp(MUS.volume + (want - MUS.volume) * Math.min(1, dt * 4), 0, 1); }
+function musicTick(dt) { if (!MUS) return; const want = SAVE.music && !hushed ? (speaking ? .1 : .28) * musMul : 0; MUS.volume = clamp(MUS.volume + (want - MUS.volume) * Math.min(1, dt * 4), 0, 1); }
 export function toggleMusic() { SAVE.music = SAVE.music ? 0 : 1; save(); if (MUS) { if (SAVE.music) MUS.play().catch(() => {}); else MUS.pause(); } UI.dirty = true; }
 
 // ---------------- renderer / scene ----------------
