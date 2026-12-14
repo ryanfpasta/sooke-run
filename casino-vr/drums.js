@@ -1,103 +1,56 @@
-// Art Farm drums: a real drum kit you hit with your hands (or sticks on your controllers). The dogs bob along.
-import { THREE, rnd, pick, clamp, standee, hOf, me, say, sfx, PICK, station, area, door, onFrame, renderer, pulse, HANDS, handPos, handRay, joint, mkCanvas, canvasTex, rr, MAT, box, tex, RIG, SANS, goStation, KEYS, BUTTONS, AC, audio, VRS, saveVR, toast, UI, confetti, pop, scene, addChips } from './core.js';
+// Art Farm drums: two drums, two sticks. Notes roll down two lanes, one into each drum; hit the drum
+// as the note arrives. Charts are made by listening to the song, so your own songs work too.
+import { THREE, rnd, pick, clamp, standee, me, say, sfx, PICK, station, area, door, onFrame, renderer, camera, pulse, HANDS, handPos, handRay, joint, pick3, mkCanvas, canvasTex, rr, tex, RIG, SANS, goStation, KEYS, AC, audio, VRS, saveVR, toast, confetti, pop, addChips } from './core.js';
 import { person, DOGS } from './life.js';
-import { makeBoard, railButton, btnText, BOARDS } from './craps.js';
-let strikeHook = null;
 
 const AX = 0, AZ = -300;
 const A = area('artfarm', AX, AZ, { r: 4, bg: '#1a120c', fog: [12, 30], floorCol: '#6b4a2e', musMul: 0 }); const G = A.grp;
 // the studio: the real Art Farm studio picture as the back wall, wood floor, walls
 const back = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 5.96), new THREE.MeshBasicMaterial({ map: tex('img/pl_studio.webp') })); back.position.set(0, 2.6, -4.6); G.add(back);
 for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), new THREE.MeshLambertMaterial({ color: '#3a2a20' })); w.position.set(sx * 5.3, 2.5, 0); w.rotation.y = -sx * Math.PI / 2; G.add(w); }
-const rug = new THREE.Mesh(new THREE.CircleGeometry(1.6, 32), new THREE.MeshLambertMaterial({ color: '#7a1020' })); rug.rotation.x = -Math.PI / 2; rug.position.set(0, .01, -.4); G.add(rug);
+const rug = new THREE.Mesh(new THREE.CircleGeometry(1.6, 32), new THREE.MeshLambertMaterial({ color: '#7a1020' })); rug.rotation.x = -Math.PI / 2; rug.position.set(0, .01, .2); G.add(rug);
 const st = station('artfarm', 'ART FARM DRUMS', AX, AZ - 1.0, 0, 'artfarm', { place: 'Rooms', noSign: true }); const T = st.grp;
-st.desk = [new THREE.Vector3(0, 1.8, 1.65), new THREE.Vector3(0, 1.05, -1.1)];
-// ---- synth drums ----
-function env(g, t, a, d) { g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(.001, t + d); }
-function nz(d) { const n = Math.floor(AC.sampleRate * d), b = AC.createBuffer(1, n, AC.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(); s.buffer = b; return s; }
-let out = null;
-function hit(kind, v = 1) { if (!audio()) return; if (!out) { out = AC.createGain(); out.gain.value = .9; out.connect(AC.destination); } const t = AC.currentTime; v = clamp(v, .25, 1.2);
-  const tone = (f0, f1, d, g, type = 'sine') => { const o = AC.createOscillator(), gg = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); env(gg, t, g * v, d); o.connect(gg); gg.connect(out); o.start(t); o.stop(t + d + .05); };
-  const noise = (d, g, type, f) => { const s = nz(d), fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; const gg = AC.createGain(); env(gg, t, g * v, d); s.connect(fl); fl.connect(gg); gg.connect(out); s.start(t); };
-  if (kind === 'kick') { tone(150, 42, .35, 1.0); noise(.03, .3, 'lowpass', 1500); }
-  else if (kind === 'snare') { tone(220, 150, .12, .45, 'triangle'); noise(.22, .55, 'highpass', 1400); }
-  else if (kind === 'hat') noise(.06, .35, 'highpass', 7500);
-  else if (kind === 'tom1') tone(260, 150, .3, .7); else if (kind === 'tom2') tone(190, 110, .35, .7); else if (kind === 'floor') tone(130, 70, .45, .8);
-  else if (kind === 'crash') { noise(1.4, .45, 'highpass', 3500); noise(.6, .2, 'bandpass', 6000); }
-  else if (kind === 'ride') { tone(1850, 1800, .8, .12, 'square'); noise(.5, .12, 'highpass', 6000); }
+st.desk = [new THREE.Vector3(0, 1.75, 1.45), new THREE.Vector3(0, 1.28, 0)];
+// ---- drum sounds (the noise is made once and reused, so a hit never stalls the headset) ----
+let out = null, noiseBuf = null;
+function hit(kind, v = 1) { if (!audio()) return; if (!out) { out = AC.createGain(); out.gain.value = .9; out.connect(AC.destination); noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const a = noiseBuf.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
+  const t = AC.currentTime; v = clamp(v, .4, 1.2);
+  const fade = (g, lvl, d) => { g.gain.setValueAtTime(lvl * v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); };
+  const tone = (f0, f1, d, g, type = 'sine') => { const o = AC.createOscillator(), gg = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); fade(gg, g, d); o.connect(gg); gg.connect(out); o.start(t); o.stop(t + d + .05); };
+  const noise = (d, g, type, f) => { const s = AC.createBufferSource(); s.buffer = noiseBuf; const fl = AC.createBiquadFilter(); fl.type = type; fl.frequency.value = f; const gg = AC.createGain(); fade(gg, g, d); s.connect(fl); fl.connect(gg); gg.connect(out); s.start(t, Math.random() * .4, d + .02); };
+  if (kind === 'low') { tone(160, 48, .3, 1.0); noise(.03, .3, 'lowpass', 1500); }
+  else if (kind === 'snare') { tone(220, 150, .12, .45, 'triangle'); noise(.2, .55, 'highpass', 1400); }
+  else if (kind === 'hat') noise(.06, .3, 'highpass', 7500);
+  else if (kind === 'crash') { noise(1.3, .4, 'highpass', 3500); }
 }
-// ---- the kit ----
-const chrome = new THREE.MeshPhongMaterial({ color: '#d8dbe2', shininess: 120 }), shell = new THREE.MeshPhongMaterial({ color: '#8a1020', shininess: 70 }), head = new THREE.MeshLambertMaterial({ color: '#f2ede0' }), brass = new THREE.MeshPhongMaterial({ color: '#d6a640', shininess: 100, side: THREE.DoubleSide });
-const PADS = [];
-function drum(kind, x, y, z, r, depth, tilt = .25, key) {
-  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.x = tilt; T.add(g);
-  const s = new THREE.Mesh(new THREE.CylinderGeometry(r, r, depth, 28, 1, true), shell); s.position.y = -depth / 2; g.add(s);
-  const h = new THREE.Mesh(new THREE.CircleGeometry(r, 28), head); h.rotation.x = -Math.PI / 2; g.add(h);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(r, .008, 6, 28), chrome); rim.rotation.x = Math.PI / 2; g.add(rim);
-  const stand = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, y), chrome); stand.position.set(x, y / 2, z); T.add(stand);
-  return pad(kind, g, h, r, key);
-}
-function cymbal(kind, x, y, z, r, tilt, key) { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.x = tilt; T.add(g);
-  const c = new THREE.Mesh(new THREE.ConeGeometry(r, .04, 32, 1, true), brass); c.position.y = .0; g.add(c);
-  const stand = new THREE.Mesh(new THREE.CylinderGeometry(.01, .01, y), chrome); stand.position.set(x, y / 2, z); T.add(stand); return pad(kind, g, c, r, key); }
-function pad(kind, g, m, r, key) { const p = { kind, g, m, r, key, wob: 0, lock: {} }; m.userData.click = (hit, src) => strike(p, .9, src); PICK.push(m); PADS.push(p); return p; }
-drum('snare', -.32, .72, .5, .18, .14, .3, 'KeyS'); drum('tom1', -.16, .95, .18, .15, .16, .5, 'KeyD'); drum('tom2', .2, .95, .18, .16, .17, .5, 'KeyF'); drum('floor', .48, .62, .55, .21, .4, .15, 'KeyJ');
-cymbal('hat', -.62, .95, .45, .17, .2, 'KeyA'); cymbal('crash', -.55, 1.38, .05, .24, .45, 'KeyK'); cymbal('ride', .62, 1.25, .15, .26, .4, 'KeyL');
-// kick drum on its side, and a KICK pad you can hit by hand
-const kick = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, .4, 32), shell); kick.rotation.x = Math.PI / 2; kick.position.set(0, .3, -.1); T.add(kick);
-const kf = new THREE.Mesh(new THREE.CircleGeometry(.29, 32), new THREE.MeshBasicMaterial({ map: (() => { const [c, g] = mkCanvas(256, 256); g.fillStyle = '#f2ede0'; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.fill(); g.fillStyle = '#7a1020'; g.font = `900 44px ${SANS}`; g.textAlign = 'center'; g.fillText('ART', 128, 112); g.fillText('FARM', 128, 160); return canvasTex(c); })() })); kf.position.set(0, .3, .101); T.add(kf);
-const kp = drum('kick', .02, .62, .72, .12, .06, .9, 'Space');
-const label = (p, txt) => { const [c, g] = mkCanvas(256, 64); g.fillStyle = '#ffd54a'; g.font = `800 40px ${SANS}`; g.textAlign = 'center'; g.fillText(txt, 128, 46); const m = new THREE.Mesh(new THREE.PlaneGeometry(.16, .04), new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, depthWrite: false })); m.position.set(0, .02, p.r + .03); m.rotation.x = -Math.PI / 2; p.g.add(m); };
-label(kp, 'KICK');
+
+// ---- the two drums ----
+const LANES = [{ name: 'LEFT', col: '#4fc3ff', sound: 'low', key: ['KeyF', 'KeyA'] }, { name: 'RIGHT', col: '#ff5fd0', sound: 'snare', key: ['KeyJ', 'KeyL'] }];
+const R_DRUM = .2, LX = [-.25, .25], DZ = .66;
+const KIT = new THREE.Group(); KIT.position.y = .9; T.add(KIT); // its height follows your height
+const chrome = new THREE.MeshPhongMaterial({ color: '#d8dbe2', shininess: 120 }), head = new THREE.MeshLambertMaterial({ color: '#f2ede0' });
+const DRUMS = LANES.map((L, i) => { const g = new THREE.Group(); g.position.set(LX[i], 0, DZ); g.rotation.x = .16; KIT.add(g);
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(R_DRUM, R_DRUM, .16, 32, 1, true), new THREE.MeshPhongMaterial({ color: L.col, shininess: 70, emissive: L.col, emissiveIntensity: .12 })); shell.position.y = -.08; g.add(shell);
+  const top = new THREE.Mesh(new THREE.CircleGeometry(R_DRUM, 32), head.clone()); top.rotation.x = -Math.PI / 2; g.add(top);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R_DRUM, .014, 8, 36), chrome); rim.rotation.x = Math.PI / 2; g.add(rim);
+  const glow = new THREE.Mesh(new THREE.TorusGeometry(R_DRUM + .03, .016, 8, 36), new THREE.MeshBasicMaterial({ color: L.col, transparent: true, opacity: 0, depthWrite: false })); glow.rotation.x = Math.PI / 2; g.add(glow);
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.1, 10), chrome); leg.position.set(0, -.7, 0); g.add(leg);
+  const d = { i, g, top, glow, flash: 0, cue: 0 }; top.userData.click = (h, src) => strike(i, .9, src); PICK.push(top); return d; });
+
 // the people
 const stef = standee(G, me() === 'stef' ? 'dylan' : 'stef', 1.8, -2.2, -1.6); person(stef, me() === 'stef' ? 'dylan' : 'stef');
 const kane = me() === 'kane' ? null : standee(G, 'kane', 1.3, 2.1, -1.4); if (kane) person(kane, 'kane', { onTouch: () => say('s_kane_drums', 'Kane', "I'm really getting my four four drum beat!", { now: true }) });
 door(G, '◀ CASINO', 'neon', 4.2, 1.6, -Math.PI / 2 - .4, () => goStation('back_artfarm'));
-// hits
-const DR = { hits: 0, combo: 0, last: 0, best: VRS.drumBest, shout: 0 };
-function strike(p, v, H) { hit(p.kind, v); p.wob = .25; if (strikeHook) strikeHook(p); if (JAM.st === 'play') { for (const d of DOGS) d.p.hop = Math.max(d.p.hop, .35); return; } if (H && H.src) pulse(H, clamp(v, .2, 1), 30);
-  const now = performance.now() / 1000; DR.combo = now - DR.last < .7 ? DR.combo + 1 : 1; DR.last = now; DR.hits++; if (DR.combo > DR.best) { DR.best = DR.combo; VRS.drumBest = DR.best; saveVR(); }
-  for (const d of DOGS) d.p.hop = Math.max(d.p.hop, .35);
-  if (DR.combo === 32 && DR.shout < 1) { DR.shout = 1; say('s_stef_drums_end', 'Stef', "Now that's how you rock the Art Farm!", { now: true }); confetti(T.localToWorld(new THREE.Vector3(0, 1.6, 0)), 80); }
-  if (DR.combo === 64 && DR.shout < 2) { DR.shout = 2; say('s_kane_drums', 'Kane', "I'm really getting my four four drum beat!", { now: true }); }
-  if (DR.combo % 16 === 0) pop(T, DR.combo + ' combo!', 0, 1.7, 0, .9, 1, '#ffd54a'); }
-// stick or fingertip hits: a downward move through the drum head
-const _tip = new THREE.Vector3(), _loc = new THREE.Vector3();
-const STICK = []; for (let i = 0; i < 2; i++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(.007, .01, .4, 8), new THREE.MeshPhongMaterial({ color: '#e8c890' })); s.visible = false; scene.add(s); STICK.push(s); }
-onFrame((dt, t) => {
-  for (const p of PADS) { if (p.wob > 0) { p.wob -= dt; p.g.position.y += Math.sin(p.wob * 60) * .002; } }
-  if (RIG.area !== 'artfarm') { STICK.forEach(s => s.visible = false); return; }
-  for (const d of DOGS) if (performance.now() / 1000 - DR.last < 1.2) d.s.tilt = Math.sin(t * 10 + d.side) * .08; // dogs bob to the drums
-  if (!renderer.xr.isPresenting) return;
-  HANDS.forEach((H, i) => { const S = STICK[i]; if (!H.src) { S.visible = false; return; }
-    if (H.isHand) { const b = joint(H, 'index-finger-tip'); if (!b) return; _tip.copy(b); S.visible = false; }
-    else { const [o, dir] = handRay(H); const base = handPos(H); _tip.copy(base).addScaledVector(dir, .38); S.visible = true; S.position.copy(base).addScaledVector(dir, .19); S.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); }
-    const prev = H.drumPrev || _tip.clone(); const vel = _tip.clone().sub(prev).divideScalar(Math.max(dt, .001)); H.drumPrev = _tip.clone();
-    for (const p of PADS) { p.g.worldToLocal(_loc.copy(_tip)); const inside = Math.hypot(_loc.x, _loc.z) < p.r + .02 && _loc.y < .02 && _loc.y > -.12;
-      if (inside && !p.lock[i] && vel.y < -.3) { p.lock[i] = true; strike(p, -vel.y / 3, H); } else if (!inside || _loc.y > .04) p.lock[i] = false; } });
-});
-KEYS.push(e => { if (RIG.area !== 'artfarm') return; const p = PADS.find(p => p.key === e.code); if (p) { e.preventDefault(); strike(p, .9); } });
-BUTTONS.push(k => { if (RIG.area === 'artfarm' && k === 'a') strike(kp, 1); });
-st.onEnter = () => { say('s_stef_drums', 'Stef', 'Welcome to the Art Farm! Grab the sticks and keep the beat.', { ifQuiet: true }); if (!renderer.xr.isPresenting) toast('Pick a song on the right. Keys: K = crash (yellow), S = snare (blue), Space = kick (pink)', 7); };
 
-// =====================================================================================================
-// ART FARM JAM VR: a Guitar Hero-style highway floats past the kit. Notes scroll down three coloured lanes
-// (CRASH = any cymbal, SNARE = snare or toms, KICK = the kick pad) and you hit the real drums as they cross
-// the line. Charts are made by listening to the song (same method as the desktop Art Farm Jam), so any song
-// you add works. Everything runs off the audio clock so the notes stay locked to the music.
-// =====================================================================================================
-const LANES = [{ name: 'CRASH', col: '#ffd54a' }, { name: 'SNARE', col: '#4fc3ff' }, { name: 'KICK', col: '#ff5fd0' }];
-const laneOf = k => k === 'crash' || k === 'hat' || k === 'ride' ? 0 : k === 'kick' ? 2 : 1;
-const DIFF = [
-  { name: 'EASY', gap: .58, min: .55, chords: false, lead: 2.3, good: .15, perfect: .07 },
-  { name: 'NORMAL', gap: .24, min: .32, chords: false, lead: 1.9, good: .13, perfect: .06 },
-  { name: 'HARD', gap: .13, min: .16, chords: true, lead: 1.55, good: .12, perfect: .055 },
-];
 const BUNDLED = [
   { id: 'b:hepcats', title: 'Hep Cats', artist: 'Kevin MacLeod', url: 'vo/music_hepcats.mp3' },
   { id: 'b:sockhop', title: 'Sock Hop', artist: 'Kevin MacLeod', url: 'vo/music_sockhop.mp3' },
   { id: 'b:rollin', title: 'Rollin at 5', artist: 'Kevin MacLeod', url: 'vo/music_rollin.mp3' },
-  { id: 'classic', title: 'Art Farm Classic', artist: 'just you and the kit' },
+  { id: 'classic', title: 'Art Farm Classic', artist: 'just you and the drums' },
+];
+const DIFF = [
+  { name: 'EASY', gap: .55, min: .55, chords: false, lead: 2.2, good: .2, perfect: .09 },
+  { name: 'HARD', gap: .22, min: .3, chords: true, lead: 1.8, good: .16, perfect: .07 },
 ];
 // your own songs live only in this browser (IndexedDB on the headset or computer), never on the web
 const IDB = { db: null,
@@ -112,7 +65,7 @@ const IDB = { db: null,
 };
 const splitName = name => { const base = name.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/_/g, ' ').replace(/^\d{1,3}[\s.\-]+/, '').trim(); const m = base.split(/\s+-\s+/); return m.length >= 2 ? { artist: m[0], title: m.slice(1).join(' - ') } : { artist: 'your song', title: base }; };
 let OWN = [];
-async function refreshOwn() { try { OWN = (await IDB.list()).sort((a, b) => a.added - b.added).map(r => ({ id: r.id, ...splitName(r.name), own: true })); } catch (e) { OWN = []; } JAM.page = Math.min(JAM.page, Math.max(0, Math.ceil(allSongs().length / 5) - 1)); jamDirty(); }
+async function refreshOwn() { try { OWN = (await IDB.list()).sort((a, b) => a.added - b.added).map(r => ({ id: r.id, ...splitName(r.name), own: true })); } catch (e) { OWN = []; } JAM.page = Math.min(JAM.page, Math.max(0, Math.ceil(allSongs().length / PER) - 1)); redraw(); }
 const allSongs = () => [...BUNDLED, ...OWN];
 
 // ---- listening to a song: three frequency bands, onset peaks per band (port of the desktop chart maker) ----
@@ -161,113 +114,176 @@ function classicChart(diff) { const n = [], beat = 60 / 96, add = (b, lane) => n
   const out = []; for (const x of n.sort((a, b) => a.t - b.t)) { const p = out[out.length - 1]; if (p && Math.abs(p.t - x.t) < .01 && diff < 2) { if (x.lane === 0) p.lane = 0; continue; } out.push(x); }
   return { notes: diff === 0 ? out.filter((x, i) => i % 2 === 0 || x.lane === 0) : out, duration: 2 + 120 * beat + 2, beat }; }
 
-// ---- the highway ----
-const HW = new THREE.Group(); HW.position.set(0, 1.12, -.42); HW.rotation.x = .3; T.add(HW);
-const HL = 3.0, HWW = 1.0, LX = [-.33, 0, .33];
-const [hwC, hwG] = mkCanvas(256, 1024); { hwG.fillStyle = '#0a0610'; hwG.fillRect(0, 0, 256, 1024); for (let i = 0; i < 3; i++) { hwG.fillStyle = LANES[i].col + '22'; hwG.fillRect(i * 85 + 4, 0, 77, 1024); }
-  hwG.fillStyle = '#ffffff30'; for (let y = 0; y < 1024; y += 128) hwG.fillRect(0, y, 256, 4); hwG.fillStyle = '#ffd54a'; hwG.fillRect(0, 0, 4, 1024); hwG.fillRect(252, 0, 4, 1024); }
-const hwT = canvasTex(hwC); hwT.wrapT = THREE.RepeatWrapping; hwT.repeat.set(1, 3);
-const hwMesh = new THREE.Mesh(new THREE.PlaneGeometry(HWW, HL), new THREE.MeshBasicMaterial({ map: hwT, transparent: true, opacity: .88, depthWrite: false })); hwMesh.rotation.x = -Math.PI / 2; hwMesh.position.z = -HL / 2; HW.add(hwMesh);
-// the strike line with three coloured targets
-const TGT = LANES.map((L, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.29, .02, .06), new THREE.MeshBasicMaterial({ color: L.col, transparent: true, opacity: .55 })); m.position.set(LX[i], .01, 0); HW.add(m);
-  const [c, g] = mkCanvas(256, 64); g.fillStyle = L.col; g.font = `900 44px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(L.name, 128, 34);
-  const lab = new THREE.Mesh(new THREE.PlaneGeometry(.22, .055), new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, depthWrite: false })); lab.position.set(LX[i], .01, .075); lab.rotation.x = -Math.PI / 2; HW.add(lab); return { m, flash: 0 }; });
-box(HW, HWW + .04, .012, .012, new THREE.MeshBasicMaterial({ color: '#ffffff' }), 0, .012, -.035);
-// notes: one instanced mesh, so hundreds of notes cost one draw call
-const MAXN = 80, gemGeo = new THREE.BoxGeometry(.27, .035, .075), gemMat = new THREE.MeshBasicMaterial({ color: '#fff' });
-const GEMS = new THREE.InstancedMesh(gemGeo, gemMat, MAXN); GEMS.instanceMatrix.setUsage(THREE.DynamicDrawUsage); GEMS.frustumCulled = false; HW.add(GEMS);
-const LCOL = LANES.map(L => new THREE.Color(L.col)), GOLD = new THREE.Color('#fff6c0'), _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _s4 = new THREE.Vector3(), _p4 = new THREE.Vector3();
+// two drums: low sounds go left, snare and cymbals go right; never more than four in a row on one hand
+function twoLanes(notes) { const out = []; let last = -1, run = 0;
+  for (const n of notes) { let lane = n.lane === 2 ? 0 : 1; const prev = out[out.length - 1];
+    if (prev && Math.abs(prev.t - n.t) < .02) { if (DIFF[JAM.diff].chords && prev.lane === lane) lane = 1 - lane; if (!DIFF[JAM.diff].chords || prev.lane === lane) continue; }
+    else { run = lane === last ? run + 1 : 1; if (run > 4) { lane = 1 - lane; run = 1; } last = lane; }
+    out.push({ t: n.t, lane, hit: false, miss: false }); }
+  return out; }
+
+// ---- the two lanes, each running into its drum ----
+const HW = new THREE.Group(); HW.position.set(0, .03, DZ - .2); HW.rotation.x = .2; KIT.add(HW);
+const HL = 2.8;
+const TRACKS = LANES.map((L, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.34, HL), new THREE.MeshBasicMaterial({ color: L.col, transparent: true, opacity: .16, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(LX[i], 0, -HL / 2); HW.add(m);
+  const line = new THREE.Mesh(new THREE.BoxGeometry(.36, .012, .03), new THREE.MeshBasicMaterial({ color: '#fff' })); line.position.set(LX[i], .006, 0); HW.add(line); return m; });
+const MAXN = 60, GEMS = new THREE.InstancedMesh(new THREE.CylinderGeometry(.11, .11, .04, 24), new THREE.MeshBasicMaterial({ color: '#fff' }), MAXN); GEMS.instanceMatrix.setUsage(THREE.DynamicDrawUsage); GEMS.frustumCulled = false; HW.add(GEMS);
+const LCOL = LANES.map(L => new THREE.Color(L.col)), _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _s4 = new THREE.Vector3(1, 1, 1), _p4 = new THREE.Vector3();
 for (let i = 0; i < MAXN; i++) GEMS.setColorAt(i, LCOL[0]); GEMS.count = 0;
-// glowing rings on the real drums, in the lane colours, that flash as a note reaches the line
-const RINGS = PADS.map(p => { const L = laneOf(p.kind); const r = new THREE.Mesh(new THREE.TorusGeometry(p.r + .015, .01, 6, 32), new THREE.MeshBasicMaterial({ color: LANES[L].col, transparent: true, opacity: 0 })); r.rotation.x = Math.PI / 2; r.position.y = .012; p.g.add(r); return { r, L, cue: 0 }; });
-// hit sparks: a small pool, no allocation while playing
-const SPK = Array.from({ length: 24 }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.06, .06), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.visible = false; HW.add(m); return { m, t: 1, vx: 0, vy: 0 }; });
-let spkI = 0; function spark(lane, perfect) { for (let k = 0; k < (perfect ? 6 : 3); k++) { const s = SPK[spkI++ % SPK.length]; s.t = 0; s.vx = rnd(-.6, .6); s.vy = rnd(.4, 1.1); s.m.position.set(LX[lane], .03, 0); s.m.material.color.set(LANES[lane].col); s.m.visible = true; } }
 
 // ---- game state ----
-const JAM = { st: 'menu', diff: 1, page: 0, song: null, notes: [], idx: 0, score: 0, combo: 0, maxCombo: 0, mult: 1, hits: 0, perfect: 0, miss: 0, start: 0, dur: 0, src: null, gain: null, msg: '', prog: '', hype: 0, last: null };
+const JAM = { st: 'menu', diff: 0, page: 0, song: null, notes: [], idx: 0, score: 0, combo: 0, maxCombo: 0, hits: 0, perfect: 0, miss: 0, start: 0, dur: 0, src: null, msg: '', last: '', lastT: 0 };
 VRS.drumScores = VRS.drumScores || {};
-const BUF = {};
+const BUF = {}, AN = {};
 const songT = () => AC ? AC.currentTime - JAM.start - (AC.outputLatency || AC.baseLatency || 0) : 0;
 async function loadSong(s) { if (BUF[s.id]) return BUF[s.id]; const ab = s.own ? await IDB.read(s.id) : await (await fetch(s.url)).arrayBuffer(); if (!ab) throw new Error('missing');
   return BUF[s.id] = await new Promise((res, rej) => AC.decodeAudioData(ab, res, rej)); }
-const AN = {};
-async function startSong(s) { if (JAM.st === 'loading') return; if (!audio()) return; stopSong(true); JAM.song = s; JAM.st = 'loading'; JAM.prog = 'Loading ' + s.title + '...'; jamDirty();
-  try { let notes, dur, buf = null;
+async function startSong(s) { if (JAM.st === 'loading') return; if (!audio()) return; stopSong(); JAM.song = s; JAM.st = 'loading'; JAM.msg = 'Loading ' + s.title + '...'; redraw();
+  try { let notes, dur, buf = null; JAM.beat = undefined;
     if (s.id === 'classic') { const c = classicChart(JAM.diff); notes = c.notes; dur = c.duration; JAM.beat = c.beat; }
     else { buf = await loadSong(s); let an = AN[s.id]; if (!an && s.own) { const c = await IDB.getChart(s.id); if (c) an = c.an; }
-      if (!an) { an = await analyze(buf, m => { JAM.prog = m; jamDirty(); }); AN[s.id] = an; if (s.own) IDB.putChart(s.id, an); } AN[s.id] = an; notes = chartFrom(an, JAM.diff); dur = buf.duration; }
-    if (JAM.song !== s) return;
-    JAM.notes = notes.map(n => ({ t: n.t, lane: n.lane, hit: false, miss: false })); JAM.idx = 0; JAM.score = JAM.combo = JAM.maxCombo = JAM.hits = JAM.perfect = JAM.miss = 0; JAM.mult = 1; JAM.dur = dur; JAM.hype = 0;
-    const D = DIFF[JAM.diff]; JAM.start = AC.currentTime + D.lead + .3;
-    if (buf) { const src = AC.createBufferSource(); src.buffer = buf; const g = AC.createGain(); g.gain.value = .85; src.connect(g); g.connect(AC.destination); src.start(JAM.start); JAM.src = src; JAM.gain = g; }
-    else { JAM.clickNext = 0; }
-    JAM.st = 'play'; JAM.msg = ''; say('s_stef_drums', 'Stef', 'Welcome to the Art Farm! Grab the sticks and keep the beat.', { ifQuiet: true });
-  } catch (e) { JAM.st = 'menu'; JAM.msg = "Couldn't play that song" + (s.own ? ' (some iTunes files are copy-protected)' : ''); }
-  jamDirty(); }
-function stopSong(quiet) { if (JAM.src) { try { JAM.src.stop(); } catch (e) {} JAM.src = null; } if (JAM.st === 'play' && !quiet) { JAM.st = 'menu'; JAM.msg = 'Stopped'; } GEMS.count = 0; jamDirty(); }
-function finishSong() { stopSong(true); JAM.st = 'done'; const tot = JAM.notes.length || 1, acc = (JAM.hits / tot) * 100; JAM.acc = acc; JAM.stars = acc >= 95 ? 5 : acc >= 85 ? 4 : acc >= 70 ? 3 : acc >= 50 ? 2 : 1;
-  const key = JAM.song.id + ':' + JAM.diff, best = VRS.drumScores[key] || 0; JAM.newBest = JAM.score > best; if (JAM.newBest) { VRS.drumScores[key] = JAM.score; saveVR(); }
-  const bonus = Math.round(acc * 2); addChips(bonus); JAM.bonus = bonus;
-  confetti(T.localToWorld(new THREE.Vector3(0, 1.8, -.5)), JAM.stars * 40); say(JAM.stars >= 4 ? 's_stef_drums_end' : 's_kane_drums', JAM.stars >= 4 ? 'Stef' : 'Kane', JAM.stars >= 4 ? "Now that's how you rock the Art Farm!" : "I'm really getting my four four drum beat!", { now: true }); jamDirty(); }
-function judge(lane) { if (JAM.st !== 'play') return; const t = songT(), D = DIFF[JAM.diff]; let best = null, bd = 9;
-  for (let i = JAM.idx; i < JAM.notes.length; i++) { const n = JAM.notes[i]; if (n.t - t > D.good) break; if (n.hit || n.miss || n.lane !== lane) continue; const d = Math.abs(n.t - t); if (d <= D.good && d < bd) { bd = d; best = n; } }
-  if (!best) return; best.hit = true; const perfect = bd <= D.perfect; JAM.hits++; if (perfect) JAM.perfect++; JAM.combo++; JAM.maxCombo = Math.max(JAM.maxCombo, JAM.combo); JAM.mult = Math.min(4, 1 + Math.floor(JAM.combo / 10));
-  JAM.score += (perfect ? 100 : 60) * JAM.mult; TGT[lane].flash = 1; spark(lane, perfect); JAM.last = perfect ? 'PERFECT' : 'GOOD'; JAM.lastT = .5;
-  if (JAM.combo && JAM.combo % 50 === 0) { pop(T, JAM.combo + ' NOTE STREAK!', 0, 2.1, -.6, 1.1, 1.6, LANES[lane].col); for (const d of DOGS) d.p.hop = 1.2; } jamDirty(); }
-// hook the kit: every hit also counts for the song
-strikeHook = p => judge(laneOf(p.kind));
+      if (!an) { an = await analyze(buf, m => { JAM.msg = m; redraw(); }); if (s.own) IDB.putChart(s.id, an); } AN[s.id] = an; notes = chartFrom(an, JAM.diff ? 2 : 0); dur = buf.duration; }
+    if (JAM.song !== s || JAM.st !== 'loading') return; if (RIG.area !== 'artfarm') { JAM.st = 'menu'; return; }
+    JAM.notes = twoLanes(notes); Object.assign(JAM, { idx: 0, score: 0, combo: 0, maxCombo: 0, hits: 0, perfect: 0, miss: 0, dur, last: '', lastT: 0 });
+    JAM.start = AC.currentTime + DIFF[JAM.diff].lead + .5;
+    if (buf) { const src = AC.createBufferSource(); src.buffer = buf; const g = AC.createGain(); g.gain.value = .85; src.connect(g); g.connect(AC.destination); src.start(JAM.start); JAM.src = src; } else JAM.clickNext = 0;
+    JAM.st = 'play'; JAM.msg = '';
+  } catch (e) { JAM.st = 'menu'; JAM.msg = "Couldn't play that song" + (s.own ? ' (copy-protected iTunes files will not play)' : ''); }
+  redraw(); }
+function stopSong() { if (JAM.src) { try { JAM.src.stop(); } catch (e) {} JAM.src = null; } if (JAM.st === 'play') JAM.st = 'menu'; GEMS.count = 0; }
+function finishSong() { stopSong(); JAM.st = 'menu'; const acc = JAM.hits / (JAM.notes.length || 1) * 100, stars = acc >= 95 ? 5 : acc >= 85 ? 4 : acc >= 70 ? 3 : acc >= 50 ? 2 : 1;
+  const key = '2:' + JAM.song.id + ':' + JAM.diff, best = VRS.drumScores[key] || 0; if (JAM.score > best) { VRS.drumScores[key] = JAM.score; saveVR(); }
+  const bonus = Math.round(acc * 2); addChips(bonus);
+  JAM.msg = `${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}  ${JAM.score.toLocaleString()}${JAM.score > best ? '  NEW BEST!' : ''}  ·  hit ${Math.round(acc)}%  ·  +${bonus} chips`;
+  confetti(T.localToWorld(new THREE.Vector3(0, 1.8, 0)), stars * 40); say(stars >= 4 ? 's_stef_drums_end' : 's_kane_drums', stars >= 4 ? 'Stef' : 'Kane', stars >= 4 ? "Now that's how you rock the Art Farm!" : "I'm really getting my four four drum beat!", { now: true }); redraw(); }
+function strike(i, v, H) { const d = DRUMS[i]; hit(LANES[i].sound, v); d.flash = 1; if (H && H.src) pulse(H, clamp(v, .35, 1), 35); for (const dog of DOGS) dog.p.hop = Math.max(dog.p.hop, .35); JAM.lastHit = performance.now();
+  if (JAM.st !== 'play') return; const t = songT(), D = DIFF[JAM.diff]; let best = null, bd = 9;
+  for (let k = JAM.idx; k < JAM.notes.length; k++) { const n = JAM.notes[k]; if (n.t - t > D.good) break; if (n.hit || n.miss || n.lane !== i) continue; const off = Math.abs(n.t - t); if (off <= D.good && off < bd) { bd = off; best = n; } }
+  if (!best) return; best.hit = true; const perfect = bd <= D.perfect; JAM.hits++; if (perfect) JAM.perfect++; JAM.combo++; JAM.maxCombo = Math.max(JAM.maxCombo, JAM.combo);
+  JAM.score += (perfect ? 100 : 60) * Math.min(4, 1 + Math.floor(JAM.combo / 10)); JAM.last = perfect ? 'PERFECT!' : 'GOOD'; JAM.lastT = .5;
+  if (JAM.combo % 25 === 0) { hit('crash', .8); pop(T, JAM.combo + ' IN A ROW!', 0, 2.0, -.4, 1.1, 1.4, LANES[i].col); } redraw(); }
 
-// ---- song menu: a lit panel on your right, plus the scoreboard above the highway ----
-const PANEL = new THREE.Group(); PANEL.position.set(1.05, 0, .55); PANEL.rotation.y = -1.0; T.add(PANEL);
-box(PANEL, .05, 1.0, .05, MAT.gold, 0, .5, -.05); box(PANEL, .62, .03, .62, MAT.wood, 0, 1.0, .02);
-const PB = []; let pbDirty = true; function jamDirty() { pbDirty = true; UI.dirty = true; }
-function pbtn(w, x, z, draw, onClick) { const b = railButton(PANEL, w, x, 1.03, z, draw, () => { onClick(); jamDirty(); }, .55); PB.push(b); return b; }
-const songAt = i => allSongs()[JAM.page * 5 + i];
-for (let i = 0; i < 5; i++) pbtn(.56, 0, -.22 + i * .085, (g, W, H) => { const s = songAt(i); if (!s) { g.fillStyle = '#5a4a3a'; g.font = `700 54px ${SANS}`; g.fillText('-', W / 2, H / 2); return; }
-  const on = JAM.song === s && (JAM.st === 'play' || JAM.st === 'loading'); g.fillStyle = on ? '#7dff9a' : s.own ? '#7fd3ff' : '#ffd54a'; g.font = `900 64px ${SANS}`; g.fillText((on ? '♪ ' : '▶ ') + s.title.slice(0, 26), W / 2, 74);
-  g.font = `700 40px ${SANS}`; g.fillStyle = '#f3d9b0'; const best = VRS.drumScores[s.id + ':' + JAM.diff]; g.fillText(s.artist.slice(0, 30) + (best ? '  ·  best ' + best.toLocaleString() : ''), W / 2, 140); }, () => { const s = songAt(i); if (s) startSong(s); });
-pbtn(.17, -.19, .21, btnText('◀', 'songs'), () => { JAM.page = Math.max(0, JAM.page - 1); });
-pbtn(.17, .0, .21, btnText(() => DIFF[JAM.diff].name, 'difficulty'), () => { if (JAM.st !== 'play') JAM.diff = (JAM.diff + 1) % 3; });
-pbtn(.17, .19, .21, btnText('▶', 'songs'), () => { if ((JAM.page + 1) * 5 < allSongs().length) JAM.page++; });
-pbtn(.27, -.14, .3, btnText(() => JAM.st === 'play' ? '■ STOP' : '+ ADD SONG', () => JAM.st === 'play' ? 'end the song' : 'mp3 or m4a'), () => { if (JAM.st === 'play') stopSong(); else addSongs(); });
-pbtn(.27, .14, .3, btnText(() => OWN.length ? 'REMOVE' : 'SONGS', () => OWN.length ? 'your last song' : 'stay on this device'), () => { if (OWN.length && JAM.st !== 'play') { const s = OWN[OWN.length - 1]; IDB.remove(s.id).then(refreshOwn); toast('Removed ' + s.title); } });
-const SB = makeBoard(T, -1.15, 1.75, -.45, .75, 'ART FARM JAM', () => {
-  const D = DIFF[JAM.diff];
-  if (JAM.st === 'loading') return { right: D.name, sub: JAM.song ? JAM.song.title : '', msg: JAM.prog };
-  if (JAM.st === 'play') { const tot = JAM.notes.length, done = JAM.hits + JAM.miss; return { right: 'Score ' + JAM.score.toLocaleString(), rightCol: '#7dff9a', sub: `${JAM.song.title} · ${D.name}`, subR: `x${JAM.mult}  ·  streak ${JAM.combo}`,
-    msg: done ? `Hit ${Math.round(JAM.hits / done * 100)}%  ·  ${JAM.perfect} perfect  ·  ${Math.max(0, Math.ceil(JAM.dur - songT()))}s left` : `${tot} notes coming. Hit the drums as they cross the line!` }; }
-  if (JAM.st === 'done') return { right: '★'.repeat(JAM.stars) + '☆'.repeat(5 - JAM.stars), rightCol: '#ffd54a', sub: `${JAM.song.title} · ${D.name}`, subR: `Score ${JAM.score.toLocaleString()}${JAM.newBest ? ' NEW BEST!' : ''}`,
-    msg: `Hit ${Math.round(JAM.acc)}%  ·  best streak ${JAM.maxCombo}  ·  +${JAM.bonus} Freak Chips. Pick another song on the panel to your right.` };
-  return { right: D.name, sub: 'Pick a song on the panel to your right', subR: OWN.length ? OWN.length + ' of your songs' : '', msg: JAM.msg || 'Yellow = any cymbal · Blue = snare or toms · Pink = the KICK pad. Add your own songs with + ADD SONG.' }; });
-BOARDS.push(SB);
+// ---- the cassette library and the cassette player ----
+function panel(w, h, x, y, z, parent) { const [c, g] = mkCanvas(Math.round(w * 800), Math.round(h * 800)); const t = canvasTex(c); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true })); m.position.set(x, y, z); parent.add(m); return { m, c, g, t, sig: '' }; }
+function box2(g, W, H, fill, edge) { g.clearRect(0, 0, W, H); g.fillStyle = fill; rr(g, 3, 3, W - 6, H - 6, 24); g.fill(); g.lineWidth = 6; g.strokeStyle = edge; rr(g, 5, 5, W - 10, H - 10, 22); g.stroke(); g.textAlign = 'center'; g.textBaseline = 'middle'; }
+const MENU = new THREE.Group(); MENU.position.set(0, .68, -.1); MENU.scale.setScalar(1.3); KIT.add(MENU); // the library: hidden while a song plays
+const title = panel(1.2, .2, 0, .32, 0, MENU);
+const HAND = '"Segoe Print","Comic Sans MS",' + SANS;
+const SHELL = ['#c41d2a', '#1546c4', '#2f8f4a', '#d9791e', '#7a3fd9', '#0f8a8a', '#c43f8a', '#4a4a52'];
+const TW = .27, TH = .17, PER = 8;
+// one cassette drawn like a real one: coloured shell, paper label, window with the tape, screws
+function drawTape(p, s, i, best) { const sig = s ? [s.title, s.artist, i, best].join('|') : 'empty'; if (sig === p.sig) return; p.sig = sig; const g = p.g, W = p.c.width, H = p.c.height; g.clearRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (!s) { p.t.needsUpdate = true; return; }
+  g.fillStyle = s.own ? '#111318' : SHELL[i % SHELL.length]; rr(g, 2, 2, W - 4, H - 4, 14); g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.55)'; rr(g, 3, 3, W - 6, H - 6, 13); g.stroke();
+  g.fillStyle = '#f4eedc'; rr(g, 14, 10, W - 28, H * .62, 8); g.fill(); g.fillStyle = s.own ? '#7fd3ff' : '#ffd54a'; g.fillRect(14, 10, W - 28, 9);
+  g.fillStyle = '#1a1a22'; g.font = `700 ${s.title.length > 16 ? 19 : 24}px ${HAND}`; g.fillText(s.title.slice(0, 24), W / 2, 36, W - 40);
+  g.fillStyle = '#25252c'; rr(g, W * .2, 52, W * .6, 30, 14); g.fill(); g.fillStyle = '#6b4a2e'; g.fillRect(W * .36, 58, W * .28, 18);
+  for (const x of [W * .29, W * .71]) { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, 67, 11, 0, 7); g.fill(); g.fillStyle = '#25252c'; g.beginPath(); g.arc(x, 67, 4, 0, 7); g.fill(); }
+  g.fillStyle = '#fff'; g.font = `700 14px ${SANS}`; g.fillText((best ? 'best ' + best.toLocaleString() : s.artist).slice(0, 30), W / 2, H - 25, W - 30);
+  g.fillStyle = 'rgba(0,0,0,.5)'; for (const x of [13, W - 13]) { g.beginPath(); g.arc(x, H - 13, 4, 0, 7); g.fill(); } p.t.needsUpdate = true; }
+const tapeSide = new THREE.MeshPhongMaterial({ color: '#2a2a30', shininess: 60 });
+const songAt = i => allSongs()[JAM.page * PER + i];
+const slotPos = i => new THREE.Vector3((i % 4 - 1.5) * (TW + .025), .1 - Math.floor(i / 4) * (TH + .025), 0);
+const shelfMat = new THREE.MeshPhongMaterial({ color: '#5a3418', shininess: 40 });
+for (const y of [.005, -.19]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(1.22, .016, .07), shelfMat); sh.position.set(0, y, -.02); MENU.add(sh); }
+const hoverOn = (m, apply) => { const hov = {}; m.userData.hover = (h, src) => { hov[src] = !!h; apply(Object.values(hov).some(Boolean)); }; };
+const SLOTS = Array.from({ length: PER }, (_, i) => { const p = panel(TW, TH, 0, 0, .016, MENU); p.g.canvas.width = 216; p.g.canvas.height = 136;
+  const home = slotPos(i); p.m.position.set(home.x, home.y, .016); const body = new THREE.Mesh(new THREE.BoxGeometry(TW - .006, TH - .006, .028), tapeSide); body.position.z = -.016; p.m.add(body);
+  PICK.push(p.m); hoverOn(p.m, on => { p.m.position.z = on ? .05 : .016; p.m.scale.setScalar(on ? 1.07 : 1); });
+  p.m.userData.click = () => { const s = songAt(i); if (s && MENU.visible && RIG.area === 'artfarm') load(s, i); }; return p; });
+
+// the player: speakers either side, the tape window in the middle, piano keys underneath
+const DECK = new THREE.Group(); DECK.scale.setScalar(1.25); KIT.add(DECK);
+const DECK_MENU = new THREE.Vector3(0, .3, -.08), DECK_PLAY = new THREE.Vector3(.86, .2, .25);
+DECK.position.copy(DECK_MENU);
+const silver = new THREE.MeshPhongMaterial({ color: '#b9c0cb', shininess: 120, specular: '#ffffff' }), black = new THREE.MeshPhongMaterial({ color: '#17171c', shininess: 40 });
+const part = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); DECK.add(o); return o; };
+part(new THREE.BoxGeometry(.84, .34, .1), silver, 0, 0, -.055); part(new THREE.BoxGeometry(.8, .3, .012), black, 0, 0, 0);
+part(new THREE.TorusGeometry(.13, .014, 8, 24, Math.PI), silver, 0, .17, -.06);
+const cones = [-.29, .29].map(x => { part(new THREE.TorusGeometry(.085, .01, 8, 28), silver, x, .035, .01); const c = part(new THREE.CircleGeometry(.08, 28), new THREE.MeshPhongMaterial({ color: '#2b2b33', shininess: 20 }), x, .035, .008); part(new THREE.CircleGeometry(.026, 20), silver, x, .035, .01); return c; });
+part(new THREE.PlaneGeometry(.3, .19), new THREE.MeshBasicMaterial({ color: '#07070a' }), 0, .035, .008);
+const loaded = panel(TW, TH, 0, .035, .012, DECK); loaded.g.canvas.width = 216; loaded.g.canvas.height = 136; loaded.m.visible = false;
+const reelTex = (() => { const [c, g] = mkCanvas(64, 64); g.fillStyle = '#fff'; g.beginPath(); g.arc(32, 32, 30, 0, 7); g.fill(); g.fillStyle = '#25252c'; g.beginPath(); g.arc(32, 32, 14, 0, 7); g.fill(); g.strokeStyle = '#25252c'; g.lineWidth = 7; for (let k = 0; k < 3; k++) { const a = k * 2.094; g.beginPath(); g.moveTo(32, 32); g.lineTo(32 + Math.cos(a) * 30, 32 + Math.sin(a) * 30); g.stroke(); } return canvasTex(c); })();
+const REELS = [-.21, .21].map(f => part(new THREE.CircleGeometry(.016, 20), new THREE.MeshBasicMaterial({ map: reelTex, transparent: true }), f * TW, .035 + .006, .016));
+const KEYB = [];
+function key(w, x, label, onClick, col) { const p = panel(w, .062, x, -.112, .012, DECK); PICK.push(p.m);
+  p.paint = () => { const a = label(), sig = a + '|' + !!p.hov; if (sig === p.sig) return; p.sig = sig; const g = p.g, W = p.c.width, H = p.c.height; box2(g, W, H, p.hov ? '#f4f6fa' : '#c3cad5', '#6b7280'); g.fillStyle = col || '#17171c'; g.font = `900 ${H * .46}px ${SANS}`; g.fillText(a, W / 2, H / 2 + 2, W - 14); p.t.needsUpdate = true; };
+  hoverOn(p.m, on => { p.hov = on; p.paint(); }); p.m.userData.click = () => { if (RIG.area !== 'artfarm') return; sfx('click'); p.m.position.z = .004; p.down = .15; onClick(); redraw(); }; KEYB.push(p); return p; }
+key(.08, -.345, () => '◀', () => { if (JAM.st !== 'play') JAM.page = Math.max(0, JAM.page - 1); });
+key(.15, -.22, () => JAM.st === 'play' ? '■ EJECT' : '▶ PLAY', () => { if (JAM.st === 'play') { stopSong(); JAM.msg = 'Stopped. Pick another tape.'; } else if (JAM.song) startSong(JAM.song); else JAM.msg = 'Pick a tape first'; }, '#8a1020');
+key(.13, -.07, () => DIFF[JAM.diff].name, () => { if (JAM.st !== 'play') JAM.diff = 1 - JAM.diff; });
+key(.19, .1, () => '+ MY SONGS', () => { if (JAM.st !== 'play') addSongs(); }, '#0b4f8a');
+const removeK = key(.11, .26, () => 'ERASE', () => { const s = OWN[OWN.length - 1]; if (s && JAM.st !== 'play') { if (JAM.song && JAM.song.id === s.id) { JAM.song = null; loaded.m.visible = false; } IDB.remove(s.id).then(refreshOwn); JAM.msg = 'Removed ' + s.title; } });
+key(.08, .365, () => '▶▶', () => { if (JAM.st !== 'play' && (JAM.page + 1) * PER < allSongs().length) JAM.page++; });
+
+// picking a tape: it flies from the shelf into the player, then the song starts
+const fly = panel(TW, TH, 0, 0, 0, KIT); fly.g.canvas.width = 216; fly.g.canvas.height = 136; fly.m.visible = false; fly.m.renderOrder = 6;
+let flight = null;
+function load(s, i) { if (flight || JAM.st === 'loading') return; audio(); sfx('click'); const k = JAM.page * PER + i; drawTape(fly, s, k, 0); drawTape(loaded, s, k, 0); loaded.m.visible = false; JAM.song = s; JAM.st = 'insert'; JAM.msg = 'Loading ' + s.title + '...';
+  fly.m.position.copy(slotPos(i)).multiplyScalar(MENU.scale.x).add(MENU.position); fly.m.visible = true; flight = { s, u: 0, from: fly.m.position.clone(), to: loaded.m.position.clone().multiplyScalar(DECK.scale.x).add(DECK.position) }; redraw(); }
+
+// score sign high above the lanes
+const HUD = panel(.9, .22, 0, .8, -.6, KIT);
+function redraw() { const play = JAM.st === 'play'; MENU.visible = !play; HUD.m.visible = play;
+  SLOTS.forEach((p, i) => { const s = songAt(i), k = JAM.page * PER + i; drawTape(p, s, k, s ? VRS.drumScores['2:' + s.id + ':' + JAM.diff] || 0 : 0); p.m.visible = !!s && !(JAM.song && s.id === JAM.song.id); });
+  removeK.m.visible = OWN.length > 0; KEYB.forEach(p => p.paint());
+  const t = JAM.msg || (renderer.xr.isPresenting ? 'Point at a tape and pull the trigger' : 'Click a tape. Play with F and J, or click the drums');
+  if (t !== title.sig) { title.sig = t; const g = title.g, W = title.c.width, H = title.c.height; box2(g, W, H, 'rgba(16,8,6,.92)', '#c89b3c'); g.fillStyle = '#ffd54a'; g.font = `900 56px ${SANS}`; g.fillText('ART FARM TAPES', W / 2, H * .34); g.fillStyle = '#fff'; g.font = `700 32px ${SANS}`; g.fillText(t, W / 2, H * .74, W - 30); title.t.needsUpdate = true; }
+  if (!play) return; const sig = [JAM.score, JAM.combo, JAM.lastT > 0 ? JAM.last : ''].join('|'); if (sig === HUD.sig) return; HUD.sig = sig; const g = HUD.g, W = HUD.c.width, H = HUD.c.height; box2(g, W, H, 'rgba(10,6,16,.85)', '#c89b3c');
+  g.fillStyle = '#7dff9a'; g.font = `900 72px ${SANS}`; g.fillText(JAM.score.toLocaleString(), W / 2, H * .38); g.fillStyle = '#ffe9a8'; g.font = `800 34px ${SANS}`; g.fillText(JAM.lastT > 0 ? JAM.last : JAM.combo > 1 ? JAM.combo + ' in a row' : JAM.song.title, W / 2, H * .78, W - 30); HUD.t.needsUpdate = true; }
+// the tape flying in, the reels turning, the speakers thumping and the player sliding out of your way
+function deckTick(dt, t) {
+  if (flight) { flight.u = Math.min(1, flight.u + dt / .7); const u = flight.u * flight.u * (3 - 2 * flight.u); fly.m.position.lerpVectors(flight.from, flight.to, u); fly.m.position.z += Math.sin(u * Math.PI) * .18; fly.m.scale.setScalar(MENU.scale.x + (DECK.scale.x - MENU.scale.x) * u + Math.sin(u * Math.PI) * .25);
+    if (flight.u >= 1) { const s = flight.s; flight = null; fly.m.visible = false; loaded.m.visible = true; sfx('knock'); JAM.st = 'menu'; startSong(s); } }
+  const play = JAM.st === 'play'; DECK.position.lerp(play ? DECK_PLAY : DECK_MENU, Math.min(1, dt * 5)); DECK.rotation.y += ((play ? -.7 : 0) - DECK.rotation.y) * Math.min(1, dt * 5);
+  for (const r of REELS) { r.visible = loaded.m.visible; if (play) r.rotation.z -= dt * 3; }
+  const beat = play ? 1 + Math.max(0, Math.sin(songT() * 12)) * .06 : 1; for (const c of cones) c.scale.setScalar(beat);
+  for (const p of KEYB) if (p.down > 0) { p.down -= dt; if (p.down <= 0) p.m.position.z = .012; } }
+const resetDeck = () => { flight = null; fly.m.visible = false; if (JAM.st === 'insert') JAM.st = 'menu'; };
+
 // adding songs: a file picker on a flat screen; in the headset the picker only works outside VR
 const fileIn = document.createElement('input'); fileIn.type = 'file'; fileIn.accept = 'audio/*,.mp3,.m4a,.aac,.wav,.ogg'; fileIn.multiple = true; fileIn.style.display = 'none'; document.body.appendChild(fileIn);
-fileIn.onchange = async () => { const files = [...fileIn.files]; fileIn.value = ''; let n = 0; for (const f of files) { try { await IDB.add(f); n++; } catch (e) {} } await refreshOwn(); if (n) { toast(`${n} song${n > 1 ? 's' : ''} added. They stay on this device only.`, 5); JAM.page = Math.max(0, Math.ceil(allSongs().length / 5) - 1); jamDirty(); } };
-export function addSongs() { if (renderer.xr.isPresenting) { const s = renderer.xr.getSession(); JAM.msg = 'Pick your songs on the page, then press Enter VR again.'; jamDirty(); if (s) s.end().then(() => showSongButton(true)); return; } fileIn.click(); }
+fileIn.onchange = async () => { const files = [...fileIn.files]; fileIn.value = ''; let n = 0; for (const f of files) { try { await IDB.add(f); n++; } catch (e) {} } await refreshOwn(); if (n) { JAM.msg = `${n} song${n > 1 ? 's' : ''} added. They stay on this device only.`; toast(JAM.msg, 5); JAM.page = Math.max(0, Math.ceil(allSongs().length / PER) - 1); redraw(); } };
+export function addSongs() { if (renderer.xr.isPresenting) { const s = renderer.xr.getSession(); JAM.msg = 'Pick your songs on the page, then press Enter VR again.'; redraw(); if (s) s.end().then(() => showSongButton(true)); return; } fileIn.click(); }
 function showSongButton(on) { const b = document.getElementById('songBtn'); if (b) { b.style.display = on ? '' : 'none'; if (on) b.classList.add('pulse'); } }
-refreshOwn();
 
+// ---- the two sticks ----
+const wood = new THREE.MeshPhongMaterial({ color: '#f0d09a', emissive: '#3a2a10' }), UP = new THREE.Vector3(0, 1, 0);
+const STICK = [0, 1].map(i => { const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.CylinderGeometry(.009, .013, .42, 10), wood); g.add(s); const tip = new THREE.Mesh(new THREE.SphereGeometry(.022, 12, 10), new THREE.MeshBasicMaterial({ color: '#fff' })); tip.position.y = .21; g.add(tip); g.visible = false; T.parent.parent.add(g); return { g, tip, prev: new THREE.Vector3(), has: false, armed: [true, true] }; });
+const _tip = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _v = new THREE.Vector3();
+// a hit is the stick tip passing down through a drum head between two frames, however fast you swing
+function sticks(dt) { HANDS.forEach((H, i) => { const S = STICK[i]; if (!S) return; if (!H.src) { S.g.visible = false; S.has = false; return; }
+    if (H.isHand) { const b = joint(H, 'index-finger-tip'); if (!b) { S.has = false; return; } _tip.copy(b); S.g.visible = false; }
+    else { const [, dir] = handRay(H), base = handPos(H); _v.copy(dir); _v.y -= .25; _v.normalize(); _tip.copy(base).addScaledVector(_v, .4); S.g.visible = true; S.g.position.copy(base).addScaledVector(_v, .19); S.g.quaternion.setFromUnitVectors(UP, _v); }
+    // the pointer beam only shows when you aim at a button
+    const [o, d] = handRay(H), h = pick3(o, d), onButton = h && h.object.userData.click && !DRUMS.some(x => x.top === h.object); H.line.visible = !!onButton; H.dot.visible = !!onButton;
+    if (S.has) for (const D of DRUMS) { D.top.getWorldPosition(_v); D.g.updateMatrixWorld(); D.g.worldToLocal(_a.copy(S.prev)); D.g.worldToLocal(_b.copy(_tip));
+      if (_b.y > .025) S.armed[D.i] = true;
+      if (S.armed[D.i] && _a.y > 0 && _b.y <= 0) { const u = _a.y / (_a.y - _b.y), x = _a.x + (_b.x - _a.x) * u, z = _a.z + (_b.z - _a.z) * u;
+        if (Math.hypot(x, z) < R_DRUM + .05) { S.armed[D.i] = false; strike(D.i, clamp((_a.y - _b.y) / Math.max(dt, .001) / 2.5, .4, 1.2), H); } } }
+    S.prev.copy(_tip); S.has = true; }); }
+let fitT = 0;
 onFrame((dt, t) => {
-  if (RIG.area !== 'artfarm') { if (JAM.st === 'play') stopSong(); return; }
-  const D = DIFF[JAM.diff]; for (const x of TGT) { x.flash = Math.max(0, x.flash - dt * 4); x.m.material.opacity = .45 + x.flash * .55; x.m.scale.set(1 + x.flash * .25, 1, 1 + x.flash * .8); }
-  for (const s of SPK) if (s.t < 1) { s.t += dt * 2.2; s.m.position.x += s.vx * dt * .5; s.m.position.y += s.vy * dt * .5; s.m.material.opacity = 1 - s.t; s.m.visible = s.t < 1; }
-  for (const R of RINGS) { R.cue = Math.max(0, R.cue - dt * 3); R.r.material.opacity = JAM.st === 'play' ? .25 + R.cue * .75 : 0; }
-  if (JAM.st !== 'play') { hwT.offset.y = (hwT.offset.y + dt * .05) % 1; return; }
-  const st2 = songT(), speed = HL / D.lead; hwT.offset.y = (st2 * speed / HL * 3) % 1;
-  // classic beat: a soft hi-hat click to play along to
-  if (JAM.beat !== undefined && !JAM.src) { while (JAM.clickNext * JAM.beat + 2 <= st2 + .05) { if (JAM.clickNext * JAM.beat + 2 >= st2 - .05) hit('hat', .35); JAM.clickNext++; } }
-  // misses, and move the window
-  let missed = false; while (JAM.idx < JAM.notes.length) { const n = JAM.notes[JAM.idx]; if (n.hit) { JAM.idx++; continue; } if (st2 - n.t > D.good) { n.miss = true; JAM.miss++; JAM.idx++; missed = true; continue; } break; }
-  if (missed) { if (JAM.combo >= 20) say('kane_dropped', 'Kane', 'You dropped something!!', { ifQuiet: true }); JAM.combo = 0; JAM.mult = 1; jamDirty(); }
-  // place the visible notes
-  let k = 0; for (let i = JAM.idx; i < JAM.notes.length && k < MAXN; i++) { const n = JAM.notes[i], u = (n.t - st2) * speed; if (u > HL) break; if (n.hit || n.miss) continue;
-    const z = -u, sc = u < 0 ? Math.max(0, 1 + u * 6) : 1; _p4.set(LX[n.lane], .025, z); _s4.set(sc, 1, sc); _m4.compose(_p4, _q4, _s4); GEMS.setMatrixAt(k, _m4); GEMS.setColorAt(k, LCOL[n.lane]); k++;
-    if (u < .25 && u > -.05) for (const R of RINGS) if (R.L === n.lane) R.cue = Math.max(R.cue, 1 - u * 4); }
+  if (RIG.area !== 'artfarm') { if (JAM.st === 'play' || JAM.st === 'insert') { stopSong(); resetDeck(); redraw(); } STICK.forEach(s => { s.g.visible = false; s.has = false; }); fitT = 0; return; }
+  deckTick(dt, t);
+  // set the drums to your height (standing or sitting)
+  if (renderer.xr.isPresenting) { if (fitT < 1) { fitT += dt; const y = renderer.xr.getCamera().position.y; if (fitT > .6 && y > .6) { KIT.position.y = clamp(y - .72, .55, 1.15); fitT = 1; } } sticks(dt); }
+  else { fitT = 0; KIT.position.y = .9; STICK.forEach(s => { s.g.visible = false; s.has = false; }); }
+  if (performance.now() - (JAM.lastHit || 0) < 1200) for (const d of DOGS) d.s.tilt = Math.sin(t * 10 + d.side) * .08;
+  for (const D of DRUMS) { D.flash = Math.max(0, D.flash - dt * 5); D.cue = Math.max(0, D.cue - dt * 4); D.g.scale.y = 1 - D.flash * .12; D.top.material.emissive.set(LANES[D.i].col).multiplyScalar(D.flash * .8); D.glow.material.opacity = D.cue; D.glow.scale.setScalar(1 + (1 - D.cue) * .12); }
+  if (JAM.lastT > 0) { JAM.lastT -= dt; if (JAM.lastT <= 0) redraw(); }
+  if (JAM.st !== 'play') return;
+  const s = songT(), D = DIFF[JAM.diff], speed = HL / D.lead;
+  if (JAM.beat !== undefined) while (JAM.clickNext * JAM.beat + 2 <= s + .05) { if (JAM.clickNext * JAM.beat + 2 >= s - .05) hit('hat', .5); JAM.clickNext++; }
+  let missed = false; while (JAM.idx < JAM.notes.length) { const n = JAM.notes[JAM.idx]; if (n.hit) { JAM.idx++; continue; } if (s - n.t > D.good) { n.miss = true; JAM.miss++; JAM.idx++; missed = true; continue; } break; }
+  if (missed && JAM.combo) { JAM.combo = 0; redraw(); }
+  let k = 0; for (let i = JAM.idx; i < JAM.notes.length && k < MAXN; i++) { const n = JAM.notes[i], u = (n.t - s) * speed; if (u > HL) break; if (n.hit || n.miss) continue;
+    _p4.set(LX[n.lane], .025, Math.min(0, -u)); _m4.compose(_p4, _q4, _s4); GEMS.setMatrixAt(k, _m4); GEMS.setColorAt(k, LCOL[n.lane]); k++;
+    if (n.t - s < .2) DRUMS[n.lane].cue = Math.max(DRUMS[n.lane].cue, 1 - Math.abs(n.t - s) * 3); }
   GEMS.count = k; GEMS.instanceMatrix.needsUpdate = true; if (GEMS.instanceColor) GEMS.instanceColor.needsUpdate = true;
-  if (Math.floor(st2 * 4) !== Math.floor((st2 - dt) * 4)) UI.dirty = true;
-  if (st2 > JAM.dur + .5) finishSong();
-  for (const d of DOGS) d.s.tilt = Math.sin(t * 10 + d.side) * .08;
+  if (s > JAM.dur + .5) finishSong();
 });
-KEYS.push(e => { if (RIG.area !== 'artfarm') return; if (e.code === 'Escape' && JAM.st === 'play') stopSong(); });
-if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { JAM, startSong, allSongs, judge, songT, chartFrom, AN });
+KEYS.push(e => { if (RIG.area !== 'artfarm') return; const i = LANES.findIndex(L => L.key.includes(e.code)); if (i >= 0) { e.preventDefault(); if (!e.repeat) strike(i, .9); } else if (e.code === 'Escape' && JAM.st === 'play') { stopSong(); JAM.msg = 'Stopped'; redraw(); } });
+st.onEnter = () => { JAM.msg = ''; redraw(); say('s_stef_drums', 'Stef', 'Welcome to the Art Farm! Grab the sticks and keep the beat.', { ifQuiet: true }); };
+refreshOwn();
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { JAM, SLOTS, load, DRUMS, KIT, sticks, HANDS, STICK, startSong, allSongs: () => allSongs(), strike, songT, twoLanes });
