@@ -11,6 +11,7 @@ import './photo.js';
 import { place, openMenu, PLACES } from './menu.js';
 import './rooms.js';
 import './bar.js';
+import './han.js';
 import * as VOICE from './voice.js';
 import * as TALK from './talk.js';
 const $ = id => document.getElementById(id);
@@ -22,7 +23,7 @@ NET.listeners.push(s => { $('netStatus').textContent = s; $('hudNet').textConten
 $('bHost').onclick = () => { host(); $('bHost').disabled = $('bJoin').disabled = true; };
 $('bJoin').onclick = () => { const c = $('code').value.trim(); if (!/^\d{4}$/.test(c)) { $('netStatus').textContent = 'Type the 4-digit table code first'; return; } join(c); $('bHost').disabled = $('bJoin').disabled = true; };
 // places: the casino tables and the rooms
-for (const [k, grp] of [['craps', 'Casino'], ['roulette', 'Casino'], ['blackjack', 'Casino'], ['slots', 'Casino'], ['bar', 'Casino'], ['buffet', 'Casino'], ['photo', 'Casino'], ['hover', 'Casino']]) place(k, grp);
+for (const [k, grp] of [['craps', 'Casino'], ['roulette', 'Casino'], ['blackjack', 'Casino'], ['slots', 'Casino'], ['buffet', 'Casino'], ['photo', 'Casino'], ['hover', 'Casino']]) place(k, grp);
 for (const k in STATIONS) if (STATIONS[k].place) place(k, STATIONS[k].place);
 const nav = $('nav'); const navSel = document.createElement('select'); navSel.id = 'navSel'; nav.appendChild(navSel);
 { let lastG = null, og = null; for (const p of PLACES) { if (p.group !== lastG) { og = document.createElement('optgroup'); og.label = p.group; navSel.appendChild(og); lastG = p.group; } const o = document.createElement('option'); o.value = p.st; o.textContent = p.label; og.appendChild(o); } navSel.value = RIG.at; }

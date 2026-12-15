@@ -6,6 +6,7 @@ import { PEOPLE } from './life.js';
 import { send, onNet } from './net.js';
 import * as VOICE from './voice.js';
 import * as TALK from './talk.js';
+import { AX, AZ } from './cantina.js';
 
 const ADULT = [
   { n: 'Freakinator Fizz', d: 'gin, blood orange, fizz', c: ['#ff4fa3', '#ff8a1f', '#ffd54a'] },
@@ -31,7 +32,7 @@ const menuFor = c => isKid(c) ? KID : ADULT;
 const thank = (c, opt) => { if (THANKS[c]) say('thx_' + c, CNAME[c], THANKS[c], opt); };
 const BOT = (id, text, opt) => say(id, 'Bartender Bot', text, opt);
 
-const A = Math.PI * 40 / 180, st = station('bar', 'FREAK BAR', Math.sin(A) * 4.8, Math.cos(A) * 4.8, A + Math.PI); const T = st.grp;
+const st = station('bar', 'FREAK BAR', AX, AZ - 3.3, 0, 'cantina', { place: 'Rooms', noSign: true }); const T = st.grp;
 st.desk = [new THREE.Vector3(0, 2.0, 1.85), new THREE.Vector3(0, 1.2, -.2)];
 const TOP = 1.0;
 
