@@ -5310,7 +5310,7 @@ $('casinoBtn').onclick = () => { if (window.afj && afj.openGame) afj.openGame('c
 $('movieBtn').onclick = () => { window.open('https://drive.google.com/file/d/1Uc3vh2GJ0cFsXenYIPyvi_3yfkMcnW7s/view', '_blank', 'noopener'); };
 // ---------- phones as controllers (WebRTC through PeerJS) + easy TV remote mode ----------
 // Each phone shows up as a virtual gamepad, so menus, pause, co-op and hints all work as they do for a real controller.
-const PAD_URL = 'https://ryanfpasta.github.io/sooke-run/pad/';
+const PAD_URL = new URL('../pad/', location.href).href; // follows whichever address the site is served from
 const PHONES = [null, null];         // { conn, bits, t }
 const PHONE_BTN = { 0: 4, 1: 7, 2: 5, 3: 6, 9: 8, 12: 2, 13: 3, 14: 0, 15: 1 }; // gamepad button -> phone bit
 function phonePad(p) {

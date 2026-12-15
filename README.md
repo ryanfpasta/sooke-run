@@ -1,6 +1,6 @@
 # Phantom Disturbance Arcade
 
-The landing page (`ryanfpasta.github.io/sooke-run/`) holds all three family games:
+The landing page (`www.phantomdisturbance.com/`) holds all three family games:
 
 - **The Sooke Run**: `/sooke/`
 - **Art Farm Jam** (drums; Sock Hop and the classic beat built in, add your own songs): `/jam/`
@@ -23,17 +23,17 @@ A family fan game made from the home movie *Phantom Disturbance: The Reboot*. It
 
 ## Phone as a controller (great for Fire TV)
 
-On the TV, open the game, go to the main menu and pick **📱 Phone controller**. Scan the QR code with your phone camera (or open `ryanfpasta.github.io/sooke-run/pad/` and type the 4-letter room code). Turn the phone sideways. Up to 2 phones can join for 2 players. Phones link to the TV over WebRTC using the free PeerJS service, so both need internet.
+On the TV, open the game, go to the main menu and pick **📱 Phone controller**. Scan the QR code with your phone camera (or open `www.phantomdisturbance.com/pad/` and type the 4-letter room code). Turn the phone sideways. Up to 2 phones can join for 2 players. Phones link to the TV over WebRTC using the free PeerJS service, so both need internet.
 
 No phone? Turn on **Easy remote** on the same screen: your Jedi runs on their own, ▲ jumps, OK swings the saber, ▼ blocks and ◀ goes back.
 
 ## Casino Freakinator
 
-A bonus game at `ryanfpasta.github.io/sooke-run/casino/` (or the 🎰 Casino Freakinator button on The Sooke Run's main menu): Nanna's Slots, roulette with a trapper hat pocket, craps with Joe, blackjack, a crab-leg buffet game, daily prize wheel and a hat & cape shop. Pretend "Freak Chips" only, never real money. Hats and capes you buy also show up in The Sooke Run on the same device. Music: "Hep Cats" by Kevin MacLeod (incompetech.com), CC BY 4.0.
+A bonus game at `www.phantomdisturbance.com/casino/` (or the 🎰 Casino Freakinator button on The Sooke Run's main menu): Nanna's Slots, roulette with a trapper hat pocket, craps with Joe, blackjack, a crab-leg buffet game, daily prize wheel and a hat & cape shop. Pretend "Freak Chips" only, never real money. Hats and capes you buy also show up in The Sooke Run on the same device. Music: "Hep Cats" by Kevin MacLeod (incompetech.com), CC BY 4.0.
 
 ## Casino Freakinator VR
 
-A walkable 3D casino at `ryanfpasta.github.io/sooke-run/casino-vr/`: craps with Joe, Trapper Hat roulette (flick the wheel), blackjack against the dealer bot and Nanna's Slots (pull the lever). On a Meta Quest, open it in the Quest browser and press Enter VR. Trigger points and places chips, the grip (or trigger) grabs dice, the wheel and the lever. Left stick walks, right stick turns, point at the floor or a table sign to jump there. Put the controllers down to use real hands: pinch to grab, tap the felt to bet. Controllers buzz on dice hits and wins; the stickman calls the numbers; family around the tables cheer, groan and hold up a hand for a high five. Play together: one headset hosts a table and shows a 4-digit code, the others join with it (uses the public PeerJS server). On a computer or phone: click boxes to bet, drag the dice or the wheel, Space plays, arrow keys or WASD walk. Same rules and pretend Freak Chips as the 2D casino. Built with three.js (MIT licence, in `casino-vr/lib`) and PeerJS (MIT). Music: "Hep Cats" by Kevin MacLeod (incompetech.com), CC BY 4.0.
+A walkable 3D casino at `www.phantomdisturbance.com/casino-vr/`: craps with Joe, Trapper Hat roulette (flick the wheel), blackjack against the dealer bot and Nanna's Slots (pull the lever). On a Meta Quest, open it in the Quest browser and press Enter VR. Trigger points and places chips, the grip (or trigger) grabs dice, the wheel and the lever. Left stick walks, right stick turns, point at the floor or a table sign to jump there. Put the controllers down to use real hands: pinch to grab, tap the felt to bet. Controllers buzz on dice hits and wins; the stickman calls the numbers; family around the tables cheer, groan and hold up a hand for a high five. Play together: one headset hosts a table and shows a 4-digit code, the others join with it (uses the public PeerJS server). On a computer or phone: click boxes to bet, drag the dice or the wheel, Space plays, arrow keys or WASD walk. Same rules and pretend Freak Chips as the 2D casino. Built with three.js (MIT licence, in `casino-vr/lib`) and PeerJS (MIT). Music: "Hep Cats" by Kevin MacLeod (incompetech.com), CC BY 4.0.
 
 More to do on the casino floor and behind its doors (press the left Y button, the GO badge on your left wrist, or Tab, for the "Where to?" menu):
 - Everyone notices you: they turn to face you, wave and say hi as you walk by, and react when you touch them (real hands or a click). Characters are thick cutouts with shadows and a little breathing.

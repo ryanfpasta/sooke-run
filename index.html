@@ -30,6 +30,10 @@ h1 small{display:block;font-size:.5em;color:#7fd3ff;text-shadow:0 0 18px rgba(12
 .game.vr .ic{white-space:nowrap;font-size:clamp(30px,3.6vw,54px);line-height:1}
 .game.vr .tx{padding:0}
 .game.vr b{font-size:clamp(18px,2vw,30px)}
+.game.movie{grid-column:1/-1;flex-direction:row;align-items:center;gap:1.4vw;padding:1.4vh 1.6vw;background:linear-gradient(90deg,#1c2a4a,#121826 70%);text-decoration:none}
+.game.movie .ic{white-space:nowrap;font-size:clamp(30px,3.6vw,54px);line-height:1}
+.game.movie .tx{padding:0}
+.game.movie b{font-size:clamp(20px,2.4vw,36px)}
 @media (max-width:900px){.games{grid-template-columns:1fr}}
 </style>
 </head>
@@ -38,6 +42,7 @@ h1 small{display:block;font-size:.5em;color:#7fd3ff;text-shadow:0 0 18px rgba(12
 <main>
   <h1>Phantom Disturbance<small>Arcade</small></h1>
   <div class="games">
+    <a class="game movie" id="gMovie" href="https://drive.google.com/file/d/1Uc3vh2GJ0cFsXenYIPyvi_3yfkMcnW7s/view" target="_blank" rel="noopener"><div class="ic">🎬</div><div class="tx"><b>Watch the Movie</b><span>The 2003 Star Wars parody, remade. Every scene, every Jedi, all of us. (Plays from Google Drive.)</span></div></a>
     <button class="game jam" id="gJam"><img src="img/drums.webp" alt=""><div class="tx"><b>Art Farm Jam</b><span>Drum along in Stef's Art Farm studio (add your own songs) while Garry and Mezzi bob to the beat.</span></div></button>
     <button class="game casino" id="gCasino"><img src="img/casino.webp" alt=""><div class="tx"><b>Casino Freakinator</b><span>Nanna's Slots, roulette with a trapper-hat pocket, craps with Joe and blackjack. Pretend Freak Chips win hats and capes.</span></div></button>
     <button class="game sooke" id="gSooke"><img src="img/poster.webp" alt=""><div class="tx"><b>The Sooke Run</b><span>Pick your Jedi and race across Sooke to bring Ryan home. Twelve levels, co-op, and ghost dog companions.</span></div></button>
