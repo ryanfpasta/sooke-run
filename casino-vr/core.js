@@ -70,6 +70,7 @@ const VQ = []; let speaking = null, hushed = false; export let caption = '', cap
 // quiet the talking while the microphone is listening
 export function hush(on) { hushed = on; if (!on) return; VQ.length = 0; if (speaking && speaking.src) try { speaking.src.stop(); } catch (e) {} speaking = null; caption = ''; captionT = 0; UI.dirty = true; }
 export function say(id, who, text, opt = {}) { if (hushed || opt.ifQuiet && (speaking || VQ.length)) return; if (opt.now) VQ.length = 0; VQ.push({ id, who, text, opt }); }
+export const isQuiet = () => !speaking && !VQ.length;
 export function playClip(id, gain = 1) { getBuf(id).then(b => { if (!b || !AC) return; const s = AC.createBufferSource(); s.buffer = b; const g = AC.createGain(); g.gain.value = gain; s.connect(g); g.connect(voiceBus); s.start(); }); }
 function voiceTick(dt) {
   if (captionT > 0) { captionT -= dt; if (captionT <= 0) { caption = ''; UI.dirty = true; } }
@@ -235,9 +236,12 @@ export function station(name, label, x, z, yaw, areaName = 'casino', opt = {}) {
 }
 export function applyRig() { // WORLD = inverse of your rig
   WORLD.rotation.y = -RIG.yaw; const c = Math.cos(-RIG.yaw), s = Math.sin(-RIG.yaw);
-  WORLD.position.set(-(c * RIG.x + s * RIG.z), -(RIG.y || 0) - (renderer.xr.isPresenting && COMFORT.seated ? .5 : 0), -(-s * RIG.x + c * RIG.z)); WORLD.updateMatrixWorld(true); }
+  WORLD.position.set(-(c * RIG.x + s * RIG.z), -(RIG.y || 0) - (renderer.xr.isPresenting ? (COMFORT.seated ? .5 : COMFORT.auto) : 0), -(-s * RIG.x + c * RIG.z)); WORLD.updateMatrixWorld(true); }
 // ---- comfort: seated mode (+50 cm view), recenter to the nearest table, vignette while moving ----
-export const COMFORT = { seated: (() => { try { return localStorage.getItem('pdVRSeated') === '1'; } catch (e) { return false; } })(), move: 0 };
+export const COMFORT = { seated: (() => { try { return localStorage.getItem('pdVRSeated') === '1'; } catch (e) { return false; } })(), move: 0, auto: 0 };
+// Tables are built for a standing adult (eyes about 1.7 m). If your head is lower (sitting on a couch, or shorter), the whole casino is lowered to match.
+const FRAME = [], FRAMEH = FRAME; let calT = 0, calMax = 0;
+export function calibrateHeight() { calT = 3; calMax = 0; }
 export function toggleSeated() { COMFORT.seated = !COMFORT.seated; try { localStorage.setItem('pdVRSeated', COMFORT.seated ? '1' : '0'); } catch (e) {} applyRig(); toast(COMFORT.seated ? 'Seated mode ON: view raised to standing height' : 'Seated mode OFF', 3); sfx('click'); }
 export function recenter() { const n = RIG.area === 'casino' ? nearestStation() : RIG.at; if (n && STATIONS[n]) goStation(n, true); toast('Recentered: facing ' + ((STATIONS[n] && STATIONS[n].label) || 'the table'), 2.5); }
 // where you are, in casino (WORLD) coordinates
@@ -246,8 +250,11 @@ export function playerFwdW() { const cam = renderer.xr.isPresenting ? renderer.x
 export function goStation(name, quiet) { const st = STATIONS[name]; if (!st) return; const p = new THREE.Vector3(0, 0, 1.15).applyAxisAngle(new THREE.Vector3(0, 1, 0), st.yaw).add(st.grp.position);
   const head = headLocal(); const c = Math.cos(st.yaw), s = Math.sin(st.yaw);
   const prev = STATIONS[RIG.at]; if (prev && prev !== st && prev.onLeave) prev.onLeave();
-  RIG.yaw = st.yaw; RIG.x = p.x; RIG.z = p.z; RIG.at = name; setArea(st.area); applyRig(); if (!renderer.xr.isPresenting) fitDesk(); if (!quiet) sfx('whoosh'); if (st.onEnter) st.onEnter(); UI.dirty = true; NAV.forEach(f => f(name)); }
+  RIG.yaw = st.yaw; RIG.x = p.x; RIG.z = p.z; RIG.at = name; setArea(st.area); applyRig(); if (!renderer.xr.isPresenting) fitDesk(); if (!quiet) sfx('whoosh'); if (st.onEnter) st.onEnter(); UI.dirty = true; if (renderer.xr.isPresenting) calibrateHeight(); NAV.forEach(f => f(name)); }
 export const NAV = [];
+export const calibrate = () => calibrateHeight();
+FRAMEH.push(dt => { if (!renderer.xr.isPresenting) { calT = 0; return; } if (calT <= 0) return; const y = headLocal().y; calMax = Math.max(calMax, y); calT -= dt;
+  if (calT <= 0 && calMax > .3) { const a = calMax >= 1.6 ? 0 : Math.min(.75, Math.round((1.7 - calMax) * 20) / 20); if (Math.abs(a - COMFORT.auto) >= .04) { COMFORT.auto = a; applyRig(); if (a > 0 && !COMFORT.seated) toast('Tables lowered ' + Math.round(a * 100) + ' cm to suit your height. Press recenter to re-measure.', 4); } } });
 function headLocal() { const v = new THREE.Vector3(); if (renderer.xr.isPresenting) renderer.xr.getCamera().getWorldPosition(v); else v.copy(camera.position); return v; }
 export function nearestStation() { let best = null, bd = 1e9; const hp = WORLD.worldToLocal(headLocal()); for (const k in STATIONS) { if (STATIONS[k].area !== RIG.area || STATIONS[k].noNear) continue; const d = STATIONS[k].grp.position.distanceTo(new THREE.Vector3(hp.x, 0, hp.z)); if (d < bd) { bd = d; best = k; } } return best; }
 export function teleportTo(pW) { if (RIG.lock) return; // pW in WORLD coords: put your head there
@@ -373,7 +380,7 @@ addEventListener('keydown', e => { if (!started) return; audio();
   KEYS.forEach(f => f(e)); });
 
 // ---------------- frame loop ----------------
-const FRAME = []; export function onFrame(f) { FRAME.push(f); }
+export function onFrame(f) { FRAME.push(f); }
 const timer = new THREE.Timer(); export const camW = new THREE.Vector3();
 export function startLoop() {
 const VIG = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const r = g.createRadialGradient(128, 128, 40, 128, 128, 128); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(.55, 'rgba(0,0,0,0)'); r.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256);

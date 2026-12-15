@@ -3,8 +3,9 @@
 import { THREE, station, onFrame, camW, RIG, say, sfx, PICK, renderer, UI, mkCanvas, canvasTex, rr, SANS, me, CNAME, audio, toast, SAVE } from './core.js';
 import { makeBoard, BOARDS } from './craps.js';
 import { AX, AZ, G, M, sph, cyl, cone, eye } from './cantina.js';
-import * as VOICE from './voice.js';
 import * as TALK from './talk.js';
+import { makeVoice } from './tts.js';
+import { converse } from './converse.js';
 import { KEYS } from './core.js';
 
 const st = station('han', 'HAN & CHEWIE', AX - 3.7, AZ + .2, 1.0, 'cantina', { place: 'Rooms', noSign: true }); const T = st.grp;
@@ -56,48 +57,35 @@ const growl = () => { const ac = audio(); if (!ac) return; const t = ac.currentT
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .08); g.gain.exponentialRampToValueAtTime(.0001, t + 1.2); o.connect(fl); fl.connect(g); g.connect(ac.destination); o.start(t); l.start(t); o.stop(t + 1.25); l.stop(t + 1.25); };
 let chewT = 0, hanT = 0;
 const QUIPS = ["Don't worry about the Wookiee. He only bites people who touch his drink.", "I've got a good feeling about you, kid. Mostly because you're not asking for money.", "Fast ship, fair prices, and absolutely no questions. Well, a few questions.", "Great, kid. Don't get cocky."];
-hit(HAN, .9, .5, () => { hanT = 2; stopSpeech(); const i = Math.floor(Math.random() * QUIPS.length); say('han_q' + i, 'Han Solo', QUIPS[i], { now: true }); });
-hit(CH, 1.2, .8, () => { chewT = 1.3; stopSpeech(); growl(); say('chew_q', 'Chewbacca', 'Rrrrrwwwaaaarrgh!', { now: true }); setTimeout(() => say('han_chewie', 'Han Solo', "He says he likes you. I think. It's hard to tell sometimes.", { ifQuiet: true }), 1400); });
+hit(HAN, .9, .5, () => { CONV.interrupt(); hanT = 2; stopSpeech(); const i = Math.floor(Math.random() * QUIPS.length); say('han_q' + i, 'Han Solo', QUIPS[i], { now: true }); });
+hit(CH, 1.2, .8, () => { CONV.interrupt(); chewT = 1.3; stopSpeech(); growl(); say('chew_q', 'Chewbacca', 'Rrrrrwwwaaaarrgh!', { now: true }); setTimeout(() => say('han_chewie', 'Han Solo', "He says he likes you. I think. It's hard to tell sometimes.", { ifQuiet: true }), 1400); });
 
 // ---- Han's voice for his live answers: the browser's own speech (a low male English voice if the device has one).
 // His fixed lines are recorded clips (vo/han_*.mp3), so they play even where the browser has no voice.
-const synth = window.speechSynthesis; let hanVoice = null;
-function chooseVoice() { if (!synth) return; const vs = synth.getVoices().filter(v => /^en/i.test(v.lang)); if (!vs.length) return;
-  const male = /david|mark|guy|daniel|george|james|alex|fred|ryan|male|arthur|google uk english male|microsoft (?!.*(zira|hazel|susan|jenny|aria))/i;
-  hanVoice = vs.find(v => male.test(v.name) && !/female/i.test(v.name)) || vs.find(v => !/zira|hazel|susan|samantha|victoria|karen|moira|jenny|aria|female/i.test(v.name)) || vs[0]; }
-if (synth) { chooseVoice(); synth.addEventListener && synth.addEventListener('voiceschanged', chooseVoice); }
-const stopSpeech = () => { try { synth && synth.cancel(); } catch (e) {} };
-function speak(text) { if (!synth || !SAVE.voices) return; if (!hanVoice) chooseVoice(); stopSpeech();
-  try { const u = new SpeechSynthesisUtterance(text); if (hanVoice) { u.voice = hanVoice; u.lang = hanVoice.lang; } u.pitch = .6; u.rate = 1.04; u.volume = 1; synth.speak(u); } catch (e) {} }
+const HV = makeVoice({ kind: 'male', pitch: .6, rate: 1.04 }), stopSpeech = () => HV.stop(), speak = t => HV.speak(t);
 
 // ---- chat ----
-let busy = false, talking = false, msg = 'Press Talk, or pick a question.';
+let busy = false, msg = 'Just talk to Han, or pick a question.';
 const say2 = m => { msg = m; UI.dirty = true; };
 BOARDS.push(makeBoard(T, -1.55, 2.0, .05, .45, 'HAN SOLO & CHEWBACCA', () => ({ right: 'Pretend chat', sub: TALK.hasCode() ? 'Ask him anything' : 'Family code needed', subR: '', msg })));
 const CARDS = new THREE.Group(); CARDS.position.set(1.3, 1.3, .35); CARDS.rotation.y = -.5; T.add(CARDS);
-function card(w, h, label, col, onClick, x, y, size = 50) { const [c, g] = mkCanvas(Math.round(w * 1200), Math.round(h * 1200)); const paint = on => { g.clearRect(0, 0, c.width, c.height); g.fillStyle = on ? '#0f5a6a' : col; rr(g, 3, 3, c.width - 6, c.height - 6, 26); g.fill(); g.lineWidth = 8; g.strokeStyle = '#7fd3ff'; rr(g, 6, 6, c.width - 12, c.height - 12, 22); g.stroke();
-    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${size}px ${SANS}`; const words = label.split(' '); if (label.length > 20) { const k = Math.ceil(words.length / 2); g.fillText(words.slice(0, k).join(' '), c.width / 2, c.height / 2 - size * .55); g.fillText(words.slice(k).join(' '), c.width / 2, c.height / 2 + size * .6); } else g.fillText(label, c.width / 2, c.height / 2 + 3); t.needsUpdate = true; };
+function card(w, h, label, col, onClick, x, y, size = 50) { const [c, g] = mkCanvas(Math.round(w * 1200), Math.round(h * 1200)); let lab = label, cur = false; const paint = on => { cur = on; g.clearRect(0, 0, c.width, c.height); g.fillStyle = on ? '#0f5a6a' : col; rr(g, 3, 3, c.width - 6, c.height - 6, 26); g.fill(); g.lineWidth = 8; g.strokeStyle = '#7fd3ff'; rr(g, 6, 6, c.width - 12, c.height - 12, 22); g.stroke();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${size}px ${SANS}`; const words = lab.split(' '); if (lab.length > 20) { const k = Math.ceil(words.length / 2); g.fillText(words.slice(0, k).join(' '), c.width / 2, c.height / 2 - size * .55); g.fillText(words.slice(k).join(' '), c.width / 2, c.height / 2 + size * .6); } else g.fillText(lab, c.width / 2, c.height / 2 + 3); t.needsUpdate = true; };
   const t = canvasTex(c); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true })); m.position.set(x, y, 0); CARDS.add(m); PICK.push(m); paint(false);
-  m.userData.click = () => { onClick(); sfx('click'); }; const hov = {}; m.userData.hover = (h2, src) => { hov[src] = !!h2; const on = Object.values(hov).some(Boolean); m.scale.setScalar(on ? 1.08 : 1); m.position.z = on ? .02 : 0; }; m.userData.paint = paint; return m; }
+  m.userData.click = () => { onClick(); sfx('click'); }; const hov = {}; m.userData.hover = (h2, src) => { hov[src] = !!h2; const on = Object.values(hov).some(Boolean); m.scale.setScalar(on ? 1.08 : 1); m.position.z = on ? .02 : 0; }; m.userData.paint = paint; m.userData.setLabel = s => { lab = s; paint(cur); }; return m; }
 async function chat(text) {
-  if (busy) return; busy = true; say2(`You: ${text}`); talkCard.userData.paint(true);
+  if (busy) return; CONV.interrupt(); busy = true; say2(`You: ${text}`);
   const r = await TALK.ask(CNAME[me()], text, 'han');
-  busy = false; talkCard.userData.paint(false); if (RIG.at !== 'han') return;
+  busy = false; if (RIG.at !== 'han') return;
   if (r.error) { say2(r.error); return; }
-  say2('Press Talk to answer.'); hanT = 2.5 + r.reply.length * .04; say('han_ai', 'Han Solo', r.reply, { now: true }); speak(r.reply);
+  say2('Han: ' + r.reply.slice(0, 60) + (r.reply.length > 60 ? '...' : '')); hanT = 2.5 + r.reply.length * .04; say('han_ai', 'Han Solo', r.reply, { now: true }); speak(r.reply);
 }
-const STATE = { loading: ['Getting the microphone ready...'], listening: ["I'm listening..."], timeout: ["I didn't catch that. Press Talk and try again."], blocked: ['The mic is blocked. Allow it for this site, then try again.'], nomic: ['No microphone found. Pick a question instead.'], failed: ['Voice is not working. Pick a question instead.'] };
-function toggleTalk() {
-  if (busy) return;
-  stopSpeech();
-  if (talking) { VOICE.stop(); talking = false; say2('Press Talk, or pick a question.'); return; }
-  if (!TALK.hasCode()) { say2('Type the family code on the start page first, then reload.'); return; }
-  if (!VOICE.supported) { say2('No microphone on this device. Pick a question instead.'); return; }
-  talking = true;
-  VOICE.listen(null, t => { talking = false; setTimeout(() => chat(t), 0); return true; }, s => { say2(STATE[s][0]); if (s !== 'listening' && s !== 'loading') talking = false; });
-}
-const talkCard = card(.7, .13, '💬 Talk to Han', '#12303a', toggleTalk, 0, .41, 56);
-const ask = q => () => { if (!TALK.hasCode()) { say2('Type the family code on the start page first, then reload.'); return; } chat(q); };
+const LABEL = { listening: '🎤 Listening... just talk', loading: '🎤 Getting ready...', thinking: '💭 Han is thinking...', wait: '💬 Han is talking...', paused: '🎤 Paused. Tap to talk', tap: '🎤 Tap, then just talk', off: '💬 Talk to Han', blocked: '🎤 Mic blocked', nomic: '🎤 No mic found', failed: '🎤 Voice not working' };
+const NOTE = { listening: "I'm listening. Just talk to Han.", loading: 'Getting the microphone ready...', thinking: 'Han is thinking...', paused: 'Paused. Tap the button to talk again.', tap: 'Tap the button once, then just talk.', blocked: 'The mic is blocked. Allow it for this site, then reload.', nomic: 'No microphone found. Pick a question instead.', failed: 'Voice is not working. Pick a question instead.' };
+const CONV = converse({ at: 'han', enabled: () => TALK.ready && TALK.hasCode(), handle: chat, busy: () => busy || HV.busy(),
+  onStatus: s => { talkCard.userData.setLabel(LABEL[s] || LABEL.off); talkCard.userData.paint(s === 'listening'); if (NOTE[s]) say2(NOTE[s]); } });
+const talkCard = card(.7, .13, '💬 Talk to Han', '#12303a', () => { if (!TALK.hasCode()) { say2('Type the family code on the start page first, then reload.'); return; } CONV.toggle(); }, 0, .41, 44);
+const ask = q => () => { CONV.interrupt(); if (!TALK.hasCode()) { say2('Type the family code on the start page first, then reload.'); return; } chat(q); };
 [['Tell me about the Falcon', 'Tell me about the Millennium Falcon.'], ['What is Chewie like?', 'What is Chewbacca like?'], ['Any good stories?', 'Tell me your best story.'], ['What happens here?', 'What goes on in this cantina?']]
   .forEach(([label, q], i) => card(.34, .17, label, '#24120a', ask(q), (i % 2 - .5) * .36, .2 - Math.floor(i / 2) * .2, 40));
 
@@ -107,15 +95,14 @@ Object.assign(box2.style, { position: 'fixed', left: '50%', bottom: '38px', tran
 box2.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && box2.value.trim()) { const v = box2.value.trim(); box2.value = ''; if (!TALK.hasCode()) { say2('Type the family code on the start page first, then reload.'); return; } chat(v); } });
 box2.addEventListener('keyup', e => e.stopPropagation()); document.body.appendChild(box2);
 
-st.onEnter = () => { stopSpeech(); say2('Press Talk, or pick a question.'); say('han_hello', 'Han Solo', "Sit down, kid. Just keep your hands off the Wookiee's drink.", { ifQuiet: true }); };
+st.onEnter = () => { stopSpeech(); say2('Just talk to Han, or pick a question.'); say('han_hello', 'Han Solo', "Sit down, kid. Just keep your hands off the Wookiee's drink.", { ifQuiet: true }); };
 void KEYS; void toast;
 
 const _p = new THREE.Vector3();
 onFrame((dt, t) => {
   box2.style.display = RIG.at === 'han' && !renderer.xr.isPresenting && TALK.ready ? '' : 'none';
   if (RIG.area !== 'cantina') return;
-  if (talking && RIG.at !== 'han') { VOICE.stop(); talking = false; }
-  if (RIG.at !== 'han' && synth && synth.speaking) stopSpeech();
+  if (RIG.at !== 'han' && HV.busy()) stopSpeech();
   hanT = Math.max(0, hanT - dt); chewT = Math.max(0, chewT - dt);
   for (const [grp, head, lim, k] of [[HAN, hanHead, .8, 2.2], [CH, chHead, .9, 1.4]]) { grp.updateWorldMatrix(true, false); const lp = T.worldToLocal(_p.copy(camW)); const want = Math.max(-lim, Math.min(lim, Math.atan2(lp.x - grp.position.x, lp.z - grp.position.z))); head.rotation.y += (want - head.rotation.y) * Math.min(1, dt * k); }
   hanHead.rotation.x = hanT > 0 ? Math.sin(t * 9) * .06 : Math.sin(t * .9) * .02; hanHead.rotation.z = Math.sin(t * .7) * .03;

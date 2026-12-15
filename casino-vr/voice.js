@@ -20,6 +20,7 @@ export function stop() { const L = live; if (!L) return; live = null; L.dead = t
 
 // Listen until onText(words) returns true, or for ten seconds (fifteen when words is null: open conversation). onState: 'loading' | 'listening' | 'timeout' | 'blocked' | 'nomic' | 'failed'
 export async function listen(words, onText, onState) {
+  if (window.__fakeListen && /debug/.test(location.search)) { live = { fake: true }; window.__fakeListen(words, onText, onState); return; } // test hook (needs ?debug)
   stop(); const L = live = {}; const AC = audio(); hush(true);
   const end = why => { if (live !== L) return; stop(); if (why) onState(why); };
   try {
