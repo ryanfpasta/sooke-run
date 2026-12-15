@@ -43,6 +43,15 @@ $('bMic').onclick = async () => { const b = $('bMic'); b.disabled = true; b.text
   try { await VOICE.enable(); b.textContent = '🎤 Voice ordering is ready'; }
   catch (e) { b.disabled = false; b.textContent = e && e.name === 'NotAllowedError' ? '🎤 Mic blocked: allow it for this site, then press again' : '🎤 That did not work. Press to try again'; } };
 if (!TALK.ready || !VOICE.supported) $('codeRow').style.display = 'none';
+// microphone self-test: shows each thing voice chat needs, then what the recognizer heard
+const note = s => { $('testOut').textContent = s; };
+$('bTest').onclick = async () => {
+  const have = [`Voice support: ${VOICE.supported ? 'yes' : 'NO (this browser cannot do it)'}`, `Chat relay: ${TALK.ready ? 'set' : 'NOT set'}`, `Family code: ${TALK.hasCode() ? 'typed' : 'NOT typed yet'}`];
+  note(have.join(' · ') + ' — getting the microphone ready...');
+  if (!VOICE.supported) return;
+  const states = { loading: 'getting the microphone ready (the first time downloads about 40 MB)...', listening: 'LISTENING: say a sentence now', timeout: 'I heard nothing. Check the mic is not muted, then press again.', blocked: 'The mic is BLOCKED for this site. Allow it in the browser settings, then press again.', nomic: 'No microphone found.', failed: 'Voice failed to start. Press again.' };
+  VOICE.listen(null, t => { note(`${have.join(' · ')} — I heard: "${t}". Voice is working.`); return true; }, s => note(`${have.join(' · ')} — ${states[s]}`));
+};
 $('fcode').value = TALK.getCode(); $('fcode').oninput = () => TALK.setCode($('fcode').value);
 $('songBtn').onclick = () => { $('songBtn').classList.remove('pulse'); import('./drums.js').then(m => m.addSongs()); };
 setInterval(() => { $('reVR').style.display = begun && !renderer.xr.isPresenting && !bVR.disabled ? '' : 'none'; }, 500); $('reVR').onclick = () => enterVR();
