@@ -1,6 +1,6 @@
 // Han Solo and Chewbacca at their booth in the Cantina. Han is a Claude-powered character: he answers out loud-style (captions)
 // and stays Han Solo. Same relay and family code as the Bartender Bot; the relay picks Han's personality from npc: 'han'.
-import { THREE, station, onFrame, camW, RIG, say, sfx, PICK, renderer, UI, mkCanvas, canvasTex, rr, SANS, me, CNAME, audio, toast } from './core.js';
+import { THREE, station, onFrame, camW, RIG, say, sfx, PICK, renderer, UI, mkCanvas, canvasTex, rr, SANS, me, CNAME, audio, toast, SAVE } from './core.js';
 import { makeBoard, BOARDS } from './craps.js';
 import { AX, AZ, G, M, sph, cyl, cone, eye } from './cantina.js';
 import * as VOICE from './voice.js';
@@ -56,8 +56,19 @@ const growl = () => { const ac = audio(); if (!ac) return; const t = ac.currentT
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .08); g.gain.exponentialRampToValueAtTime(.0001, t + 1.2); o.connect(fl); fl.connect(g); g.connect(ac.destination); o.start(t); l.start(t); o.stop(t + 1.25); l.stop(t + 1.25); };
 let chewT = 0, hanT = 0;
 const QUIPS = ["Don't worry about the Wookiee. He only bites people who touch his drink.", "I've got a good feeling about you, kid. Mostly because you're not asking for money.", "Fast ship, fair prices, and absolutely no questions. Well, a few questions.", "Great, kid. Don't get cocky."];
-hit(HAN, .9, .5, () => { hanT = 2; say('han_q', 'Han Solo', QUIPS[Math.floor(Math.random() * QUIPS.length)], { now: true }); });
-hit(CH, 1.2, .8, () => { chewT = 1.3; growl(); say('chew_q', 'Chewbacca', 'Rrrrrwwwaaaarrgh!', { now: true }); setTimeout(() => say('han_q2', 'Han Solo', "He says he likes you. I think. It's hard to tell sometimes.", { ifQuiet: true }), 1400); });
+hit(HAN, .9, .5, () => { hanT = 2; stopSpeech(); const i = Math.floor(Math.random() * QUIPS.length); say('han_q' + i, 'Han Solo', QUIPS[i], { now: true }); });
+hit(CH, 1.2, .8, () => { chewT = 1.3; stopSpeech(); growl(); say('chew_q', 'Chewbacca', 'Rrrrrwwwaaaarrgh!', { now: true }); setTimeout(() => say('han_chewie', 'Han Solo', "He says he likes you. I think. It's hard to tell sometimes.", { ifQuiet: true }), 1400); });
+
+// ---- Han's voice for his live answers: the browser's own speech (a low male English voice if the device has one).
+// His fixed lines are recorded clips (vo/han_*.mp3), so they play even where the browser has no voice.
+const synth = window.speechSynthesis; let hanVoice = null;
+function chooseVoice() { if (!synth) return; const vs = synth.getVoices().filter(v => /^en/i.test(v.lang)); if (!vs.length) return;
+  const male = /david|mark|guy|daniel|george|james|alex|fred|ryan|male|arthur|google uk english male|microsoft (?!.*(zira|hazel|susan|jenny|aria))/i;
+  hanVoice = vs.find(v => male.test(v.name) && !/female/i.test(v.name)) || vs.find(v => !/zira|hazel|susan|samantha|victoria|karen|moira|jenny|aria|female/i.test(v.name)) || vs[0]; }
+if (synth) { chooseVoice(); synth.addEventListener && synth.addEventListener('voiceschanged', chooseVoice); }
+const stopSpeech = () => { try { synth && synth.cancel(); } catch (e) {} };
+function speak(text) { if (!synth || !SAVE.voices) return; if (!hanVoice) chooseVoice(); stopSpeech();
+  try { const u = new SpeechSynthesisUtterance(text); if (hanVoice) { u.voice = hanVoice; u.lang = hanVoice.lang; } u.pitch = .6; u.rate = 1.04; u.volume = 1; synth.speak(u); } catch (e) {} }
 
 // ---- chat ----
 let busy = false, talking = false, msg = 'Press Talk, or pick a question.';
@@ -73,11 +84,12 @@ async function chat(text) {
   const r = await TALK.ask(CNAME[me()], text, 'han');
   busy = false; talkCard.userData.paint(false); if (RIG.at !== 'han') return;
   if (r.error) { say2(r.error); return; }
-  say2('Press Talk to answer.'); hanT = 2.5 + r.reply.length * .04; say('han_ai', 'Han Solo', r.reply, { now: true });
+  say2('Press Talk to answer.'); hanT = 2.5 + r.reply.length * .04; say('han_ai', 'Han Solo', r.reply, { now: true }); speak(r.reply);
 }
 const STATE = { loading: ['Getting the microphone ready...'], listening: ["I'm listening..."], timeout: ["I didn't catch that. Press Talk and try again."], blocked: ['The mic is blocked. Allow it for this site, then try again.'], nomic: ['No microphone found. Pick a question instead.'], failed: ['Voice is not working. Pick a question instead.'] };
 function toggleTalk() {
   if (busy) return;
+  stopSpeech();
   if (talking) { VOICE.stop(); talking = false; say2('Press Talk, or pick a question.'); return; }
   if (!TALK.hasCode()) { say2('Type the family code on the start page first, then reload.'); return; }
   if (!VOICE.supported) { say2('No microphone on this device. Pick a question instead.'); return; }
@@ -95,7 +107,7 @@ Object.assign(box2.style, { position: 'fixed', left: '50%', bottom: '38px', tran
 box2.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && box2.value.trim()) { const v = box2.value.trim(); box2.value = ''; if (!TALK.hasCode()) { say2('Type the family code on the start page first, then reload.'); return; } chat(v); } });
 box2.addEventListener('keyup', e => e.stopPropagation()); document.body.appendChild(box2);
 
-st.onEnter = () => { say2('Press Talk, or pick a question.'); say('han_hello', 'Han Solo', "Sit down, kid. Just keep your hands off the Wookiee's drink.", { ifQuiet: true }); };
+st.onEnter = () => { stopSpeech(); say2('Press Talk, or pick a question.'); say('han_hello', 'Han Solo', "Sit down, kid. Just keep your hands off the Wookiee's drink.", { ifQuiet: true }); };
 void KEYS; void toast;
 
 const _p = new THREE.Vector3();
@@ -103,6 +115,7 @@ onFrame((dt, t) => {
   box2.style.display = RIG.at === 'han' && !renderer.xr.isPresenting && TALK.ready ? '' : 'none';
   if (RIG.area !== 'cantina') return;
   if (talking && RIG.at !== 'han') { VOICE.stop(); talking = false; }
+  if (RIG.at !== 'han' && synth && synth.speaking) stopSpeech();
   hanT = Math.max(0, hanT - dt); chewT = Math.max(0, chewT - dt);
   for (const [grp, head, lim, k] of [[HAN, hanHead, .8, 2.2], [CH, chHead, .9, 1.4]]) { grp.updateWorldMatrix(true, false); const lp = T.worldToLocal(_p.copy(camW)); const want = Math.max(-lim, Math.min(lim, Math.atan2(lp.x - grp.position.x, lp.z - grp.position.z))); head.rotation.y += (want - head.rotation.y) * Math.min(1, dt * k); }
   hanHead.rotation.x = hanT > 0 ? Math.sin(t * 9) * .06 : Math.sin(t * .9) * .02; hanHead.rotation.z = Math.sin(t * .7) * .03;
