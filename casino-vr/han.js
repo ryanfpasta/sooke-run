@@ -73,8 +73,8 @@ function speak(text) { if (!synth || !SAVE.voices) return; if (!hanVoice) choose
 // ---- chat ----
 let busy = false, talking = false, msg = 'Press Talk, or pick a question.';
 const say2 = m => { msg = m; UI.dirty = true; };
-BOARDS.push(makeBoard(T, .95, 1.75, -.2, -.35, 'HAN SOLO & CHEWBACCA', () => ({ right: 'Pretend chat', sub: TALK.hasCode() ? 'Ask him anything' : 'Family code needed', subR: '', msg })));
-const CARDS = new THREE.Group(); CARDS.position.set(-1.0, 1.4, .3); CARDS.rotation.y = .5; T.add(CARDS);
+BOARDS.push(makeBoard(T, -1.55, 2.0, .05, .45, 'HAN SOLO & CHEWBACCA', () => ({ right: 'Pretend chat', sub: TALK.hasCode() ? 'Ask him anything' : 'Family code needed', subR: '', msg })));
+const CARDS = new THREE.Group(); CARDS.position.set(1.3, 1.3, .35); CARDS.rotation.y = -.5; T.add(CARDS);
 function card(w, h, label, col, onClick, x, y, size = 50) { const [c, g] = mkCanvas(Math.round(w * 1200), Math.round(h * 1200)); const paint = on => { g.clearRect(0, 0, c.width, c.height); g.fillStyle = on ? '#0f5a6a' : col; rr(g, 3, 3, c.width - 6, c.height - 6, 26); g.fill(); g.lineWidth = 8; g.strokeStyle = '#7fd3ff'; rr(g, 6, 6, c.width - 12, c.height - 12, 22); g.stroke();
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${size}px ${SANS}`; const words = label.split(' '); if (label.length > 20) { const k = Math.ceil(words.length / 2); g.fillText(words.slice(0, k).join(' '), c.width / 2, c.height / 2 - size * .55); g.fillText(words.slice(k).join(' '), c.width / 2, c.height / 2 + size * .6); } else g.fillText(label, c.width / 2, c.height / 2 + 3); t.needsUpdate = true; };
   const t = canvasTex(c); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true })); m.position.set(x, y, 0); CARDS.add(m); PICK.push(m); paint(false);
