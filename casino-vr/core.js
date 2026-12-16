@@ -283,7 +283,8 @@ function grabAt(posW, hit) { for (const g of GRABS) { if ((hit && g.mesh && (hit
 
 // ---- haptics ----
 export const HANDS = [];
-export function pulse(H, a = .4, ms = 40) { try { const ha = H && H.src && H.src.gamepad && H.src.gamepad.hapticActuators; if (ha && ha[0]) ha[0].pulse(a, ms); } catch (e) {} }
+export function pulse(H, a = .4, ms = 40) { try { const gp = H && H.src && H.src.gamepad; if (!gp) return; const ha = gp.hapticActuators; if (ha && ha[0] && ha[0].pulse) { ha[0].pulse(a, ms); return; }
+  const va = gp.vibrationActuator; if (va && va.playEffect) va.playEffect('dual-rumble', { duration: ms, strongMagnitude: a, weakMagnitude: a }); } catch (e) {} }
 export function pulseAll(a = .4, ms = 40) { for (const H of HANDS) pulse(H, a, ms); }
 export function pulsePattern(list) { list.forEach(([a, ms, at]) => setTimeout(() => pulseAll(a, ms), at)); }
 

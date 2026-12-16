@@ -84,8 +84,11 @@ function tone(f, d, type = 'sine', gain = .2, when = 0, slide = 0) { const ac = 
 function noise(d, gain = .2, when = 0, hp = 800, lp = 0) { const ac = out(); if (!ac) return; const t = ac.currentTime + when, n = Math.floor(ac.sampleRate * d), b = ac.createBuffer(1, n, ac.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
   const s = ac.createBufferSource(); s.buffer = b; const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; s.connect(f); let node = f; if (lp) { const l = ac.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = lp; node.connect(l); node = l; } const g = ac.createGain(); g.gain.value = gain; node.connect(g); g.connect(ac.destination); s.start(t); }
 const SND = {
-  shot() { noise(.06, .55, 0, 1400); noise(.5, .22, .01, 120, 1800); tone(170, .2, 'sine', .55, 0, -120); tone(70, .3, 'sine', .35, 0, -30); noise(.9, .05, .12, 200, 700); },
-  dry() { tone(1700, .02, 'square', .08); tone(900, .03, 'square', .05, .025); },
+  shot() { tone(2600, .012, 'square', .09); noise(.05, .75, .004, 1200); noise(.55, .3, .008, 100, 1900); tone(190, .22, 'sine', .7, .004, -140); tone(62, .34, 'sine', .5, .004, -20); noise(.9, .07, .1, 200, 700); // the shot
+    noise(.35, .14, .3, 160, 1300); tone(110, .3, 'sine', .08, .3, -50); // slap-back echo off the hills
+    tone(520, .03, 'square', .05, .2); tone(340, .04, 'square', .05, .24); },
+  dry() { tone(1900, .02, 'square', .12); tone(800, .04, 'square', .09, .03); noise(.02, .12, 0, 3000); },
+  mark() { tone(1900, .05, 'square', .09); tone(2600, .08, 'sine', .1, .04); },
   rack() { noise(.03, .12, 0, 2500); tone(420, .05, 'square', .05, .02); noise(.03, .12, .11, 2200); tone(300, .06, 'square', .05, .13); },
   hit() { noise(.12, .3, 0, 600, 3000); tone(260, .18, 'triangle', .22, 0, -140); sfx('quack', .8); },
   fall() { tone(1000, .9, 'sine', .07, .1, -800); },
@@ -129,7 +132,7 @@ const gun = new THREE.Group(); GUN.add(gun); // gun: the visible model; GUN: whe
   const trig = new THREE.Mesh(new THREE.BoxGeometry(.008, .028, .01), steel); trig.position.set(0, -.012, -.01); trig.rotation.x = .3; trig.name = 'trig'; gun.add(trig); gun.userData.trig = trig;
   const guard = new THREE.Mesh(new THREE.TorusGeometry(.018, .003, 6, 14, Math.PI), black); guard.rotation.set(0, Math.PI / 2, 0); guard.position.set(0, -.012, -.02); gun.add(guard);
   gun.userData.leds = [-.012, 0, .012].map((z, i) => { const l = new THREE.Mesh(new THREE.BoxGeometry(.006, .006, .008), new THREE.MeshBasicMaterial({ color: '#ffd23a' })); l.position.set(.021, .034, -.1 + z * 1.6); gun.add(l); return l; });
-  const fl = new THREE.Group(); fl.position.set(0, .024, -.31); fl.visible = false; gun.add(fl); gun.userData.flash = fl;
+  const fl = new THREE.Group(); fl.position.set(0, .024, -.31); fl.visible = false; fl.scale.setScalar(1.5); gun.add(fl); gun.userData.flash = fl;
   const fmat = new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   for (let i = 0; i < 2; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.2, .2), fmat); p.rotation.z = i * Math.PI / 2 + .4; fl.add(p); }
   const core = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); fl.add(core); }
@@ -140,29 +143,42 @@ const dot = new THREE.Mesh(new THREE.CircleGeometry(.5, 20), new THREE.MeshBasic
 // ---------------- aiming and firing ----------------
 const mouse = new THREE.Vector2(.0, .25), caster = new THREE.Raycaster();
 renderer.domElement.addEventListener('pointermove', e => { const r = renderer.domElement.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); });
-renderer.domElement.addEventListener('pointerdown', e => { if (e.button !== 0 || renderer.xr.isPresenting || RIG.at !== 'duckhunt') return; const r = renderer.domElement.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); fire(null); });
-KEYS.push(e => { if (RIG.at === 'duckhunt' && e.code === 'Space' && !renderer.xr.isPresenting) { e.preventDefault(); fire(null); } });
-let gunHand = null;
-for (const H of HANDS) H.ctl.addEventListener('selectstart', () => { if (RIG.at !== 'duckhunt' || H.isHand) return; if (D.on || gunHand === null) gunHand = H; if (D.on) fire(H); });
+renderer.domElement.addEventListener('pointerdown', e => { if (e.button !== 0 || renderer.xr.isPresenting || RIG.at !== 'duckhunt') return; const r = renderer.domElement.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); pull(null); });
+KEYS.push(e => { if (RIG.at === 'duckhunt' && e.code === 'Space' && !renderer.xr.isPresenting) { e.preventDefault(); pull(null); } });
+let gunHand = null, lastPullAt = 0;
+const trigDown = H => { if (RIG.at !== 'duckhunt') return; const n = performance.now(); if (n - lastPullAt < 70) return; lastPullAt = n; if (D.on || gunHand === null || !gunHand.src) gunHand = H; pull(H); };
+for (const H of HANDS) { H.ctl.addEventListener('selectstart', () => trigDown(H)); H.dtrig = false; } // 'select' also comes from a pinch with tracked hands
 const aim = new THREE.Vector3(0, 0, -1), muzzleW = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
 let recoil = 0, recoilV = 0, flashT = 0, tracerT = 0, sparkT = 0, twoHand = false, trigT = 0;
 function rayFor() { // origin + direction used to hit-test (VR: out of the barrel; flat screen: through the crosshair)
   if (renderer.xr.isPresenting) { _o.copy(muzzleW); _d.copy(aim); } else { caster.setFromCamera(mouse, camera); _o.copy(caster.ray.origin); _d.copy(caster.ray.direction); } return [_o, _d]; }
-function fire(H) {
-  if (!D.on || D.ph !== 'fly') return;
-  const now = performance.now() / 1000; if (now - D.lastFire < .14 || now - D.startedAt < .35) return; D.lastFire = now;
-  if (D.shots <= 0) { SND.dry(); if (H) pulse(H, .25, 20); return; }
-  D.shots--; drawHUD(); recoilV = 5; flashT = .06; tracerT = .08; trigT = .1; SND.shot(); gun.userData.leds.forEach((l, i) => { l.material.color.set(i < D.shots ? '#ffd23a' : '#3a2a14'); });
-  const hh = H || gunHand; if (hh) { pulse(hh, 1, 55); if (twoHand) for (const o of HANDS) if (o !== hh) pulse(o, .45, 40); }
+const kick = (H, big) => { // recoil felt in the controller: a hard snap, then a decaying thump
+  if (!H) return; pulse(H, 1, 40); [[.8, 35, 45], [.55, 35, 95], [.35, 40, 150], [.18, 50, 210]].forEach(([a, ms, at]) => setTimeout(() => pulse(H, a * (big ? 1 : .7), ms), at)); };
+function pull(H) { // the trigger was pulled: always answer with sound, a kick and a visible shot
+  const now = performance.now() / 1000, playing = D.on && D.ph === 'fly', hh = H || gunHand;
+  if (now - D.lastFire < .13) return;
+  if (playing && D.shots <= 0) { D.lastFire = now; trigT = .1; recoilV = 1.4; SND.dry(); if (hh) pulse(hh, .45, 22); return; } // out of shots: a dry click
+  if (playing && now - D.startedAt < .3) return;
+  D.lastFire = now; bang(hh, playing); }
+function bang(hh, playing) {
+  if (playing) { D.shots--; drawHUD(); gun.userData.leds.forEach((l, i) => { l.material.color.set(i < D.shots ? '#ffd23a' : '#3a2a14'); }); }
+  recoilV = 8; flashT = .07; tracerT = .09; trigT = .12; SND.shot(); smoke(); screenFlash();
+  if (hh) { kick(hh, true); if (twoHand) for (const o of HANDS) if (o !== hh) kick(o, false); }
   const [o, d] = rayFor(); let best = null, bt = 1e9; const r0 = renderer.xr.isPresenting ? .55 : .5;
-  for (const dk of D.ducks) { if (dk.state !== 'fly' && dk.state !== 'away') continue; dk.m.getWorldPosition(_v); if (dk.m.position.y < 1.35) continue; _v2.subVectors(_v, o); const t = _v2.dot(d); if (t < 0) continue; const miss = _v2.addScaledVector(d, -t).length(); if (miss < r0 && t < bt) { bt = t; best = dk; } }
-  const far = bt < 1e8 ? bt : 22; _v.copy(o).addScaledVector(d, far); tracer.userData.to = _v.clone(); tracer.userData.from = muzzleW.clone(); sparkAt(_v, !!best);
-  if (best) hitDuck(best); else if (D.shots === 0) { /* last shot missed: the wave runs out */ } }
+  if (playing) for (const dk of D.ducks) { if (dk.state !== 'fly' && dk.state !== 'away') continue; dk.m.getWorldPosition(_v); if (dk.m.position.y < 1.35) continue; _v2.subVectors(_v, o); const t = _v2.dot(d); if (t < 0) continue; const miss = _v2.addScaledVector(d, -t).length(); if (miss < r0 && t < bt) { bt = t; best = dk; } }
+  const far = bt < 1e8 ? bt : 22; _v.copy(o).addScaledVector(d, far); tracer.userData.to = _v.clone(); sparkAt(_v, !!best);
+  if (best) hitDuck(best); }
+// gunsmoke and a flash of light on a flat screen
+const SMOKE = []; { const [sc, sg] = mkCanvas(64, 64), gr = sg.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(235,235,235,.85)'); gr.addColorStop(1, 'rgba(235,235,235,0)'); sg.fillStyle = gr; sg.fillRect(0, 0, 64, 64); const st2 = canvasTex(sc);
+  for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: st2, transparent: true, depthWrite: false, opacity: 0, fog: false })); m.visible = false; scene.add(m); SMOKE.push({ m, life: 0, v: new THREE.Vector3(), s: 0 }); } }
+let smi = 0; function smoke() { for (let k = 0; k < 3; k++) { const p = SMOKE[smi++ % SMOKE.length]; p.m.position.copy(muzzleW).addScaledVector(aim, .03 * k); p.v.set(rnd(-.05, .05), rnd(.12, .22), rnd(-.05, .05)).addScaledVector(aim, rnd(.05, .3)); p.s = rnd(.05, .09); p.life = rnd(.7, 1.1); p.m.visible = true; } }
+const flashEl = document.createElement('div'); Object.assign(flashEl.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: 3, opacity: 0, background: 'radial-gradient(ellipse at 60% 80%, rgba(255,210,120,.55), rgba(255,160,60,0) 60%)', transition: 'opacity .25s ease-out' }); document.body.appendChild(flashEl);
+function screenFlash() { if (renderer.xr.isPresenting) return; flashEl.style.transition = 'none'; flashEl.style.opacity = '1'; requestAnimationFrame(() => requestAnimationFrame(() => { flashEl.style.transition = 'opacity .22s ease-out'; flashEl.style.opacity = '0'; })); }
 function sparkAt(p, hit) { spark.position.copy(p); spark.scale.setScalar(Math.max(.5, p.distanceTo(camW) * .22)); spark.material.color.set(hit ? '#ff5a3c' : '#ffe9a0'); spark.userData.hit = hit; sparkT = hit ? .16 : .22; }
 function hitDuck(dk) {
   dk.state = 'hit'; dk.t = 0; dk.mat.map = DUCK[dk.kind][3]; const pts = PTS[dk.kind] * (1 + Math.floor((D.round - 1) / 3) * .0) + D.round * 0; D.score += pts; D.hits++; D.waveHits++; D.tally[dk.idx] = 1;
-  SND.hit(); if (dk.kind === 'gold') SND.gold(); feathers(dk.m.position, dk.kind); pop(T, '+' + pts, dk.m.position.x, dk.m.position.y + .55, dk.m.position.z, 1.3, 1.3, dk.kind === 'gold' ? '#ffe45c' : '#fff');
-  for (const H of HANDS) pulse(H, .55, 35); drawHUD(); }
+  SND.hit(); SND.mark(); if (dk.kind === 'gold') SND.gold(); feathers(dk.m.position, dk.kind); pop(T, '+' + pts, dk.m.position.x, dk.m.position.y + .55, dk.m.position.z, 1.3, 1.3, dk.kind === 'gold' ? '#ffe45c' : '#fff');
+  for (const H of HANDS) { pulse(H, .9, 50); setTimeout(() => pulse(H, .5, 40), 70); } drawHUD(); }
 
 // ---------------- the game ----------------
 function perWave() { return D.round >= 3 ? 2 : 1; }
@@ -249,10 +265,12 @@ onFrame((dt, t) => {
   }
   if (vr) GUN.scale.setScalar(1);
   // recoil spring: kicks back and up, then settles
-  recoilV += (-recoil * 420 - recoilV * 22) * dt; recoil += recoilV * dt; recoil = clamp(recoil, -.2, .4); gun.position.z += recoil * .25; gun.rotation.x = recoil * 2.2;
+  recoilV += (-recoil * 420 - recoilV * 22) * dt; recoil += recoilV * dt; recoil = clamp(recoil, -.2, .4); gun.position.z += recoil * .3; gun.rotation.x = recoil * 1.7; gun.position.y += recoil * .015;
   trigT = Math.max(0, trigT - dt); gun.userData.trig.rotation.x = .3 - (trigT > 0 ? .55 : 0);
   flashT -= dt; gun.userData.flash.visible = flashT > 0; if (flashT > 0) gun.userData.flash.rotation.z = Math.random() * 6;
   GUN.updateMatrixWorld(true); _v.set(0, .024, -.31).applyMatrix4(gun.matrixWorld); muzzleW.copy(_v);
+  for (const p of SMOKE) if (p.life > 0) { p.life -= dt; p.m.position.addScaledVector(p.v, dt); p.v.multiplyScalar(1 - dt * 1.4); p.s += dt * .22; p.m.scale.setScalar(p.s); p.m.lookAt(camW); p.m.material.opacity = clamp(p.life, 0, 1) * .55; if (p.life <= 0) p.m.visible = false; }
+  if (vr) for (const H of HANDS) { const b = H.src && H.src.gamepad && H.src.gamepad.buttons && H.src.gamepad.buttons[0], dn = !!(b && b.pressed); if (dn && !H.dtrig) trigDown(H); H.dtrig = dn; } // backup if a headset does not send select events
   // tracer and impact spark
   if (tracerT > 0 && tracer.userData.to) { tracerT -= dt; const pos = tracer.geometry.attributes.position; pos.setXYZ(0, muzzleW.x, muzzleW.y, muzzleW.z); pos.setXYZ(1, tracer.userData.to.x, tracer.userData.to.y, tracer.userData.to.z); pos.needsUpdate = true; tracer.material.opacity = clamp(tracerT / .08, 0, 1) * .7; } else tracer.material.opacity = 0;
   if (sparkT > 0) { sparkT -= dt; spark.material.opacity = clamp(sparkT / .2, 0, 1); spark.lookAt(camW); spark.scale.multiplyScalar(1 + dt * 5); } else spark.material.opacity = 0;
@@ -261,4 +279,4 @@ onFrame((dt, t) => {
 });
 KEYS.push(() => {}); void WORLD; void UI;
 // the NOTES say what this is; keep a handle for testing
-if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { DUCK: { D, startGame, fire, mouse, dog, hitDuck, SND, GUN, aim } });
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { DUCK: { D, startGame, fire: pull, mouse, dog, hitDuck, SND, GUN, aim } });
