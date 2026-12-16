@@ -110,13 +110,18 @@ const FEATH = []; { const fm = c => new THREE.MeshBasicMaterial({ color: c, side
 let fi = 0;
 function feathers(p, kind) { const cols = { mallard: ['#fff', '#8a8a82', '#1f8a45'], redhead: ['#fff', '#b23a1f', '#8f8f8a'], blue: ['#fff', '#3d4f86', '#9fb4ff'], gold: ['#fff7c0', '#ffd447', '#ffffff'] }[kind];
   for (let k = 0; k < 14; k++) { const f = FEATH[fi++ % FEATH.length]; f.m.material.color.set(pick(cols)); f.m.position.copy(p); f.v.set(rnd(-2, 2), rnd(.2, 2.6), rnd(-1, 1)); f.life = rnd(.9, 1.6); f.spin = rnd(-9, 9); f.m.visible = true; f.m.material.opacity = 1; } }
-const garry = standee(T, 'garry', 1.0, 0, -3.35, { face: false }); garry.grp.visible = false; garry.grp.position.y = -1.0; garry.alive = false;
-const held = [0, 1].map(() => { const m = new THREE.Mesh(duckGeo, new THREE.MeshBasicMaterial({ map: DUCK.mallard[3], transparent: true, alphaTest: .4, side: THREE.DoubleSide })); m.scale.setScalar(.62); m.visible = false; garry.grp.add(m); return m; });
-const dog = { ph: 'hidden', t: 0, x: 0, laugh: false, n: 0 };
-function dogPop(x, hitKinds) { dog.ph = 'up'; dog.t = 0; dog.x = clamp(x, -4.5, 4.5); dog.laugh = !hitKinds.length; dog.n = hitKinds.length; garry.grp.visible = true; garry.grp.position.set(dog.x, -1.0, -3.35); garry.alive = false;
-  held.forEach((m, i) => { m.visible = i < hitKinds.length; if (m.visible) { m.material.map = DUCK[hitKinds[i]][3]; m.position.set(hitKinds.length === 1 ? .34 : (i ? .5 : -.5), 1.0, .06); m.scale.x = i ? -.62 : .62; } });
-  if (dog.laugh) { SND.laugh(); setTimeout(() => playClip('bark' + (1 + Math.floor(Math.random() * 3)), .6), 250); say('duck_laugh' + Math.floor(Math.random() * 3), 'Garry', pick(['Ha ha ha! You missed!', 'Better luck next one!', 'Even I could not miss that one!']), { now: true }); }
-  else { SND.yip(); say('duck_fetch', 'Garry', pick(['Got it! Got it!', 'Fetched!', 'Good shot!']), { now: true }); } }
+// the two retrievers: Garry and Mezzi pop up from behind the hedge. Doubles: one each. Singles: they take turns. Misses: both laugh.
+const mkDog = (img, h, name) => { const s = standee(T, img, h, 0, -3.35, { face: false }); s.grp.visible = false; s.grp.position.y = -1.0; s.alive = false;
+  const held = new THREE.Mesh(duckGeo, new THREE.MeshBasicMaterial({ map: DUCK.mallard[3], transparent: true, alphaTest: .4, side: THREE.DoubleSide })); held.scale.setScalar(.62); held.visible = false; s.grp.add(held); return { s, held, name, on: false }; };
+const PUPS = [mkDog('garry', 1.0, 'Garry'), mkDog('mezzi', 1.05, 'Mezzi')];
+const dog = { ph: 'hidden', t: 0, x: 0, laugh: false, n: 0, next: 0 };
+function dogPop(x, hitKinds) { dog.ph = 'up'; dog.t = 0; dog.x = clamp(x, -4, 4); dog.laugh = !hitKinds.length; dog.n = hitKinds.length;
+  const who = dog.laugh || hitKinds.length > 1 ? [0, 1] : [dog.next]; if (!dog.laugh && hitKinds.length === 1) dog.next = 1 - dog.next;
+  PUPS.forEach((p, k) => { p.on = who.includes(k); p.s.grp.visible = p.on; if (!p.on) return; const dx = who.length === 2 ? (k ? .75 : -.75) : 0; p.s.grp.position.set(clamp(dog.x + dx, -4.6, 4.6), -1.0, -3.35 + k * .02);
+    const kind = hitKinds.length > 1 ? hitKinds[k] : hitKinds[0]; p.held.visible = !dog.laugh && !!kind; if (p.held.visible) { p.held.material.map = DUCK[kind][3]; p.held.position.set(k ? -.34 : .34, 1.0, .06); p.held.scale.x = k ? -.62 : .62; } });
+  const who1 = PUPS[who[0]].name;
+  if (dog.laugh) { SND.laugh(); setTimeout(() => playClip('bark' + (1 + Math.floor(Math.random() * 3)), .6), 250); setTimeout(() => playClip('bark' + (1 + Math.floor(Math.random() * 3)), .5), 520); say('duck_laugh' + Math.floor(Math.random() * 3), pick(['Garry', 'Mezzi']), pick(['Ha ha ha! You missed!', 'Better luck next one!', 'Even I could not miss that one!']), { now: true }); }
+  else { SND.yip(); say('duck_fetch', who1, pick(['Got it! Got it!', 'Fetched!', 'Good shot!']), { now: true }); } }
 
 // ---------------- the Freak Zapper (gun model) ----------------
 const GUN = new THREE.Group(); GUN.visible = false; scene.add(GUN);
@@ -233,10 +238,10 @@ onFrame((dt, t) => {
   if (here) { water.material.map.offset.set(t * .004, t * .002); sky.rotation.y = 2.4 + t * .0006; bulbs.forEach((b, i) => { b.material.color.setHSL(((i * .17 + Math.floor(t * 1.5) * .05) % 1), .55, .72 + Math.sin(t * 3 + i) * .06); }); }
   if (!here) { GUN.visible = false; tracer.material.opacity = 0; spark.material.opacity = 0; dot.visible = false; return; }
   const at = RIG.at === 'duckhunt'; drawHUD(); drawBtn(false); renderer.domElement.style.cursor = at && !renderer.xr.isPresenting ? 'crosshair' : '';
-  // dog
+  // the dogs
   if (dog.ph !== 'hidden') { dog.t += dt; const y = dog.ph === 'up' ? Math.min(.52, -1.0 + dog.t * 4.2) : dog.ph === 'stay' ? .52 : .52 - Math.min(1.6, dog.t * 4.2);
-    garry.grp.position.y = y; if (dog.ph === 'up' && dog.t > .38) { dog.ph = 'stay'; dog.t = 0; } else if (dog.ph === 'stay' && dog.t > 1.5) { dog.ph = 'down'; dog.t = 0; } else if (dog.ph === 'down' && garry.grp.position.y < -1.0) { dog.ph = 'hidden'; garry.grp.visible = false; }
-    garry.tilt = dog.laugh ? Math.sin(t * 34) * .12 : Math.sin(t * 9) * .05; garry.mesh.rotation.z = garry.tilt; garry.mesh.position.y = garry.h / 2; if (dog.ph === 'stay') garry.grp.position.y = .52 + (dog.laugh ? Math.abs(Math.sin(t * 20)) * .05 : 0); }
+    if (dog.ph === 'up' && dog.t > .38) { dog.ph = 'stay'; dog.t = 0; } else if (dog.ph === 'stay' && dog.t > 1.5) { dog.ph = 'down'; dog.t = 0; } else if (dog.ph === 'down' && y < -1.0) { dog.ph = 'hidden'; PUPS.forEach(p => { p.s.grp.visible = false; }); }
+    PUPS.forEach((p, k) => { if (!p.on) return; const s2 = p.s; s2.grp.position.y = dog.ph === 'stay' ? .52 + (dog.laugh ? Math.abs(Math.sin(t * 20 + k * 1.7)) * .05 : 0) : y; s2.tilt = dog.laugh ? Math.sin(t * 34 + k) * .12 : Math.sin(t * 9 + k) * .05; s2.mesh.rotation.z = s2.tilt; s2.mesh.position.y = s2.h / 2; }); }
   // feathers
   for (const f of FEATH) if (f.life > 0) { f.life -= dt; f.v.y -= dt * 2.8; f.v.x *= .98; f.m.position.addScaledVector(f.v, dt); f.m.rotation.x += f.spin * dt; f.m.rotation.z += f.spin * dt * .6; f.m.material.opacity = clamp(f.life * 1.4, 0, 1); if (f.life <= 0) f.m.visible = false; }
   // state machine
@@ -279,4 +284,4 @@ onFrame((dt, t) => {
 });
 KEYS.push(() => {}); void WORLD; void UI;
 // the NOTES say what this is; keep a handle for testing
-if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { DUCK: { D, startGame, fire: pull, mouse, dog, hitDuck, SND, GUN, aim } });
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { DUCK: { D, dogPop, startGame, fire: pull, mouse, dog, hitDuck, SND, GUN, aim } });
