@@ -122,7 +122,7 @@ function mothership() { const g = new THREE.Group(); put(g, GEO.saucer, M.boss, 
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const sp = put(g, GEO.spike, M.ace, Math.cos(a) * 4.6, -1.9, Math.sin(a) * 4.6); sp.rotation.x = Math.PI; }
   g.rotation.x = .12; g.scale.setScalar(1.5); return g; }
 const SHIPS = new THREE.Group(); CP.add(SHIPS); const EN = [];
-function addShip(kind, speed) { const boss = kind === 'boss', g = boss ? mothership() : kind === 'bomber' ? bomberShip() : raider(kind); SHIPS.add(g); const D = lvl(), hp = boss ? Math.round(70 * D.bossHp) : Math.round((kind === 'ace' ? 4 : kind === 'bomber' ? 7 : 2) * D.hp);
+function addShip(kind, speed) { const boss = kind === 'boss', g = boss ? mothership() : kind === 'bomber' ? bomberShip() : raider(kind); SHIPS.add(g); const D = lvl(), hp = boss ? Math.round(70 * D.bossHp) : Math.round((kind === 'ace' ? 4 : kind === 'bomber' ? 5 : 2) * D.hp);
   const glow = glowSprite('#ffffff', boss ? 28 : kind === 'bomber' ? 9 : 6.5, 0); g.add(glow);
   const e = { kind, g, boss, hp, max: hp, r: boss ? 8 : kind === 'bomber' ? 4.6 : kind === 'ace' ? 3.4 : 2.8, speed, t: 0, ph: rnd(0, 7), fire: boss ? 3 : 0, spawn: 5, x0: rnd(-24, 24), y0: rnd(0, 16), tx: rnd(-6, 6), ty: rnd(2.6, 6), peel: null, flash: 0, jv: 0, dodgeCool: 0, glow, prev: new THREE.Vector3(), dying: 0, boomT: 0, spin: Math.random() < .5 ? 1 : -1 };
   g.position.set(boss ? 0 : e.x0, boss ? 7 : e.y0, boss ? -125 : -95); e.prev.copy(g.position); EN.push(e); return e; }
@@ -190,7 +190,7 @@ const BANNER = textPlane(CP, 2.2, .42, `900 130px ${SANS}`, '#7ff0ff', '#10103a'
 function banner(s, d = 2.5) { BANNER.userData.draw(s); BANNER.visible = true; bannerT = d; }
 
 // ---- the quest ----
-const WAVES = [{ n: 12, every: 1.3, speed: 12, ace: .15, name: 'RAIDERS!' }, { n: 16, every: 1.05, speed: 14, ace: .35, name: 'WAVE 2' }, { n: 20, every: .9, speed: 16, ace: .5, name: 'WAVE 3' }];
+const WAVES = [{ n: 12, every: 1.3, speed: 12, ace: .12, name: 'RAIDERS!' }, { n: 15, every: 1.15, speed: 13.5, ace: .25, name: 'WAVE 2' }, { n: 18, every: 1.0, speed: 15, ace: .4, name: 'WAVE 3' }];
 function clearShips() { for (const o of PICKS) SHIPS.remove(o.m); PICKS.length = 0; for (const e of EN) SHIPS.remove(e.g); EN.length = 0; for (const b of BOLTS) SHIPS.remove(b.m); BOLTS.length = 0; Q.boss = null; }
 function start() { if (Q.on) return; if (Q.end > 0) { CP.position.set(0, 0, 0); CP.rotation.y = 0; } clearShips(); Object.assign(Q, { on: true, t: 0, u: 0, wave: 0, score: 0, shields: 100, bomb: 1, left: 0, next: 0, pause: 4, shots: 0, hits: 0, party: 0, end: 0, shake: 0, combo: 0, comboT: 0, mult: 1, rapid: 0, wsh: 0, wh: 0, told: 0, msg: 'Aim and hold fire. Shoot their pink shots down too!' });
   say('falcon_board', 'Stef', 'Everybody in! Next stop, Sooke!', { now: true }); say('q_dylan_start', 'Dylan', "Raiders dead ahead! Grab the gun and blast 'em!"); sfx('whoosh'); engineOn(); BTNS.forEach(redraw); }
@@ -282,7 +282,7 @@ onFrame((dt, t) => {
   if (Q.on) {
     Q.t += dt; if (Q.comboT > 0) { Q.comboT -= dt; if (Q.comboT <= 0) { Q.combo = 0; Q.mult = 1; } } if (Q.rapid > 0) Q.rapid -= dt;
     if (Q.pause > 0) { Q.pause -= dt; if (Q.pause <= 0) nextWave(); }
-    else if (Q.wave <= 3) { const w = WAVES[Q.wave - 1]; if (Q.left > 0) { Q.next -= dt; if (Q.next <= 0) { Q.next = w.every * rnd(.7, 1.3) / (1 + (lvl().n - 1) * .6); Q.left--; const bomber = Q.wave >= 2 && Math.random() < (Q.wave === 2 ? .1 : .16); addShip(bomber ? 'bomber' : Math.random() < Math.min(.8, w.ace * (lvl().n)) ? 'ace' : 'scout', w.speed * lvl().spd * rnd(.85, 1.15) * (bomber ? .6 : 1)); } } else if (!EN.length && !BOLTS.length) { Q.pause = 2.6; const acc = Q.wsh ? Q.wh / Q.wsh : 0, bonus = Math.round(acc * 400 * Q.wave); Q.score += bonus; Q.msg = `Wave clear! Accuracy ${Math.round(acc * 100)}%  +${bonus}`; banner('WAVE CLEAR!', 2); sfx('big'); } }
+    else if (Q.wave <= 3) { const w = WAVES[Q.wave - 1]; if (Q.left > 0) { Q.next -= dt; if (Q.next <= 0) { Q.next = w.every * rnd(.7, 1.3) / (1 + (lvl().n - 1) * .6); Q.left--; const bomber = Q.wave >= 2 && Math.random() < (Q.wave === 2 ? .04 : .1); addShip(bomber ? 'bomber' : Math.random() < Math.min(.8, w.ace * (lvl().n)) ? 'ace' : 'scout', w.speed * lvl().spd * rnd(.85, 1.15) * (bomber ? .6 : 1)); } } else if (!EN.length && !BOLTS.length) { Q.pause = 2.6; const acc = Q.wsh ? Q.wh / Q.wsh : 0, bonus = Math.round(acc * 400 * Q.wave); Q.score += bonus; Q.msg = `Wave clear! Accuracy ${Math.round(acc * 100)}%  +${bonus}`; banner('WAVE CLEAR!', 2); sfx('big'); } }
     if (Q.shields < 25 && Q.shields > 0) { Q.alarm -= dt; if (Q.alarm <= 0) { Q.alarm = .9; beep(); } }
     if (eng) { const pb = Q.party > 0 ? 40 : 0; eng.g.gain.setTargetAtTime(.045 + (pb ? .01 : 0), AC.currentTime, .3); eng.o1.frequency.setTargetAtTime(52 + pb + Math.sin(t * .7) * 2, AC.currentTime, .3); eng.o2.frequency.setTargetAtTime(53.6 + pb, AC.currentTime, .3); }
   }
@@ -295,7 +295,7 @@ onFrame((dt, t) => {
         if (e.dying <= 0) { boom(CP.worldToLocal(wpos(e)), e.kind === 'bomber' ? 7 : e.kind === 'ace' ? 5 : 4.2); confetti(wpos(e), 40); SHIPS.remove(e.g); EN.splice(i, 1); } } continue; }
     if (e.boss) { p.z = Math.min(-46, p.z + dt * e.speed); p.x = Math.sin(e.t * .45) * 13; p.y = 7 + Math.sin(e.t * .8) * 3; e.g.rotation.y = Math.sin(e.t * .45) * .2; e.g.userData.core.scale.setScalar(1 + Math.sin(t * 7) * .12); e.g.userData.ring.rotation.y += dt * .9; e.g.userData.halo.material.opacity = .6 + Math.sin(t * 7) * .3;
       if (!e.rage && e.hp < e.max * .5) { e.rage = true; banner('IT IS ENRAGED!', 2.4); boom(CP.worldToLocal(wpos(e)), 6); Q.shake = Math.max(Q.shake, .06); sfx('big'); say('q_dylan_rage', 'Dylan', 'It is getting angry! Keep shooting!', { ifQuiet: true }); }
-      const rg = e.rage ? 1.6 : 1; e.fire -= dt; if (e.fire <= 0 && p.z > -60) { e.fire = 1.2 / (1 + (lvl().n - 1) * .8) / rg; shoot(e, 6); shoot(e, 6); if (lvl().n > 1.5 || e.rage) shoot(e, 6); } e.spawn -= dt; if (e.spawn <= 0) { e.spawn = 3.2 / rg; addShip(Math.random() < .35 ? 'ace' : 'scout', 15); } continue; }
+      const rg = e.rage ? 1.3 : 1; e.fire -= dt; if (e.fire <= 0 && p.z > -60) { e.fire = 1.2 / (1 + (lvl().n - 1) * .8) / rg; shoot(e, 6); shoot(e, 6); if (lvl().n > 1.5 || e.rage) shoot(e, 6); } e.spawn -= dt; if (e.spawn <= 0) { e.spawn = 3.2 / rg; addShip(Math.random() < .35 ? 'ace' : 'scout', 15); } continue; }
     e.dodgeCool -= dt; if (!e.peel && lvl().dodge && e.kind !== 'bomber' && e === aimed && e.dodgeCool <= 0 && Math.random() < lvl().dodge * dt * 2.2) { e.jv = (p.x > 0 ? -1 : 1) * rnd(16, 26) * (Math.random() < .25 ? -1 : 1); e.dodgeCool = 1.1; e.g.rotation.z += e.jv * .02; }
     if (e.jv) { p.x = clamp(p.x + e.jv * dt, -30, 30); e.jv *= Math.max(0, 1 - dt * 3.2); if (Math.abs(e.jv) < .3) e.jv = 0; }
     if (!e.peel) { const u = clamp((p.z + 95) / 83, 0, 1); p.z += e.speed * dt; p.x = e.x0 + (e.tx - e.x0) * u + Math.sin(e.t * 1.7 + e.ph) * 5 * (1 - u * .6); p.y = e.y0 + (e.ty - e.y0) * u + Math.cos(e.t * 1.3 + e.ph) * 1.5;
@@ -321,7 +321,7 @@ onFrame((dt, t) => {
 });
 // their shots: glowing pink orbs with a hot white heart, coming at you
 const boltOrb = () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(.18, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false }))); g.add(glowSprite('#ff3d9a', 2.2, .95)); return g; };
-function shoot(e, n) { const m = boltOrb(); SHIPS.add(m); const a = e.boss ? CP.worldToLocal(e.g.userData.core.getWorldPosition(new THREE.Vector3())) : e.g.position.clone(); const b = new THREE.Vector3(rnd(-.8, .8), rnd(1.1, 1.9), -1.4); m.position.copy(a); if (!Q.told) { Q.told = 1; Q.msg = 'Shoot their pink shots to destroy them!'; } BOLTS.push({ m, a, b, t: 0, d: a.distanceTo(b) / lvl().bspd, n: lvl().bolt * (e.kind === 'bomber' ? 1.5 : 1) }); zapSound(520, .035, 'triangle'); }
+function shoot(e, n) { const m = boltOrb(); SHIPS.add(m); const a = e.boss ? CP.worldToLocal(e.g.userData.core.getWorldPosition(new THREE.Vector3())) : e.g.position.clone(); const b = new THREE.Vector3(rnd(-.8, .8), rnd(1.1, 1.9), -1.4); m.position.copy(a); if (!Q.told) { Q.told = 1; Q.msg = 'Shoot their pink shots to destroy them!'; } BOLTS.push({ m, a, b, t: 0, d: a.distanceTo(b) / lvl().bspd, n: lvl().bolt * (e.kind === 'bomber' ? 1.25 : 1) }); zapSound(520, .035, 'triangle'); }
 let far0 = 0;
 A.onEnter = () => { RIG.lock = true; CP.position.set(0, 0, 0); CP.rotation.y = 0; seatOff.ok = false; seatOff.t = 0; Q.msg = 'Press START to begin the quest'; if (camera.far < 800) { far0 = camera.far; camera.far = 800; camera.updateProjectionMatrix(); } };
 A.onExit = () => { RIG.y = 0; Q.on = false; Q.end = 0; clearShips(); streaks.visible = false; BANNER.visible = false; engineOff(); if (far0) { camera.far = far0; far0 = 0; camera.updateProjectionMatrix(); } BTNS.forEach(redraw); };
