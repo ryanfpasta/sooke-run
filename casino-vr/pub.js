@@ -145,7 +145,12 @@ function onThrow() { D.left--; D.resolving++; stand.forEach((s, i) => { s.visibl
 GRABS.push({ mesh: rackHit, near: p => D.turn !== 'him' && D.turn !== 'wait' && D.left > 0 && !D.held && RACK.getWorldPosition(_v).distanceTo(p) < .42, can: () => (D.turn === 'idle' || D.turn === 'over' || (D.turn === 'you' && D.left > 0)) && !D.held && RIG.at === 'darts',
   grab(src) { if (D.turn === 'idle' || D.turn === 'over') resetGame(); const d = DARTS.you.find(x => x.st === 'off'); if (!d) return; D.held = d; d.st = 'held'; d.g.visible = true; stand[D.left - 1].visible = false; SND.pickup(); },
   hold(src, pW) { const d = D.held; if (!d) return; const l = T.worldToLocal(pW.clone()); let dir = NEG_Z.clone(); if (src.ctl && src.src) { dir = handRay(src)[1].applyQuaternion(qInv()); } d.dir.copy(dir); d.g.position.copy(l).addScaledVector(dir, .0); d.g.quaternion.setFromUnitVectors(NEG_Z, dir); },
-  release(src, vW) { const d = D.held; if (!d) return; D.held = null; const vL = vW.clone().applyQuaternion(qInv()), p = d.g.position.clone(), sp = vL.length(); if (sp < 1.1) { d.st = 'off'; d.g.visible = false; stand[D.left - 1].visible = true; SND.tick(); return; } if (sp > 11) vL.setLength(11); assist(p, vL); onThrow(); launch(d, p, vL, 'you'); for (const H of HANDS) if (H.held === null) pulse(H, .3, 20); } });
+  release(src, vW) { const d = D.held; if (!d) return; D.held = null; const vL = vW.clone().applyQuaternion(qInv()), p = d.g.position.clone(), sp = vL.length(); if (sp < .9) { d.st = 'off'; d.g.visible = false; stand[D.left - 1].visible = true; SND.tick(); return; }
+    // forgiving throw: take the direction you threw in, find where that line meets the board, pull it most of the way toward the bullseye
+    // (people throw darts in an arc and gently), then give it enough speed to actually arrive. The further off line you throw, the further off the dart lands.
+    const dir = vL.clone().normalize(), u = dir.z < -.15 ? (BZ - p.z) / dir.z : -1, hx = p.x + dir.x * u, hy = p.y + dir.y * u;
+    if (u > 0 && u < 8 && Math.abs(hx) < 1.3 && Math.abs(hy - BY) < 1.5) vL.copy(solve(p, hx * .55, BY + (hy - BY) * .2, clamp(sp * 1.4, 4.8, 9))); else vL.setLength(clamp(sp * 1.5, 4.8, 10));
+    onThrow(); launch(d, p, vL, 'you'); for (const H of HANDS) if (H.held === null) pulse(H, .3, 20); } });
 
 // VR shortcut: point at the board and press the trigger to throw a dart along your ray (for when hand-throwing is fiddly)
 function rayThrow(hit, src) { if (!hit || !src || RIG.at !== 'darts' || D.turn === 'him' || D.turn === 'wait' || pending() || (D.turn === 'you' && D.left <= 0) || D.held) return; audio(); if (D.turn === 'idle' || D.turn === 'over') resetGame(); const d = DARTS.you.find(x => x.st === 'off'); if (!d) return;

@@ -40,5 +40,5 @@ onFrame(() => {
 });
 export function refreshMenu() { if (panel && panel.visible) draw(); }
 
-import { toggleSeated, recenter, COMFORT } from './core.js';
-setTimeout(() => PLACES.push({ group: 'Comfort', get label() { return COMFORT.seated ? 'Seated mode: ON' : 'Seated mode: OFF'; }, act: toggleSeated }, { group: 'Comfort', label: 'Recenter to table', act: recenter }), 0);
+import { toggleSeated, recenter, COMFORT, adjustHeight, resetHeight } from './core.js';
+setTimeout(() => PLACES.push({ group: 'Comfort', get label() { return COMFORT.seated ? 'Seated mode: ON' : 'Seated mode: OFF'; }, act: toggleSeated }, { group: 'Comfort', label: 'Recenter to table', act: recenter }, { group: 'Comfort', label: 'Lower the room 5 cm', act: () => adjustHeight(.05) }, { group: 'Comfort', label: 'Raise the room 5 cm', act: () => adjustHeight(-.05) }, { group: 'Comfort', label: 'Reset height', act: resetHeight }), 0);
