@@ -106,14 +106,14 @@ function cheers() { const all = family(); all.forEach(p => give(p, p.c === 'mom'
 function serve() {
   // ordered by voice for someone in the family: it goes straight to them
   if (BR.to && !BR.round) { const p = BR.to; BR.to = null; give(p, BR.drink); sfx('whoosh'); sfx('ding'); thank(p.c, { now: true }); say2(`${CNAME[p.c]} has a ${BR.drink.n}.`); return; }
-  tryDrink(BR.drink); BR.mine = makeGlass(BR.drink); BR.level = 1; BR.mine.position.set(-.2, TOP, .25); T.add(BR.mine); sfx('whoosh');
+  tryDrink(BR.drink); BR.mine = makeGlass(BR.drink); BR.level = 1; BR.shown = 1; BR.sipA = 0; BR.mine.position.set(-.2, TOP, .25); T.add(BR.mine); sfx('whoosh');
   if (BR.round) { cheers(); send({ t: 'round' }); say2('Everyone has a drink. Go and see them!'); }
   else { BOT('bar_slide_' + BR.drink.n.length, DRINKLINE[BR.drink.n] || 'One drink, coming down the bar!', { ifQuiet: true }); say2(renderer.xr.isPresenting ? `${BR.drink.n}: grab it and lift it to your mouth.` : `${BR.drink.n}: click the glass to sip.`); } }
 onNet('round', () => { cheers(); });
 // try every drink on your menu: +5 chips for each new one, +100 for the full set
 function tryDrink(d) { VRS.barTried = VRS.barTried || {}; if (VRS.barTried[d.n]) return; VRS.barTried[d.n] = 1; saveVR(); const menu = menuFor(me()), n = menu.filter(x => VRS.barTried[x.n]).length; addChips(5); toast(`New drink: ${d.n}  (${n}/${menu.length} tried)  +5 chips`, 4);
   if (n === menu.length) { addChips(100); pop(T, 'REGULAR!', 0, 2.25, .2, 1.6, 2.6, '#ffd54a'); confetti(T.localToWorld(new THREE.Vector3(0, 1.9, .2)), 140); BOT('bar_regular', 'You have tried everything on the menu. You are officially a Freak Bar regular! A hundred chips on the house.', { now: true }); } }
-function sip(amount) { if (!BR.mine) return; BR.level = Math.max(0, BR.level - amount); BR.mine.userData.fill.scale.y = Math.max(.001, BR.level); sfx('tap', .25);
+function sip(amount) { if (!BR.mine) return; BR.level = Math.max(0, BR.level - amount * .8); BR.sipA = .5; sfx('tap', .25); setTimeout(() => sfx('tap', .2), 140); if (BR.level > 0) say2(`${BR.drink.n}: ${Math.round(BR.level * 100)}% left`);
   if (BR.level <= 0) { const d = BR.drink, H = BR.held; if (H) { H.held = null; pulse(H, .7, 120); } clearMine(); sfx('ding'); say2(`Aah. That ${d.n} hit the spot.`); thank(me(), { now: true }); toast(`You finished a ${d.n}!`, 4); } }
 // carry it to someone and let go beside them
 function handOver(pos) { let best = null, bd = .55; const v = new THREE.Vector3();
@@ -241,6 +241,7 @@ onFrame((dt, t) => {
   if (BR.t >= 0) { const was = BR.t; BR.t += dt; if (was < 1.6 && BR.t >= 1.6) serve();
     if (BR.t >= 1.6) { if (BR.mine && !BR.held) { const u = Math.min(1, (BR.t - 1.6) / .6); BR.mine.position.lerpVectors(_v.set(-.2, TOP, .25), SPOT, u * u * (3 - 2 * u)); if (u >= 1) BR.t = -1; } else BR.t = -1;
       if (BR.mine) { hit.visible = true; hit.position.copy(BR.mine.position).y += .08; } } }
+  if (BR.mine) { BR.shown += (BR.level - BR.shown) * Math.min(1, dt * 6); BR.mine.userData.fill.scale.y = Math.max(.001, BR.shown); if (BR.sipA > 0) { BR.sipA -= dt; BR.mine.rotation.z = Math.sin(Math.max(0, 1 - BR.sipA / .5) * Math.PI) * .6; } else BR.mine.rotation.z = 0; }
   if (BR.held && BR.mine) { BR.mine.getWorldPosition(_v); if (_v.distanceTo(camW) < .3) { BR.sipT += dt; if (BR.sipT > .45) { BR.sipT = 0; pulse(BR.held, .35, 60); sip(.26); } } else BR.sipT = .3; }
 });
 st.onEnter = () => { BV.stop(); const who = CNAME[me()]; if (who && Math.random() < .5) BOT('bar_hello_' + who, `Welcome back, ${who}! What can I mix for you?`, { ifQuiet: true }); else BOT('bar_hello', 'Welcome to the Freak Bar! What can I mix for you?', { ifQuiet: true }); };
