@@ -56,7 +56,9 @@ const boardMesh = new THREE.Mesh(new THREE.CircleGeometry(BOARD_R + .005, 72), n
 box(T, 1.1, .012, .26, M('#222'), 0, .006, 1.28); box(T, 1.1, .014, .035, M('#fff'), 0, .012, 1.16);
 { const [c, g] = mkCanvas(512, 128); g.fillStyle = '#1a1a1a'; rr(g, 0, 0, 512, 128, 20); g.fill(); g.fillStyle = '#ffd54a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 70px ${SANS}`; g.fillText('2.37 m  ·  THE OCHE', 256, 66); const p = new THREE.Mesh(new THREE.PlaneGeometry(.5, .125), new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true })); p.rotation.x = -Math.PI / 2; p.position.set(0, .02, 1.5); T.add(p); }
 // the stand with the darts on it
-const RACK = new THREE.Group(); RACK.position.set(.55, 1.0, .5); T.add(RACK); box(RACK, .46, .05, .2, M('#4a2a14'), 0, 0, 0); box(RACK, .06, 1.0, .06, M('#4a2a14'), 0, -.5, 0); box(RACK, .26, .02, .26, M('#222'), 0, -.99, 0);
+const RACK = new THREE.Group(); RACK.position.set(.5, 1.1, .45); T.add(RACK); box(RACK, .46, .05, .2, M('#4a2a14'), 0, 0, 0); box(RACK, .06, 1.0, .06, M('#4a2a14'), 0, -.5, 0); box(RACK, .26, .02, .26, M('#222'), 0, -.99, 0);
+{ const [lc, lg] = mkCanvas(512, 128); lg.fillStyle = '#c4161c'; rr(lg, 0, 0, 512, 128, 24); lg.fill(); lg.lineWidth = 8; lg.strokeStyle = '#ffd54a'; rr(lg, 6, 6, 500, 116, 20); lg.stroke(); lg.fillStyle = '#fff'; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.font = `900 58px ${SANS}`; lg.fillText('GRAB A DART', 256, 68);
+  const lab = new THREE.Mesh(new THREE.PlaneGeometry(.5, .125), new THREE.MeshBasicMaterial({ map: canvasTex(lc), transparent: true })); lab.position.set(0, .42, 0); lab.rotation.x = -.35; RACK.add(lab); RACK.userData.lab = lab; glow(RACK, 0, .1, .05, .9, .55); }
 const rackHit = new THREE.Mesh(new THREE.BoxGeometry(.5, .3, .3), new THREE.MeshBasicMaterial({ visible: false })); rackHit.position.set(0, .08, 0); RACK.add(rackHit); PICK.push(rackHit);
 
 // ---------------- darts ----------------
@@ -68,7 +70,8 @@ function makeDart(col) { const g = new THREE.Group(); const barrel = new THREE.M
   g.visible = false; T.add(g); return g; }
 const TIP = .071; // pivot to tip distance
 const DARTS = { you: [0, 1, 2, 3].map(() => ({ g: makeDart('#d42a2a'), st: 'off', v: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), who: 'you' })), him: [0, 1, 2].map(() => ({ g: makeDart('#2aa04a'), st: 'off', v: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), who: 'him' })) };
-const stand = [0, 1, 2].map(i => { const g = makeDart('#d42a2a'); g.parent.remove(g); RACK.add(g); g.position.set(-.1 + i * .1, .09, 0); g.rotation.set(-Math.PI / 2 + .25, 0, 0); g.visible = false; return g; });
+const stand = [0, 1, 2].map(i => { const g = makeDart('#d42a2a'); g.parent.remove(g); RACK.add(g); g.position.set(-.13 + i * .13, .1, 0); g.rotation.set(-Math.PI / 2 + .25, 0, 0); g.scale.setScalar(1.7); g.visible = false; return g; });
+const refill0 = () => stand.forEach(s => { s.visible = true; });
 const D = { turn: 'idle', round: 1, left: 3, you: 0, him: 0, ys: [], hs: [], held: null, last: '', t: 0, resolving: 0, best: VRS.dartBest || 0, banner: '' };
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), NEG_Z = new THREE.Vector3(0, 0, -1);
 const qInv = () => T.getWorldQuaternion(new THREE.Quaternion()).invert();
@@ -125,15 +128,16 @@ function callout(d, s) { const x = d.g.position.x, y = (d.g.position.y || BY) + 
 // ---------------- the game ----------------
 function resetGame() { Object.assign(D, { turn: 'you', round: 1, left: 3, you: 0, him: 0, ys: [], hs: [], rY: 0, rH: 0, dartsY: [], dartsH: [], last: '', banner: '', resolving: 0, t: 0, phase: 'throw' }); refill(); }
 function refill() { stand.forEach((s, i) => { s.visible = i < D.left; }); }
+refill0();
 function clearBoard() { for (const d of [...DARTS.you, ...DARTS.him]) { d.st = 'off'; d.g.visible = false; } }
 function afterYou() { D.ys.push(D.rY); const t3 = D.rY; clearBoard(); D.turn = 'him'; D.phase = 'wait'; D.t = 1.1; D.rH = 0; D.dartsH = []; D.hn = 0; L('pub_you' + Math.floor(Math.random() * 3), t3 >= 100 ? pick(['Blimey, ' + t3 + '! Not bad at all.']) : t3 >= 45 ? pick(['Decent round, that.', 'Not bad. Not bad at all.']) : pick(['Hmm. Have you had a go before?', 'Ooh, unlucky.', 'Well, you did hit the pub.']), { now: true }); if (t3 === 180) { SND.cheer(); confetti(T.localToWorld(new THREE.Vector3(0, 2.2, BZ + .5)), 160); toast('ONE HUNDRED AND EIGHTY!', 4); } }
 function landlordThrow() { const sig = .05 + D.round * .01, tx = rnd(-.02, .02), ty = BY + rnd(-.03, .1); const dart = DARTS.him[D.hn++], from = new THREE.Vector3(.95 + rnd(-.04, .04), 1.52, .9);
   const aimx = tx + (Math.random() + Math.random() + Math.random() - 1.5) * sig * 1.6, aimy = ty + (Math.random() + Math.random() + Math.random() - 1.5) * sig * 1.6; D.resolving++; launch(dart, from, solve(from, aimx, aimy, 7.6), 'him'); }
 function afterHim() { D.hs.push(D.rH); clearBoard(); const y = D.rY, h = D.rH; L('pub_r' + Math.floor(Math.random() * 3), h > y ? pick(["Ha! That's how it's done!", 'Another pint for me, I think.']) : h < y ? pick(["Beginner's luck.", 'You are on form tonight.']) : 'All square, that round.', { now: true });
   D.round++; if (D.round > 5) return finish(); D.turn = 'you'; D.left = 3; D.rY = 0; D.dartsY = []; D.phase = 'throw'; refill(); }
-function finish() { D.turn = 'over'; D.phase = 'over'; const win = D.you > D.him, draw = D.you === D.him; const chips = Math.max(10, Math.floor(D.you / 3)) + (win ? 120 : 0); addChips(chips);
+function finish() { D.turn = 'over'; D.phase = 'over'; D.left = 3; refill0(); const win = D.you > D.him, draw = D.you === D.him; const chips = Math.max(10, Math.floor(D.you / 3)) + (win ? 120 : 0); addChips(chips);
   if (D.you > D.best) { D.best = D.you; VRS.dartBest = D.best; saveVR(); }
-  D.banner = win ? `YOU WIN ${D.you}–${D.him}!` : draw ? `A DRAW ${D.you}–${D.him}!` : `LANDLORD WINS ${D.him}–${D.you}`; D.last = `+${chips} Freak Chips · pick up a dart to play again`;
+  D.banner = win ? `YOU WIN ${D.you}–${D.him}!` : draw ? `A DRAW ${D.you}–${D.him}!` : `LANDLORD WINS ${D.him}–${D.you}`; D.last = `+${chips} Freak Chips · grab a dart to play again`;
   if (win) { SND.win(); confetti(T.localToWorld(new THREE.Vector3(0, 2.2, BZ + .6)), 180); L('pub_win', pick(['Fair play. The next round is on me. Pretend, mind.', 'You beat me! Do not tell the regulars.']), { now: true }); } else { SND.lose(); L('pub_lose', pick(['Better luck next time, love.', 'Years of practice, that. Have another go.']), { now: true }); }
   toast(D.banner + ` · +${chips} chips`, 5); }
 function onThrow() { D.left--; D.resolving++; stand.forEach((s, i) => { s.visible = i < D.left; }); }
@@ -143,6 +147,10 @@ GRABS.push({ mesh: rackHit, near: p => D.turn !== 'him' && D.turn !== 'wait' && 
   hold(src, pW) { const d = D.held; if (!d) return; const l = T.worldToLocal(pW.clone()); let dir = NEG_Z.clone(); if (src.ctl && src.src) { dir = handRay(src)[1].applyQuaternion(qInv()); } d.dir.copy(dir); d.g.position.copy(l).addScaledVector(dir, .0); d.g.quaternion.setFromUnitVectors(NEG_Z, dir); },
   release(src, vW) { const d = D.held; if (!d) return; D.held = null; const vL = vW.clone().applyQuaternion(qInv()), p = d.g.position.clone(), sp = vL.length(); if (sp < 1.1) { d.st = 'off'; d.g.visible = false; stand[D.left - 1].visible = true; SND.tick(); return; } if (sp > 11) vL.setLength(11); assist(p, vL); onThrow(); launch(d, p, vL, 'you'); for (const H of HANDS) if (H.held === null) pulse(H, .3, 20); } });
 
+// VR shortcut: point at the board and press the trigger to throw a dart along your ray (for when hand-throwing is fiddly)
+function rayThrow(hit, src) { if (!hit || !src || RIG.at !== 'darts' || D.turn === 'him' || D.turn === 'wait' || pending() || (D.turn === 'you' && D.left <= 0) || D.held) return; audio(); if (D.turn === 'idle' || D.turn === 'over') resetGame(); const d = DARTS.you.find(x => x.st === 'off'); if (!d) return;
+  const from = T.worldToLocal(handPos(src).clone()), tgt = T.worldToLocal(hit.point.clone()); const sw = .012; stand[Math.max(0, D.left - 1)].visible = false; onThrow(); launch(d, from, solve(from, tgt.x + rnd(-sw, sw), tgt.y + rnd(-sw, sw), 7.4), 'you'); pulse(src, .5, 30); }
+boardMesh.userData.click = rayThrow; PICK.push(boardMesh); rackHit.userData.click = () => toast('Grab a dart with the trigger or grip and throw it, or point at the board and press the trigger', 4);
 // flat screen: aim with the mouse (the sight sways a little, like a real arm), click to throw
 const mouse = new THREE.Vector2(0, .1), caster = new THREE.Raycaster(); let sway = 0;
 const sight = new THREE.Mesh(new THREE.RingGeometry(.012, .017, 24), new THREE.MeshBasicMaterial({ color: '#ff4040', transparent: true, opacity: .9, depthTest: false })); sight.renderOrder = 10; sight.visible = false; T.add(sight);
@@ -193,7 +201,7 @@ talkBtn.userData.click = () => { if (!TALK.hasCode()) { say2('Type the family co
 const box2 = document.createElement('input'); box2.type = 'text'; box2.placeholder = 'Type to the landlord and press Enter'; box2.maxLength = 200; box2.autocomplete = 'off';
 Object.assign(box2.style, { position: 'fixed', left: '50%', bottom: '38px', transform: 'translateX(-50%)', width: 'min(560px,86vw)', font: '700 18px system-ui', padding: '10px 14px', borderRadius: '12px', border: '3px solid #ffd54a', background: '#12050bcc', color: '#fff', zIndex: 4, display: 'none' });
 box2.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && box2.value.trim()) { const v = box2.value.trim(); box2.value = ''; if (!TALK.hasCode()) { say2('Type the family code on the start page first, then reload.'); return; } chat(v); } }); box2.addEventListener('keyup', e => e.stopPropagation()); document.body.appendChild(box2);
-st2.onEnter = () => { hv.stop(); say2('Just talk to the landlord, or have a game of darts.'); say('pub_hello', 'Landlord', 'Ay up me duck! Pull up a stool. Fancy a game of darts, or just a natter?', { ifQuiet: true }); };
+st2.onEnter = () => { hv.stop(); say2('Just talk to the landlord, touch the quiz board to start the pub quiz, or play darts.'); say('pub_hello', 'Landlord', 'Ay up me duck! Pull up a stool. Fancy the pub quiz on the board there, a game of darts, or just a natter?', { ifQuiet: true }); };
 st2.onLeave = () => hv.stop();
 st.onEnter = () => { say('pub_darts', 'Landlord', "Pick a dart off the stand and let's see what you've got. Best of five rounds!", { ifQuiet: true }); };
 
@@ -204,7 +212,7 @@ const Q = { state: 'idle', n: 0, order: [], cur: null, right: 0, t: 0, pick: -1,
 const qPanel = new THREE.Mesh(new THREE.PlaneGeometry(1.3, .8125), new THREE.MeshBasicMaterial({ map: quizT })); qPanel.position.set(1.15, 1.62, -.12); qPanel.rotation.y = -.3; BG.add(qPanel); box(qPanel, 1.36, .88, .04, M('#4a2a14'), 0, 0, -.03);
 cyl(BG, .03, .03, .5, M('#4a2a14'), 1.15, 1.3, -.2);
 const qHits = [];
-for (let i = 0; i < 4; i++) { const h = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .13), new THREE.MeshBasicMaterial({ visible: false })); const cy = i === 3 ? 330 : 300 + i * 100; h.position.set(0, (320 - cy - (i === 3 ? 0 : 0)) / 640 * .8125, .01); qPanel.add(h); PICK.push(h); h.userData.click = () => qClick(i); qHits.push(h); }
+for (let i = 0; i < 4; i++) { const h = new THREE.Mesh(new THREE.PlaneGeometry(i === 3 ? .8 : 1.2, i === 3 ? .16 : .13), new THREE.MeshBasicMaterial({ visible: false })); const cy = i === 3 ? 450 : 304 + i * 100; h.position.set(0, (320 - cy) / 640 * .8125, i === 3 ? .02 : .01); qPanel.add(h); PICK.push(h); h.userData.click = () => qClick(i); qHits.push(h); }
 let qSig = '';
 const wrap = (g, t, x, y, w, lh) => { const ws = t.split(' '); let l = ''; for (const wd of ws) { if (g.measureText(l + wd).width > w && l) { g.fillText(l, x, y); y += lh; l = ''; } l += wd + ' '; } g.fillText(l, x, y); };
 function drawQuiz() { const sig = [Q.state, Q.n, Q.pick, Q.right, Math.ceil(Q.t), Q.msg, VRS.quizBest].join('|'); if (sig === qSig) return; qSig = sig; const g = qg;
@@ -223,6 +231,7 @@ function qEnd() { Q.state = 'over'; const r = Q.right; if (r === 8) addChips(80)
   Q.msg = r === 8 ? 'PERFECT! 8 out of 8! +80 bonus chips' : `You got ${r} out of 8. ${r >= 6 ? 'Cracking effort!' : r >= 4 ? 'Not bad at all.' : 'Have another go!'}`; if (r === 8) { SND.win(); confetti(BG.localToWorld(new THREE.Vector3(1.1, 2.2, .6)), 160); } else (r >= 4 ? SND.cheer : SND.lose)();
   const line = r === 8 ? 'Eight out of eight! You should be on the telly.' : r >= 4 ? `${r} out of eight. A fine showing, that.` : `${r} out of eight. Have another go, love.`; lt = 3; hv.speak(line); say('pub_qend', 'Landlord', line, { now: true }); toast(Q.msg, 5); }
 function qClick(i) { if (Q.state === 'idle' || Q.state === 'over') { if (i === 3) { audio(); qStart(); } } else if (i < 3) qAnswer(i); }
+qHits.forEach((h, i) => { h.visible = true; });
 function qVoice(text) { if (Q.state === 'idle' || Q.state === 'over') { if (/\b(start|begin|play)\b.*\bquiz\b|\bquiz\b/i.test(text)) { qStart(); return true; } return false; }
   if (Q.state !== 'ask') return true; const s = text.toLowerCase().replace(/[^a-z0-9 ]/g, ' '); let k = -1; if (/\b(a|ay|first|one)\b/.test(s)) k = 0; else if (/\b(b|bee|be|second|two)\b/.test(s)) k = 1; else if (/\b(c|see|sea|third|three)\b/.test(s)) k = 2;
   Q.cur[1].forEach((o, i) => { if (s.includes(o.toLowerCase().replace(/[^a-z0-9 ]/g, ''))) k = i; }); if (k >= 0) { say2('You: ' + text); qAnswer(k); return true; } say2("A, B or C?"); return true; }

@@ -83,7 +83,7 @@ let begT = rnd(30, 50), lastChips = SAVE.chips;
 CHIP_LISTENERS.push(() => { if (SAVE.chips > lastChips + 4) { const d = pick(DOGS); d.p.hop = 1.2; setTimeout(() => playClip(pick(['bark1', 'bark2', 'bark3']), .7), 300); } lastChips = SAVE.chips; });
 const _f = new THREE.Vector3();
 onFrame((dt, t) => {
-  const hide = !!(AREAS[RIG.area] && AREAS[RIG.area].noDogs) || RIG.lock || FLAGS.dogsAway;
+  const hide = RIG.area !== 'casino' || RIG.lock || FLAGS.dogsAway; // dogs only on the main casino floor
   const pw = playerW(), fw = playerFwdW(), rt = new THREE.Vector3(-fw.z, 0, fw.x);
   begT -= dt; if (begT <= 0 && !hide) { begT = rnd(45, 80); const d = pick(DOGS); if (d.mode === 'follow') { d.beg = 14; say(d.c + '_beg', NAME[d.c], d.c === 'garry' ? 'Treat? Did someone say treat?' : "I'm a very good boy. Very good.", { ifQuiet: true }); } }
   for (const d of DOGS) {
@@ -116,7 +116,7 @@ function throwBall(v) { ballMode = 'fly'; ballV.copy(v); sfx('whoosh'); GARRY.mo
 function fetchGot(d) { d.mode = 'return'; ballMode = 'carry'; sfx('tap', .5); }
 function fetchBack(d) { d.mode = 'follow'; ballMode = 'offer'; VRS.fetches++; saveVR(); d.p.hop = 1.2; if (VRS.fetches % 3 === 1) say('garry_fetch', 'Garry', 'Again! Again! Throw it again!', { ifQuiet: true }); }
 function fetchTick(dt, t, pw, fw) {
-  const hide = !!(AREAS[RIG.area] && AREAS[RIG.area].noDogs) || RIG.lock || FLAGS.dogsAway; ball.visible = !hide; if (hide) return;
+  const hide = RIG.area !== 'casino' || RIG.lock || FLAGS.dogsAway; // dogs only on the main casino floor ball.visible = !hide; if (hide) return;
   if (ballMode === 'fly') { ballV.y -= 9.8 * dt; ball.position.addScaledVector(ballV, dt); if (ball.position.y < .045) { ball.position.y = .045; ballV.y *= -.45; ballV.x *= .7; ballV.z *= .7; sfx('tap', .3);
       if (Math.abs(ballV.y) < .5) { ballMode = 'ground'; GARRY.mode = 'fetch'; GARRY.tx = ball.position.x; GARRY.tz = ball.position.z; say('garry_got', 'Garry', 'Got it! Got it!', { ifQuiet: true }); } }
     const A = AREAS[RIG.area], r = Math.hypot(ball.position.x - A.cx, ball.position.z - A.cz); if (r > A.r + .5) { ball.position.x = A.cx + (ball.position.x - A.cx) * (A.r + .5) / r; ball.position.z = A.cz + (ball.position.z - A.cz) * (A.r + .5) / r; ballV.x *= -.5; ballV.z *= -.5; } }
