@@ -26,7 +26,7 @@ function hit(kind, v = 1) { if (!audio()) return; if (!out) { out = AC.createGai
 
 // ---- the two drums ----
 const LANES = [{ name: 'LEFT', col: '#4fc3ff', sound: 'low', key: ['KeyF', 'KeyA'] }, { name: 'RIGHT', col: '#ff5fd0', sound: 'snare', key: ['KeyJ', 'KeyL'] }];
-const R_DRUM = .2, LX = [-.25, .25], DZ = .66;
+const R_DRUM = .23, LX = [-.28, .28], DZ = .66;
 const KIT = new THREE.Group(); KIT.position.y = .9; T.add(KIT); // its height follows your height
 const chrome = new THREE.MeshPhongMaterial({ color: '#d8dbe2', shininess: 120 }), head = new THREE.MeshLambertMaterial({ color: '#f2ede0' });
 const DRUMS = LANES.map((L, i) => { const g = new THREE.Group(); g.position.set(LX[i], 0, DZ); g.rotation.x = .16; KIT.add(g);
@@ -91,8 +91,14 @@ async function analyze(buf, prog) {
   for (const p of peaks) { p.v = [0, 0, 0]; for (let ch = 0; ch < 3; ch++) { let m = 0; for (let k = -2; k <= 2; k++) m = Math.max(m, flux[ch][p.i + k] || 0); p.v[ch] = m; } }
   return { peaks: peaks.map(p => ({ t: +p.t.toFixed(4), s: +p.s.toFixed(3), v: p.v.map(v => +v.toFixed(2)) })), duration: buf.duration };
 }
-function chartFrom(an, diff) { const D = DIFF[diff], moments = [];
+// find the song's tempo and where the beats fall: onset times are folded on each candidate beat length, the one they line up on best wins
+const GRID = {};
+function beatGrid(id, an) { if (id in GRID) return GRID[id]; const P = an.peaks.filter(p => p.s >= .5); let best = null;
+  if (P.length >= 12) for (let bpm = 70; bpm <= 180; bpm += .25) { const b = 60 / bpm; let cx = 0, sx = 0, w = 0; for (const p of P) { const a = 2 * Math.PI * p.t / b; cx += p.s * Math.cos(a); sx += p.s * Math.sin(a); w += p.s; } const R = Math.hypot(cx, sx) / w, sc = R * (1 - Math.abs(Math.log2(bpm / 110)) * .12); if (!best || sc > best.sc) best = { bpm, sc, R, t0: ((Math.atan2(sx, cx) / (2 * Math.PI)) * b + b) % b }; }
+  return GRID[id] = best && best.R > .3 ? { bpm: best.bpm, beat: 60 / best.bpm, t0: best.t0, R: best.R } : null; }
+function chartFrom(an, diff, grid) { const D = DIFF[diff], moments = [];
   for (const p of an.peaks) { const m = moments[moments.length - 1]; if (m && p.t - m.t < .04) { m.list.push(p); m.s = Math.max(m.s, p.s); } else moments.push({ t: p.t, s: p.s, list: [p] }); }
+  if (grid) for (const m of moments) { const e = grid.beat / 2, k = Math.round((m.t - grid.t0) / e), tg = grid.t0 + k * e, dev = Math.abs(m.t - tg); if (dev < .05) { m.t = tg; m.s *= (k % 2 === 0 ? 1.4 : 1.15); } else m.s *= .75; } // notes follow the beat: snap close onsets to the grid, favour the beats
   for (const m of moments) { const v = [0, 0, 0]; for (const p of m.list) for (let k = 0; k < 3; k++) v[k] = Math.max(v[k], p.v[k]);
     if (v[0] >= 3.2 && v[0] >= .8 * Math.max(v[1], v[2])) m.lane = 2; else if (v[1] >= 2.8 && v[1] >= .6 * v[2]) m.lane = 1; else if (v[0] >= 2.5 && v[0] >= v[1]) m.lane = 2; else { m.lane = 0; m.s *= .55; }
     m.crash = m.lane !== 0 && v[2] >= 6 && v[2] >= v[1]; }
@@ -131,6 +137,7 @@ const MAXN = 60, GEMS = new THREE.InstancedMesh(new THREE.CylinderGeometry(.11, 
 const LCOL = LANES.map(L => new THREE.Color(L.col)), _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _s4 = new THREE.Vector3(1, 1, 1), _p4 = new THREE.Vector3();
 for (let i = 0; i < MAXN; i++) GEMS.setColorAt(i, LCOL[0]); GEMS.count = 0;
 
+function beatPulse() { const g = JAM.grid; if (!g || JAM.st !== 'play') return 0; let b = g.beat; while (60 / b > 140) b *= 2; const ph = (((songT() - g.t0) / b) % 1 + 1) % 1; return Math.max(0, 1 - ph * 3.2); }
 // ---- game state ----
 const JAM = { st: 'menu', diff: 0, page: 0, song: null, notes: [], idx: 0, score: 0, combo: 0, maxCombo: 0, hits: 0, perfect: 0, miss: 0, start: 0, dur: 0, src: null, msg: '', last: '', lastT: 0 };
 VRS.drumScores = VRS.drumScores || {};
@@ -140,9 +147,9 @@ async function loadSong(s) { if (BUF[s.id]) return BUF[s.id]; const ab = s.own ?
   return BUF[s.id] = await new Promise((res, rej) => AC.decodeAudioData(ab, res, rej)); }
 async function startSong(s) { if (JAM.st === 'loading') return; if (!audio()) return; stopSong(); JAM.song = s; JAM.st = 'loading'; JAM.msg = 'Loading ' + s.title + '...'; redraw();
   try { let notes, dur, buf = null; JAM.beat = undefined;
-    if (s.id === 'classic') { const c = classicChart(JAM.diff); notes = c.notes; dur = c.duration; JAM.beat = c.beat; }
+    if (s.id === 'classic') { const c = classicChart(JAM.diff); notes = c.notes; dur = c.duration; JAM.beat = c.beat; JAM.grid = { beat: c.beat, t0: 2 }; }
     else { buf = await loadSong(s); let an = AN[s.id]; if (!an && s.own) { const c = await IDB.getChart(s.id); if (c) an = c.an; }
-      if (!an) { an = await analyze(buf, m => { JAM.msg = m; redraw(); }); if (s.own) IDB.putChart(s.id, an); } AN[s.id] = an; notes = chartFrom(an, JAM.diff ? 2 : 0); dur = buf.duration; }
+      if (!an) { an = await analyze(buf, m => { JAM.msg = m; redraw(); }); if (s.own) IDB.putChart(s.id, an); } AN[s.id] = an; JAM.grid = beatGrid(s.id, an); notes = chartFrom(an, JAM.diff ? 2 : 0, JAM.grid); dur = buf.duration; }
     if (JAM.song !== s || JAM.st !== 'loading') return; if (RIG.area !== 'artfarm') { JAM.st = 'menu'; return; }
     JAM.notes = twoLanes(notes); Object.assign(JAM, { idx: 0, score: 0, combo: 0, maxCombo: 0, hits: 0, perfect: 0, miss: 0, dur, last: '', lastT: 0 });
     JAM.start = AC.currentTime + DIFF[JAM.diff].lead + .5;
@@ -237,7 +244,7 @@ function deckTick(dt, t) {
     if (flight.u >= 1) { const s = flight.s; flight = null; fly.m.visible = false; loaded.m.visible = true; sfx('knock'); JAM.st = 'menu'; startSong(s); } }
   const play = JAM.st === 'play'; DECK.position.lerp(play ? DECK_PLAY : DECK_MENU, Math.min(1, dt * 5)); DECK.rotation.y += ((play ? -.7 : 0) - DECK.rotation.y) * Math.min(1, dt * 5);
   for (const r of REELS) { r.visible = loaded.m.visible; if (play) r.rotation.z -= dt * 3; }
-  const beat = play ? 1 + Math.max(0, Math.sin(songT() * 12)) * .06 : 1; for (const c of cones) c.scale.setScalar(beat);
+  const beat = play ? 1 + beatPulse() * .1 : 1; for (const c of cones) c.scale.setScalar(beat); TRACKS.forEach(m => { m.material.opacity = .16 + (play ? beatPulse() * .22 : 0); });
   for (const p of KEYB) if (p.down > 0) { p.down -= dt; if (p.down <= 0) p.m.position.z = .012; } }
 const resetDeck = () => { flight = null; fly.m.visible = false; if (JAM.st === 'insert') JAM.st = 'menu'; };
 
@@ -249,18 +256,23 @@ function showSongButton(on) { const b = document.getElementById('songBtn'); if (
 
 // ---- the two sticks ----
 const wood = new THREE.MeshPhongMaterial({ color: '#f0d09a', emissive: '#3a2a10' }), UP = new THREE.Vector3(0, 1, 0);
-const STICK = [0, 1].map(i => { const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.CylinderGeometry(.009, .013, .42, 10), wood); g.add(s); const tip = new THREE.Mesh(new THREE.SphereGeometry(.022, 12, 10), new THREE.MeshBasicMaterial({ color: '#fff' })); tip.position.y = .21; g.add(tip); g.visible = false; T.parent.parent.add(g); return { g, tip, prev: new THREE.Vector3(), has: false, armed: [true, true] }; });
-const _tip = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _v = new THREE.Vector3();
-// a hit is the stick tip passing down through a drum head between two frames, however fast you swing
+const STICK = [0, 1].map(i => { const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.CylinderGeometry(.008, .013, .5, 10), wood); s.position.y = .06; g.add(s); const tip = new THREE.Mesh(new THREE.SphereGeometry(.02, 12, 10), new THREE.MeshBasicMaterial({ color: '#fff' })); tip.position.y = .31; g.add(tip); g.visible = false; T.parent.parent.add(g); return { g, tip, prev: new THREE.Vector3(), prevT: 0, has: false, armed: [true, true], dir: new THREE.Vector3(0, -1, -1).normalize(), vel: 0, kick: 0 }; });
+const _tip = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _base = new THREE.Vector3();
+const TIP_LEN = .34, HEAD_UP = .03; // the tip registers just above the head, so the hit lands as you meet it instead of after you push through
+// a hit is the stick tip passing down through (just above) a drum head between two frames, however fast you swing; a swing that lands just outside a head snaps to the nearest drum
 function sticks(dt) { HANDS.forEach((H, i) => { const S = STICK[i]; if (!S) return; if (!H.src) { S.g.visible = false; S.has = false; return; }
-    if (H.isHand) { const b = joint(H, 'index-finger-tip'); if (!b) { S.has = false; return; } _tip.copy(b); S.g.visible = false; }
-    else { const [, dir] = handRay(H), base = handPos(H); _v.copy(dir); _v.y -= .25; _v.normalize(); _tip.copy(base).addScaledVector(_v, .4); S.g.visible = true; S.g.position.copy(base).addScaledVector(_v, .19); S.g.quaternion.setFromUnitVectors(UP, _v); }
+    if (H.isHand) { const b = joint(H, 'index-finger-tip'), w = joint(H, 'wrist'); if (!b) { S.has = false; return; } _base.copy(b); if (w) _v.copy(b).sub(w).normalize(); else _v.set(0, -.5, -1).normalize(); _v.y -= .35; _v.normalize(); }
+    else { const [, dir] = handRay(H); _base.copy(handPos(H)); _v.copy(dir); _v.y -= .45; _v.normalize(); }
+    S.dir.lerp(_v, 1 - Math.exp(-dt * 40)).normalize(); // a touch of smoothing takes the jitter out without adding lag
+    _tip.copy(_base).addScaledVector(S.dir, TIP_LEN); S.g.visible = true; S.g.position.copy(_base).addScaledVector(S.dir, .06); S.g.quaternion.setFromUnitVectors(UP, S.dir); S.kick = Math.max(0, S.kick - dt * 6); S.g.position.addScaledVector(S.dir, -S.kick * .03);
     // the pointer beam only shows when you aim at a button
     const [o, d] = handRay(H), h = pick3(o, d), onButton = h && h.object.userData.click && !DRUMS.some(x => x.top === h.object); H.line.visible = !!onButton; H.dot.visible = !!onButton;
-    if (S.has) for (const D of DRUMS) { D.top.getWorldPosition(_v); D.g.updateMatrixWorld(); D.g.worldToLocal(_a.copy(S.prev)); D.g.worldToLocal(_b.copy(_tip));
-      if (_b.y > .025) S.armed[D.i] = true;
-      if (S.armed[D.i] && _a.y > 0 && _b.y <= 0) { const u = _a.y / (_a.y - _b.y), x = _a.x + (_b.x - _a.x) * u, z = _a.z + (_b.z - _a.z) * u;
-        if (Math.hypot(x, z) < R_DRUM + .05) { S.armed[D.i] = false; strike(D.i, clamp((_a.y - _b.y) / Math.max(dt, .001) / 2.5, .4, 1.2), H); } } }
+    if (S.has) { const vy = (S.prev.y - _tip.y) / Math.max(dt, .001); S.vel = vy;
+      for (const D of DRUMS) { D.g.updateMatrixWorld(); D.g.worldToLocal(_a.copy(S.prev)); D.g.worldToLocal(_b.copy(_tip)); if (_b.y > HEAD_UP + .04) S.armed[D.i] = true; }
+      for (const D of DRUMS) { D.g.worldToLocal(_a.copy(S.prev)); D.g.worldToLocal(_b.copy(_tip)); if (!S.armed[D.i] || !(_a.y > HEAD_UP && _b.y <= HEAD_UP)) continue; const u = (_a.y - HEAD_UP) / (_a.y - _b.y), x = _a.x + (_b.x - _a.x) * u, z = _a.z + (_b.z - _a.z) * u;
+        const target = Math.hypot(x, z) < R_DRUM + .1 ? D : null; // a hand's width of forgiveness round the rim
+        if (target) { S.armed[D.i] = false; S.kick = 1; strike(D.i, clamp(vy / 2.2, .45, 1.2), H); } }
+    }
     S.prev.copy(_tip); S.has = true; }); }
 let fitT = 0;
 onFrame((dt, t) => {
