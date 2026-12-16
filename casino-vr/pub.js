@@ -72,7 +72,7 @@ const TIP = .071; // pivot to tip distance
 const DARTS = { you: [0, 1, 2, 3].map(() => ({ g: makeDart('#d42a2a'), st: 'off', v: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), who: 'you' })), him: [0, 1, 2].map(() => ({ g: makeDart('#2aa04a'), st: 'off', v: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), who: 'him' })) };
 const stand = [0, 1, 2].map(i => { const g = makeDart('#d42a2a'); g.parent.remove(g); RACK.add(g); g.position.set(-.13 + i * .13, .1, 0); g.rotation.set(-Math.PI / 2 + .25, 0, 0); g.scale.setScalar(1.7); g.visible = false; return g; });
 const refill0 = () => stand.forEach(s => { s.visible = true; });
-const D = { turn: 'idle', round: 1, left: 3, you: 0, him: 0, ys: [], hs: [], held: null, last: '', t: 0, resolving: 0, best: VRS.dartBest || 0, banner: '' };
+const D = { turn: 'idle', round: 1, left: 3, you: 0, him: 0, ys: [], hs: [], held: null, last: '', t: 0, resolving: 0, best: VRS.dartBest || 0, banner: '', stT: 0, stB: 0, stBest: 0 };
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), NEG_Z = new THREE.Vector3(0, 0, -1);
 const qInv = () => T.getWorldQuaternion(new THREE.Quaternion()).invert();
 
@@ -120,18 +120,27 @@ function stepDart(d, dt) {
 function land(d, hx, hy) { const dx = hx - 0, dy = hy - BY, inBoard = Math.hypot(dx, dy) < BOARD_R + .005, onWall = Math.abs(hx) < 4.2 && hy > .1 && hy < 3.0, s = inBoard ? score(dx, dy) : { pts: 0, txt: onWall ? 'In the wall' : 'Missed' };
   d.st = 'stuck'; const dir = d.dir.clone(); dir.z = Math.min(dir.z, -.55); dir.normalize(); d.g.quaternion.setFromUnitVectors(NEG_Z, dir); d.g.position.set(hx, hy, BZ).addScaledVector(dir, -(TIP - .014)); d.stuckAt = performance.now(); d.wob = 1; SND.thunk(inBoard ? 1 : .6);
   if (d.who === 'you') for (const H of HANDS) pulse(H, .5, 28); resolved(d, s); }
-function resolved(d, s) { d.pts = s.pts; callout(d, s); if (d.who === 'you') { D.you += s.pts; D.rY += s.pts; D.dartsY.push(s); } else { D.him += s.pts; D.rH += s.pts; D.dartsH.push(s); } D.last = (d.who === 'you' ? 'You: ' : 'Landlord: ') + s.txt + (s.pts ? ' (' + s.pts + ')' : ''); D.resolving--; D.t = Math.max(D.t, .5); }
+function resolved(d, s) { d.pts = s.pts; callout(d, s); if (s.pts > 0) hitFlash(s); if (d.who === 'you') { D.you += s.pts; D.rY += s.pts; D.dartsY.push(s); } else { D.him += s.pts; D.rH += s.pts; D.dartsH.push(s); } D.last = (d.who === 'you' ? 'You: ' : 'Landlord: ') + s.txt + (s.pts ? ' (' + s.pts + ')' : ''); D.resolving--; D.t = Math.max(D.t, .5); }
 function callout(d, s) { const x = d.g.position.x, y = (d.g.position.y || BY) + .3;
   if (s.pts > 0) pop(T, s.pts >= 40 || s.bull === 2 ? s.txt.toUpperCase() + ' ' + s.pts : s.txt + ' · ' + s.pts, clamp(x, -.8, .8), clamp(y, 1.2, 2.5), BZ + .35, 1.2, 1.5, s.pts >= 40 ? '#ffe45c' : '#fff'); else pop(T, s.txt, clamp(x, -.8, .8), clamp(y, 1.2, 2.4), BZ + .35, 1.1, 1.3, '#ff8a8a');
   if (s.bull === 2) { SND.ding(); SND.cheer(); L('pub_bull', pick(['Bullseye! Get you!', 'Right in the middle!']), { now: true }); } else if (s.pts >= 40) { SND.ding(); } else if (s.pts === 0) { if (s.txt === 'In the wall') L('pub_wall' + (Math.random() < .5 ? 0 : 1), pick(['Oi! Mind me wallpaper!', 'That one is going on your tab.']), { ifQuiet: true }); } }
 
+// the wedge you hit lights up for a moment
+const FLASH = [];
+function hitFlash(s) { const col = s.bull ? '#ff4a4a' : s.m === 3 ? '#ffd54a' : s.m === 2 ? '#7fe0ff' : '#ffffff'; let geo;
+  if (s.bull) geo = new THREE.CircleGeometry((s.bull === 2 ? 6.35 : 15.9) * SC / 1000, 28);
+  else { const i = ORDER.indexOf(s.n), th = Math.PI / 2 - i * Math.PI / 10, [r0, r1] = s.m === 3 ? [99, 107] : s.m === 2 ? [162, 170] : [15.9, 162]; geo = new THREE.RingGeometry(r0 * SC / 1000, r1 * SC / 1000, 10, 1, th - Math.PI / 20, Math.PI / 10); }
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.position.set(0, BY, BZ + .004); T.add(m); FLASH.push({ m, t: 0 }); }
 // ---------------- the game ----------------
-function resetGame() { Object.assign(D, { turn: 'you', round: 1, left: 3, you: 0, him: 0, ys: [], hs: [], rY: 0, rH: 0, dartsY: [], dartsH: [], last: '', banner: '', resolving: 0, t: 0, phase: 'throw' }); refill(); }
+function resetGame() { Object.assign(D, { stT: 0, stB: 0, stBest: 0, turn: 'you', round: 1, left: 3, you: 0, him: 0, ys: [], hs: [], rY: 0, rH: 0, dartsY: [], dartsH: [], last: '', banner: '', resolving: 0, t: 0, phase: 'throw' }); refill(); }
 function refill() { stand.forEach((s, i) => { s.visible = i < D.left; }); }
 refill0();
 function clearBoard() { for (const d of [...DARTS.you, ...DARTS.him]) { d.st = 'off'; d.g.visible = false; } }
-function afterYou() { D.ys.push(D.rY); const t3 = D.rY; clearBoard(); D.turn = 'him'; D.phase = 'wait'; D.t = 1.1; D.rH = 0; D.dartsH = []; D.hn = 0; L('pub_you' + Math.floor(Math.random() * 3), t3 >= 100 ? pick(['Blimey, ' + t3 + '! Not bad at all.']) : t3 >= 45 ? pick(['Decent round, that.', 'Not bad. Not bad at all.']) : pick(['Hmm. Have you had a go before?', 'Ooh, unlucky.', 'Well, you did hit the pub.']), { now: true }); if (t3 === 180) { SND.cheer(); confetti(T.localToWorld(new THREE.Vector3(0, 2.2, BZ + .5)), 160); toast('ONE HUNDRED AND EIGHTY!', 4); } }
-function landlordThrow() { const sig = .05 + D.round * .01, tx = rnd(-.02, .02), ty = BY + rnd(-.03, .1); const dart = DARTS.him[D.hn++], from = new THREE.Vector3(.95 + rnd(-.04, .04), 1.52, .9);
+function afterYou() { D.ys.push(D.rY); const t3 = D.rY; const ds = D.dartsY.slice(); D.stT += ds.filter(s => s.m === 3).length; D.stB += ds.filter(s => s.bull === 2).length; D.stBest = Math.max(D.stBest, t3);
+  const nt = s => s.m === 3 ? 'T' + s.n : s.m === 2 ? 'D' + s.n : s.bull ? (s.bull === 2 ? 'Bull' : '25') : String(s.pts); D.last = `Round ${D.round}: ${t3}  (${ds.map(nt).join(' ')})`;
+  const key = s => s.n || (s.bull ? 'B' + s.bull : 0); if (ds.length === 3 && key(ds[0]) && ds.every(s => key(s) === key(ds[0]))) { addChips(15); toast('HAT TRICK! Three in the same spot  +15 chips', 4); SND.cheer(); } else if (t3 >= 100 && t3 < 180) { addChips(5); toast('TON! ' + t3 + '  +5 chips', 3); }
+  clearBoard(); D.turn = 'him'; D.phase = 'wait'; D.t = 1.1; D.rH = 0; D.dartsH = []; D.hn = 0; L('pub_you' + Math.floor(Math.random() * 3), t3 >= 100 ? pick(['Blimey, ' + t3 + '! Not bad at all.']) : t3 >= 45 ? pick(['Decent round, that.', 'Not bad. Not bad at all.']) : pick(['Hmm. Have you had a go before?', 'Ooh, unlucky.', 'Well, you did hit the pub.']), { now: true }); if (t3 === 180) { SND.cheer(); confetti(T.localToWorld(new THREE.Vector3(0, 2.2, BZ + .5)), 160); toast('ONE HUNDRED AND EIGHTY!', 4); } }
+function landlordThrow() { const lead = D.you - D.him, sig = (.05 + D.round * .01) * (lead > 40 ? .78 : lead < -40 ? 1.2 : 1), tx = rnd(-.02, .02), ty = BY + rnd(-.03, .1); const dart = DARTS.him[D.hn++], from = new THREE.Vector3(.95 + rnd(-.04, .04), 1.52, .9);
   const aimx = tx + (Math.random() + Math.random() + Math.random() - 1.5) * sig * 1.6, aimy = ty + (Math.random() + Math.random() + Math.random() - 1.5) * sig * 1.6; D.resolving++; launch(dart, from, solve(from, aimx, aimy, 7.6), 'him'); }
 function afterHim() { D.hs.push(D.rH); clearBoard(); const y = D.rY, h = D.rH; L('pub_r' + Math.floor(Math.random() * 3), h > y ? pick(["Ha! That's how it's done!", 'Another pint for me, I think.']) : h < y ? pick(["Beginner's luck.", 'You are on form tonight.']) : 'All square, that round.', { now: true });
   D.round++; if (D.round > 5) return finish(); D.turn = 'you'; D.left = 3; D.rY = 0; D.dartsY = []; D.phase = 'throw'; refill(); }
@@ -139,7 +148,7 @@ function finish() { D.turn = 'over'; D.phase = 'over'; D.left = 3; refill0(); co
   if (D.you > D.best) { D.best = D.you; VRS.dartBest = D.best; saveVR(); }
   D.banner = win ? `YOU WIN ${D.you}–${D.him}!` : draw ? `A DRAW ${D.you}–${D.him}!` : `LANDLORD WINS ${D.him}–${D.you}`; D.last = `+${chips} Freak Chips · grab a dart to play again`;
   if (win) { SND.win(); confetti(T.localToWorld(new THREE.Vector3(0, 2.2, BZ + .6)), 180); L('pub_win', pick(['Fair play. The next round is on me. Pretend, mind.', 'You beat me! Do not tell the regulars.']), { now: true }); } else { SND.lose(); L('pub_lose', pick(['Better luck next time, love.', 'Years of practice, that. Have another go.']), { now: true }); }
-  toast(D.banner + ` · +${chips} chips`, 5); }
+  toast(D.banner + ` · +${chips} chips`, 5); setTimeout(() => toast(`Best round ${D.stBest} · Trebles ${D.stT} · Bulls ${D.stB}`, 5), 1800); }
 function onThrow() { D.left--; D.resolving++; stand.forEach((s, i) => { s.visible = i < D.left; }); }
 
 GRABS.push({ mesh: rackHit, near: p => D.turn !== 'him' && D.turn !== 'wait' && D.left > 0 && !D.held && RACK.getWorldPosition(_v).distanceTo(p) < .42, can: () => (D.turn === 'idle' || D.turn === 'over' || (D.turn === 'you' && D.left > 0)) && !D.held && RIG.at === 'darts',
@@ -254,6 +263,7 @@ const _p = new THREE.Vector3(); let prevM = new THREE.Vector2();
 onFrame((dt, t) => {
   if (RIG.area !== 'pub') { sight.visible = false; box2.style.display = 'none'; return; }
   box2.style.display = RIG.at === 'publandlord' && !renderer.xr.isPresenting && TALK.ready ? '' : 'none';
+  for (let i = FLASH.length - 1; i >= 0; i--) { const f = FLASH[i]; f.t += dt; f.m.material.opacity = Math.max(0, .8 * (1 - f.t / .9)); if (f.t > .9) { T.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); FLASH.splice(i, 1); } }
   // flicker the fire and the lamps
   if (LAMPS.fire) { LAMPS.fire[0].material.opacity = .75 + Math.sin(t * 9) * .12 + Math.sin(t * 23) * .08; LAMPS.fire[0].scale.setScalar(1.6 + Math.sin(t * 7) * .12); LAMPS.fire[1].scale.setScalar(.8 + Math.sin(t * 13) * .1); }
   // the landlord: head follows you, wipes a glass, mouth moves when he talks
@@ -272,4 +282,4 @@ onFrame((dt, t) => {
   const flat = !renderer.xr.isPresenting && RIG.at === 'darts'; if (flat) { const a = aimPoint(t); D.moveV = Math.min(1, mouse.distanceTo(prevM) * 40); prevM.copy(mouse); sight.visible = !!a && (D.turn === 'idle' || D.turn === 'over' || (D.turn === 'you' && D.left > 0)) && !pending(); if (a) { sight.position.set(a.x, a.y, BZ + .02); sight.scale.setScalar(1 + (D.moveV || 0) * 1.5); } renderer.domElement.style.cursor = 'crosshair'; } else { sight.visible = false; if (RIG.at !== 'darts') renderer.domElement.style.cursor = ''; }
 });
 void KEYS; void scene; void lastMouse; void boardPos; void cone; void rnd;
-if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { PUB: { Q, qStart, qAnswer, D, DARTS, score, resetGame, mouse, landlordThrow, chat, SND } });
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { PUB: { afterYou, finish, hitFlash, FLASH, Q, qStart, qAnswer, D, DARTS, score, resetGame, mouse, landlordThrow, chat, SND } });
