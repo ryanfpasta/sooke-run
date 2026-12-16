@@ -1,0 +1,66 @@
+// Humanoid characters for the shoot-up: the free Universal Animation Library mannequin, dressed as Han Solo, armoured troopers or the Dark Lord
+// by painting each vertex by the bone that moves it (so sleeves, vest, trousers, boots, armour plates land in the right places), plus a few attached parts.
+import { THREE } from './core.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import * as K from './shootkit.js';
+
+let BASE = null, CLIPS = {}, loading = null; const DRESSED = {};
+export function loadHumans() {
+  if (loading) return loading;
+  const ld = new GLTFLoader().setPath('shoot/m/');
+  loading = Promise.all([ld.loadAsync('ual1.glb'), ld.loadAsync('ual2.glb'), K.loadAll(['e_Gun_Pistol', 'e_Gun_Rifle'])]).then(([a, b]) => { BASE = a.scene; for (const c of [...a.animations, ...b.animations]) CLIPS[c.name] = c; return true; });
+  return loading;
+}
+export const clipNames = () => Object.keys(CLIPS);
+
+const zoneOf = n => /head|neck/.test(n) ? 'head' : /hand|f_|thumb/.test(n) ? 'hand' : /forearm/.test(n) ? 'forearm' : /upper_arm|shoulder/.test(n) ? 'uarm' : /spine/.test(n) ? 'torso' : /hips|root/.test(n) ? 'hips' : /thigh/.test(n) ? 'thigh' : /shin/.test(n) ? 'shin' : /foot|toe/.test(n) ? 'foot' : 'torso';
+const SCHEMES = {
+  han: { head: '#d6a07a', hand: '#d6a07a', forearm: '#ece7da', uarm: '#ece7da', torso: '#1c1c20', hips: '#222a40', thigh: '#26324e', shin: '#26324e', foot: '#181310', joints: null },
+  trooper: { head: '#e8e8ea', hand: '#17171a', forearm: '#e2e2e4', uarm: '#e6e6e8', torso: '#ececee', hips: '#e0e0e2', thigh: '#e2e2e4', shin: '#e6e6e8', foot: '#e8e8ea', joints: '#141418' },
+  sith: { head: '#0c0c10', hand: '#0a0a0c', forearm: '#101014', uarm: '#101014', torso: '#0e0e12', hips: '#0e0e12', thigh: '#0e0e12', shin: '#0c0c10', foot: '#08080a', joints: '#08080a' },
+  guard: { head: '#4a5a3a', hand: '#1a1a1a', forearm: '#55664a', uarm: '#55664a', torso: '#4a5a3a', hips: '#3a4a30', thigh: '#3a4a30', shin: '#33422a', foot: '#171717', joints: '#1a1f16' },
+};
+function dressed(scheme) {
+  if (DRESSED[scheme]) return DRESSED[scheme]; const S = SCHEMES[scheme] || SCHEMES.trooper; const root = cloneSkinned(BASE); const col = {}; for (const k in S) if (S[k]) col[k] = new THREE.Color(S[k]);
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  root.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry = o.geometry.clone(), sk = o.skeleton, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = si.count, c = new Float32Array(n * 3), isJoint = /Joints/.test(o.material.name || '');
+    for (let i = 0; i < n; i++) { let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } } const z = zoneOf(sk.bones[best].name); const cc = (isJoint && S.joints) ? new THREE.Color(S.joints) : col[z]; c[i * 3] = cc.r; c[i * 3 + 1] = cc.g; c[i * 3 + 2] = cc.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); o.material = mat; o.frustumCulled = false; });
+  return DRESSED[scheme] = root;
+}
+const bone = (root, n) => root.getObjectByName(n);
+
+export function makeHuman(scheme, opt = {}) {
+  const base = dressed(scheme), model = cloneSkinned(base), g = new THREE.Group(); g.add(model); const mixer = new THREE.AnimationMixer(model), acts = {}; let cur = null;
+  const S = opt.scale || 1; model.scale.setScalar(S);
+  const A = n => { if (!acts[n] && CLIPS[n]) acts[n] = mixer.clipAction(CLIPS[n]); return acts[n]; };
+  const H = { root: g, model, mixer, scheme, bones: { head: bone(model, 'DEF-head'), handR: bone(model, 'DEF-handR'), handL: bone(model, 'DEF-handL'), spine: bone(model, 'DEF-spine003'), hips: bone(model, 'DEF-hips') }, gun: null, cur: '',
+    play(n, o = {}) { const a = A(n); if (!a) return null; if (H.cur === n && !o.restart) return a; a.reset(); a.setLoop(o.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = !!o.once; a.timeScale = o.speed || 1; a.setEffectiveWeight(1); if (cur && cur !== a) cur.crossFadeTo(a, o.fade === undefined ? .18 : o.fade, false); a.play(); cur = a; H.cur = n; return a; },
+    shoot(n = 'Pistol_Shoot') { const a = A(n); if (!a) return; a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = false; a.setEffectiveWeight(.9); a.play(); }, // overlay
+    dur: n => (CLIPS[n] ? CLIPS[n].duration : 0), update(dt) { mixer.update(dt); } };
+  // attachments
+  const add = (b, m, p, r, s = 1) => { if (!b) return m; m.position.set(...p); m.rotation.set(...r); m.scale.setScalar(s); b.add(m); return m; };
+  const mat = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, o));
+  if (scheme === 'trooper') { // helmet with a dark visor
+    const hb = H.bones.head; const helmet = new THREE.Mesh(new THREE.SphereGeometry(.125, 18, 14), mat('#f2f2f4')); helmet.scale.set(1, 1.12, 1.05); add(hb, helmet, [0, .1, .01], [0, 0, 0]);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(.15, .045, .05), mat('#070709')); add(hb, visor, [0, .115, .105], [0, 0, 0]);
+    const chin = new THREE.Mesh(new THREE.BoxGeometry(.07, .05, .05), mat('#2a2a2e')); add(hb, chin, [0, .035, .105], [0, 0, 0]);
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(.3, .35, .12), mat('#d6d6d8')); add(H.bones.spine, pack, [0, .0, -.18], [0, 0, 0]);
+  } else if (scheme === 'sith') { // hooded helm, breath grille and a long cape
+    const hb = H.bones.head; const helm = new THREE.Mesh(new THREE.SphereGeometry(.14, 18, 14), mat('#0a0a0d', { })); helm.scale.set(1, 1.15, 1.1); add(hb, helm, [0, .1, .0], [0, 0, 0]);
+    const dome = new THREE.Mesh(new THREE.ConeGeometry(.15, .1, 16), mat('#0a0a0d')); add(hb, dome, [0, .27, -.02], [0, 0, 0]);
+    const face = new THREE.Mesh(new THREE.BoxGeometry(.13, .09, .05), mat('#050507')); add(hb, face, [0, .06, .12], [0, 0, 0]);
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(.014, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff2020' })); add(hb, eyeL, [-.04, .12, .13], [0, 0, 0]); const eyeR = eyeL.clone(); add(hb, eyeR, [.04, .12, .13], [0, 0, 0]);
+    const capeG = new THREE.PlaneGeometry(.7, 1.45, 6, 8); capeG.translate(0, -.72, 0); const cape = new THREE.Mesh(capeG, new THREE.MeshLambertMaterial({ color: '#0b0b0f', side: THREE.DoubleSide })); add(H.bones.spine, cape, [0, .12, -.14], [0.1, 0, 0]); H.cape = cape; H.capeBase = capeG.attributes.position.array.slice();
+    const chest = new THREE.Mesh(new THREE.BoxGeometry(.24, .18, .06), mat('#16161c')); add(H.bones.spine, chest, [0, -.02, .17], [0, 0, 0]);
+    for (const [x, c] of [[-.06, '#ff3b2e'], [0, '#2e9bff'], [.06, '#ffd23f']]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.025, .02, .01), new THREE.MeshBasicMaterial({ color: c })); add(H.bones.spine, l, [x, -.02, .205], [0, 0, 0]); }
+  } else if (scheme === 'han') { // brown hair and a gun belt
+    const hb = H.bones.head; const hair = new THREE.Mesh(new THREE.SphereGeometry(.118, 14, 10, 0, Math.PI * 2, 0, Math.PI * .55), mat('#4a2e18')); add(hb, hair, [0, .12, -.01], [-.15, 0, 0]);
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .05, 14), mat('#3a2415')); add(H.bones.hips, belt, [0, .08, 0], [0, 0, 0]);
+  } else if (scheme === 'guard') { const hb = H.bones.head; const cap = new THREE.Mesh(new THREE.SphereGeometry(.125, 14, 10, 0, Math.PI * 2, 0, Math.PI * .6), mat('#3a4a2e')); add(hb, cap, [0, .12, 0], [0, 0, 0]); }
+  // weapon in the right hand
+  if (opt.gun !== false) { const gm = K.make(opt.gun === 'rifle' ? 'e_Gun_Rifle' : 'e_Gun_Pistol'); gm.rotation.y = -Math.PI / 2; const holder = new THREE.Group(); holder.add(gm); H.gunHolder = holder; H.gun = gm; if (H.bones.handR) H.bones.handR.add(holder); holder.position.set(0, .04, .02); holder.rotation.set(0, 0, 0); holder.scale.setScalar(opt.gunScale || 1.2); }
+  H.setCape = (t) => { if (!H.cape) return; const p = H.cape.geometry.attributes.position, b = H.capeBase; for (let i = 0; i < p.count; i++) { const y = -b[i * 3 + 1], w = Math.min(1, y / 1.4); p.setZ(i, b[i * 3 + 2] - w * (.16 + .1 * Math.sin(t * 2.2 + b[i * 3] * 4 + y * 2.5)) - w * w * .1 * Math.sin(t * 3.1 + b[i * 3] * 6)); } p.needsUpdate = true; H.cape.geometry.computeVertexNormals(); };
+  return H;
+}

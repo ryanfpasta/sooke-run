@@ -266,7 +266,7 @@ export function teleportTo(pW) { if (RIG.lock) return; // pW in WORLD coords: pu
   clampRig(); applyRig(); sfx('whoosh'); checkStation(); }
 export function snapTurn(da) { const head = headLocal(); const c0 = Math.cos(RIG.yaw), s0 = Math.sin(RIG.yaw); const hx = RIG.x + c0 * head.x + s0 * head.z, hz = RIG.z - s0 * head.x + c0 * head.z;
   RIG.yaw += da; const c = Math.cos(RIG.yaw), s = Math.sin(RIG.yaw); RIG.x = hx - (c * head.x + s * head.z); RIG.z = hz - (-s * head.x + c * head.z); applyRig(); }
-function walk(dx, dz) { if (RIG.lock) return; RIG.x += dx; RIG.z += dz; clampRig(); applyRig(); }
+function walk(dx, dz) { if (RIG.lock) return; const A = AREAS[RIG.area]; if (A && A.walk) { const r = A.walk(dx, dz); dx = r[0]; dz = r[1]; } RIG.x += dx; RIG.z += dz; clampRig(); applyRig(); } // an area can supply its own collision (A.walk returns the allowed move)
 function clampRig() { const A = AREAS[RIG.area] || AREAS.casino; const dx = RIG.x - A.cx, dz = RIG.z - A.cz, r = Math.hypot(dx, dz); if (r > A.r) { RIG.x = A.cx + dx * A.r / r; RIG.z = A.cz + dz * A.r / r; } }
 function checkStation() { const n = nearestStation(); if (n !== RIG.at) { RIG.at = n; UI.dirty = true; NAV.forEach(f => f(n)); } }
 floorMesh.userData.click = (hit) => { if (renderer.xr.isPresenting) teleportTo(WORLD.worldToLocal(hit.point.clone())); };
