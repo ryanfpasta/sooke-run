@@ -187,18 +187,18 @@ function hitDuck(dk) {
   for (const H of HANDS) { pulse(H, .9, 50); setTimeout(() => pulse(H, .5, 40), 70); } drawHUD(); }
 
 // ---------------- the game ----------------
-function perWave() { return D.round >= 3 ? 2 : 1; }
+function perWave() { return D.round >= 5 ? 2 : 1; }
 function startGame() { audio(); Object.assign(D, { on: true, round: 1, score: 0, startedAt: performance.now() / 1000 }); sfx('click'); startRound(); say('duck_start', 'Garry', pick(["Ay up me duck! Let's go, the ducks are out!", "Ay up! Ducks are out, me duck!"]), { now: true }); UI.dirty = true; drawBtn(false); }
-function startRound() { D.tally = Array(10).fill(0); D.wave = 0; D.hits = 0; D.per = perWave(); D.need = Math.min(9, 5 + D.round); D.speedMul = Math.min(2.3, 1 + (D.round - 1) * .13); D.ph = 'banner'; D.t = 2.4; D.banner = 'ROUND ' + D.round; hideDucks();
+function startRound() { D.tally = Array(10).fill(0); D.wave = 0; D.hits = 0; D.per = perWave(); D.need = Math.min(8, 5 + Math.floor((D.round + 1) / 2)); D.speedMul = Math.min(1.7, 1 + (D.round - 1) * .06); D.ph = 'banner'; D.t = 2.4; D.banner = 'ROUND ' + D.round; hideDucks();
   pop(T, 'ROUND ' + D.round, 0, 4.2, -7, 3.6, 2.2, '#ffe45c'); SND.rack(); drawHUD(); }
 function hideDucks() { for (const dk of D.ducks) dk.m.visible = false; D.ducks = []; }
 function spawnWave() { hideDucks(); D.shots = 3; D.waveHits = 0; D.ph = 'fly'; D.t = 0; D.startedAt = performance.now() / 1000; SND.rack(); gun.userData.leds.forEach(l => l.material.color.set('#ffd23a'));
-  const n = D.per, base = 3.2 + D.round * .42, picked = [];
-  for (let i = 0; i < n; i++) { const gold = Math.random() < .08 + D.round * .01, robin = !gold && D.round >= 2 && Math.random() < .12, kind = gold ? 'gold' : robin ? 'robin' : D.round < 2 ? 'mallard' : pick(D.round < 4 ? ['mallard', 'mallard', 'redhead'] : ['mallard', 'redhead', 'blue']);
+  const n = D.per, base = 3.0 + Math.min(D.round, 12) * .22, picked = [];
+  for (let i = 0; i < n; i++) { const gold = Math.random() < .08 + D.round * .01, robin = !gold && D.round >= 2 && Math.random() < .12, kind = gold ? 'gold' : robin ? 'robin' : D.round < 2 ? 'mallard' : pick(D.round < 5 ? ['mallard', 'mallard', 'redhead'] : D.round < 8 ? ['mallard', 'redhead', 'redhead'] : ['mallard', 'redhead', 'blue']);
     const slot = POOL[kind].find(x => !x.m.visible && !picked.includes(x)) || makeDuck(kind); picked.push(slot); if (!POOL[kind].includes(slot)) POOL[kind].push(slot);
     const x0 = rnd(-4, 4) + (i ? (i % 2 ? 2 : -2) : 0), ang = (rnd(.9, 1.2)) * (Math.random() < .5 ? 1 : -1) * 1 + (Math.random() < .5 ? 0 : 0);
     const dir = Math.PI / 2 + rnd(-.7, .7); slot.state = 'fly'; slot.got = false; slot.said = 0; slot.t = 0; slot.idx = D.wave * n + i; slot.m.visible = true; slot.m.position.set(x0, .5, rnd(-7.4, -5.2)); slot.m.rotation.set(0, 0, 0); slot.m.scale.set(1, 1, 1); slot.mat.map = DUCK[kind][0];
-    slot.sp = base * (gold ? 1.7 : kind === 'blue' ? 1.25 : 1) * D.speedMul; slot.th = dir; slot.turn = rnd(.6, 1.3); slot.life = Math.max(3.4, 6.4 - D.round * .35); slot.flap = rnd(0, 3); slot.vx = Math.cos(dir) * slot.sp; slot.vy = Math.sin(dir) * slot.sp; slot.vz = 0; D.ducks.push(slot); void ang; }
+    slot.sp = base * (gold ? 1.7 : kind === 'blue' ? 1.25 : 1) * D.speedMul; slot.th = dir; slot.turn = rnd(.6, 1.3); slot.life = Math.max(4.4, 6.6 - D.round * .15); slot.flap = rnd(0, 3); slot.vx = Math.cos(dir) * slot.sp; slot.vy = Math.sin(dir) * slot.sp; slot.vz = 0; D.ducks.push(slot); void ang; }
   if (n === 2) D.ducks.forEach((d, i) => { d.vx = Math.abs(d.vx) * (i ? 1 : -1); }); }
 function endWave() { const kinds = D.ducks.filter(d => d.state === 'done' && d.got).map(d => d.kind); let x = 0; const g = D.ducks.filter(d => d.got); if (g.length) x = g[0].m.position.x;
   else if (D.ducks.length) x = D.ducks[0].m.position.x; D.ducks.filter(d => !d.got && d.state === 'gone').forEach(d => { D.tally[d.idx] = 2; });
