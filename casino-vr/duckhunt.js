@@ -1,8 +1,8 @@
-// Sooke Fair Duck Shoot: a carnival booth beside the pond. Pick up the Freak Zapper, three shots a wave, ducks burst out of the hedge,
+// London Duck Shoot (Ay up me duck!): a carnival booth on the Thames Embankment. Pick up the Freak Zapper, three shots a wave, ducks in English costumes burst out from behind the wall,
 // Garry fetches what you hit (and laughs at what you miss). VR: aim with the controller (use your other hand on the barrel to steady it).
 // Flat screen: mouse to aim, click or Space to fire.
 import { THREE, rnd, pick, clamp, standee, say, sfx, PICK, station, area, door, onFrame, renderer, camera, camW, pulse, HANDS, handPos, handRay, pop, addChips, toast, UI, mkCanvas, canvasTex, rr, MAT, box, VRS, saveVR, KEYS, RIG, SANS, goStation, scene, WORLD, audio, playClip, confetti } from './core.js';
-import { skyTex, hillsTex, waterTex, hedgeTex, reedTex, woodTex, awningTex, valanceTex, bannerTex, DUCK, DUCK_KINDS } from './duckart.js';
+import { skyTex, skylineTex, waterTex, wallTex, railTex, lampTex, phoneTex, woodTex, awningTex, valanceTex, bannerTex, DUCK, DUCK_KINDS } from './duckart.js';
 export { duckDoorPic } from './duckart.js';
 
 const AX = 300, AZ = -300;
@@ -13,19 +13,19 @@ if (A.floor) { const i = PICK.indexOf(A.floor); if (i >= 0) PICK.splice(i, 1); }
 // ---------------- the fairground: sky, hills, pond, reeds, hedge ----------------
 const bm = (map, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ map, fog: false }, o));
 const sky = new THREE.Mesh(new THREE.SphereGeometry(68, 40, 20), bm(skyTex, { side: THREE.BackSide })); sky.position.y = 1.7; sky.rotation.y = 2.4; G.add(sky);
-const hills = new THREE.Mesh(new THREE.CylinderGeometry(62, 62, 15, 64, 1, true), bm(hillsTex, { side: THREE.BackSide, transparent: true, depthWrite: false })); hills.position.y = 6.2; G.add(hills);
+const hills = new THREE.Mesh(new THREE.CylinderGeometry(62, 62, 48.8, 64, 1, true), bm(skylineTex, { side: THREE.BackSide, transparent: true, depthWrite: false })); hills.position.y = 24.4 - .03; G.add(hills); // the London skyline ring
 const water = new THREE.Mesh(new THREE.CircleGeometry(66, 48), bm(waterTex)); water.rotation.x = -Math.PI / 2; water.position.y = -.03; G.add(water);
 function planeAt(parent, tex, w, h, x, y, z, ry = 0, opt = {}) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial(Object.assign({ map: tex, transparent: true, alphaTest: .35, side: THREE.DoubleSide }, opt))); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m; }
 
 const st = station('duckhunt', 'DUCK SHOOT', AX, AZ + 1.0, 0, 'duckhunt', { place: 'Rooms', noSign: true });
 const T = st.grp;
 st.desk = [new THREE.Vector3(0, 1.78, 1.45), new THREE.Vector3(0, 2.7, -6)];
-// hedge: a long curve that hides the launch spot; ducks rise from behind it
-for (const [x, z, ry] of [[0, -3.8, 0], [-5.9, -2.9, .8], [5.9, -2.9, -.8], [-9.5, -.2, 1.35], [9.5, -.2, -1.35]]) { planeAt(T, hedgeTex, 9, 1.6, x, .72, z, ry); }
-// reeds along the pond edge
-for (let i = 0; i < 60; i++) { const a = -Math.PI / 2 + (i / 59 - .5) * 2.7 + rnd(-.04, .04), R = 9.7 + rnd(-.3, .5), h = rnd(1.3, 2.4), px = Math.cos(a) * R, pz = Math.sin(a) * R - 1.0; planeAt(G, reedTex, h * .5, h, px, h / 2 - .02, pz, Math.atan2(-px, 2 - pz) + rnd(-.25, .25)); }
-// a few cattail sprites and a lily pad or two floating further out
-for (let i = 0; i < 9; i++) { const lp = new THREE.Mesh(new THREE.CircleGeometry(rnd(.35, .6), 14), new THREE.MeshBasicMaterial({ color: '#3c8d3c' })); lp.rotation.x = -Math.PI / 2; lp.position.set(rnd(-9, 9), -.01, rnd(-16, -10)); G.add(lp); }
+// stone wall: a long curve that hides the launch spot; ducks rise from behind it
+for (const [x, z, ry] of [[0, -3.8, 0], [-5.9, -2.9, .8], [5.9, -2.9, -.8], [-9.5, -.2, 1.35], [9.5, -.2, -1.35]]) { planeAt(T, wallTex, 9, 1.6, x, .72, z, ry); }
+// black iron railings round the edge, with Victorian lamp posts and red phone boxes
+for (let i = 0; i < 14; i++) { const a = -Math.PI / 2 + (i / 13 - .5) * 2.9, Rr = 9.7, px = Math.cos(a) * Rr, pz = Math.sin(a) * Rr - 1.0; planeAt(G, railTex, 2.3, 1.3, px, .65, pz, Math.atan2(-px, 2 - pz)); }
+for (const a of [-1.15, -.55, .1, .75]) { const px = Math.cos(-Math.PI / 2 + a) * 9.3, pz = Math.sin(-Math.PI / 2 + a) * 9.3 - 1.0; planeAt(G, lampTex, .9, 3.6, px, 1.8, pz, Math.atan2(-px, 2 - pz)); }
+for (const a of [-1.4, 1.0]) { const px = Math.cos(-Math.PI / 2 + a) * 9.0, pz = Math.sin(-Math.PI / 2 + a) * 9.0 - 1.0; planeAt(G, phoneTex, 1.1, 1.85, px, .93, pz, Math.atan2(-px, 2 - pz)); }
 
 // ---------------- the booth: counter, awning, posts, bunting ----------------
 const wood = new THREE.MeshLambertMaterial({ map: woodTex });
@@ -121,7 +121,7 @@ function dogPop(x, hitKinds) { dog.ph = 'up'; dog.t = 0; dog.x = clamp(x, -4, 4)
     const kind = hitKinds.length > 1 ? hitKinds[k] : hitKinds[0]; p.held.visible = !dog.laugh && !!kind; if (p.held.visible) { p.held.material.map = DUCK[kind][3]; p.held.position.set(k ? -.34 : .34, 1.0, .06); p.held.scale.x = k ? -.62 : .62; } });
   const who1 = PUPS[who[0]].name;
   if (dog.laugh) { SND.laugh(); setTimeout(() => playClip('bark' + (1 + Math.floor(Math.random() * 3)), .6), 250); setTimeout(() => playClip('bark' + (1 + Math.floor(Math.random() * 3)), .5), 520); say('duck_laugh' + Math.floor(Math.random() * 3), pick(['Garry', 'Mezzi']), pick(['Ha ha ha! You missed!', 'Better luck next one!', 'Even I could not miss that one!']), { now: true }); }
-  else { SND.yip(); say('duck_fetch', who1, pick(['Got it! Got it!', 'Fetched!', 'Good shot!']), { now: true }); } }
+  else { SND.yip(); say('duck_fetch', who1, pick(['Got it! Got it!', 'Fetched!', 'Ay up me duck, good shot!', 'Good shot!']), { now: true }); } }
 
 // ---------------- the Freak Zapper (gun model) ----------------
 const GUN = new THREE.Group(); GUN.visible = false; scene.add(GUN);
@@ -182,12 +182,12 @@ function screenFlash() { if (renderer.xr.isPresenting) return; flashEl.style.tra
 function sparkAt(p, hit) { spark.position.copy(p); spark.scale.setScalar(Math.max(.5, p.distanceTo(camW) * .22)); spark.material.color.set(hit ? '#ff5a3c' : '#ffe9a0'); spark.userData.hit = hit; sparkT = hit ? .16 : .22; }
 function hitDuck(dk) {
   dk.state = 'hit'; dk.t = 0; dk.mat.map = DUCK[dk.kind][3]; const pts = PTS[dk.kind] * (1 + Math.floor((D.round - 1) / 3) * .0) + D.round * 0; D.score += pts; D.hits++; D.waveHits++; D.tally[dk.idx] = 1;
-  SND.hit(); SND.mark(); if (dk.kind === 'gold') SND.gold(); feathers(dk.m.position, dk.kind); pop(T, '+' + pts, dk.m.position.x, dk.m.position.y + .55, dk.m.position.z, 1.3, 1.3, dk.kind === 'gold' ? '#ffe45c' : '#fff');
+  SND.hit(); SND.mark(); if (dk.kind === 'gold') SND.gold(); feathers(dk.m.position, dk.kind); pop(T, (dk.kind === 'gold' ? 'AY UP ME DUCK! +' : '+') + pts, dk.m.position.x, dk.m.position.y + .55, dk.m.position.z, 1.3, 1.3, dk.kind === 'gold' ? '#ffe45c' : '#fff');
   for (const H of HANDS) { pulse(H, .9, 50); setTimeout(() => pulse(H, .5, 40), 70); } drawHUD(); }
 
 // ---------------- the game ----------------
 function perWave() { return D.round >= 3 ? 2 : 1; }
-function startGame() { audio(); Object.assign(D, { on: true, round: 1, score: 0, startedAt: performance.now() / 1000 }); sfx('click'); startRound(); say('duck_start', 'Garry', "Let's go, partner! Ducks are out!", { now: true }); UI.dirty = true; drawBtn(false); }
+function startGame() { audio(); Object.assign(D, { on: true, round: 1, score: 0, startedAt: performance.now() / 1000 }); sfx('click'); startRound(); say('duck_start', 'Garry', pick(["Ay up me duck! Let's go, the ducks are out!", "Ay up! Ducks are out, me duck!"]), { now: true }); UI.dirty = true; drawBtn(false); }
 function startRound() { D.tally = Array(10).fill(0); D.wave = 0; D.hits = 0; D.per = perWave(); D.need = Math.min(9, 5 + D.round); D.speedMul = Math.min(2.3, 1 + (D.round - 1) * .13); D.ph = 'banner'; D.t = 2.4; D.banner = 'ROUND ' + D.round; hideDucks();
   pop(T, 'ROUND ' + D.round, 0, 4.2, -7, 3.6, 2.2, '#ffe45c'); SND.rack(); drawHUD(); }
 function hideDucks() { for (const dk of D.ducks) dk.m.visible = false; D.ducks = []; }
@@ -210,7 +210,7 @@ function endRound() { hideDucks(); if (D.hits >= D.need) { const perfect = D.hit
 function gameOver() { D.ph = 'over'; D.on = false; hideDucks(); SND.over(); const chips = Math.floor(D.score / 120); if (chips) addChips(chips);
   const high = D.score > D.best; if (high) { D.best = D.score; VRS.duckBest = D.best; saveVR(); }
   pop(T, high ? 'NEW HIGH SCORE!' : 'GAME OVER', 0, 4.2, -7, 4.4, 3.2, high ? '#ffe45c' : '#ff8a8a'); toast(`Duck shoot: ${D.score} points${chips ? ' · +' + chips + ' Freak Chips' : ''}${high ? ' · new best!' : ''}`, 5);
-  dogPop(0, []); drawBtn(false); say('duck_over', 'Garry', high ? 'New best! Not bad at all!' : 'Good game! Want another go?', { now: true }); }
+  dogPop(0, []); drawBtn(false); say('duck_over', 'Garry', high ? 'New best! Ay up me duck, not bad at all!' : 'Good game, me duck! Want another go?', { now: true }); }
 
 // ---------------- per-frame ----------------
 const _p = new THREE.Vector3(), _wp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, -1);

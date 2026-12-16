@@ -193,7 +193,7 @@ talkBtn.userData.click = () => { if (!TALK.hasCode()) { say2('Type the family co
 const box2 = document.createElement('input'); box2.type = 'text'; box2.placeholder = 'Type to the landlord and press Enter'; box2.maxLength = 200; box2.autocomplete = 'off';
 Object.assign(box2.style, { position: 'fixed', left: '50%', bottom: '38px', transform: 'translateX(-50%)', width: 'min(560px,86vw)', font: '700 18px system-ui', padding: '10px 14px', borderRadius: '12px', border: '3px solid #ffd54a', background: '#12050bcc', color: '#fff', zIndex: 4, display: 'none' });
 box2.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && box2.value.trim()) { const v = box2.value.trim(); box2.value = ''; if (!TALK.hasCode()) { say2('Type the family code on the start page first, then reload.'); return; } chat(v); } }); box2.addEventListener('keyup', e => e.stopPropagation()); document.body.appendChild(box2);
-st2.onEnter = () => { hv.stop(); say2('Just talk to the landlord, or have a game of darts.'); say('pub_hello', 'Landlord', 'Evening! Pull up a stool. Fancy a game of darts, or just a natter?', { ifQuiet: true }); };
+st2.onEnter = () => { hv.stop(); say2('Just talk to the landlord, or have a game of darts.'); say('pub_hello', 'Landlord', 'Ay up me duck! Pull up a stool. Fancy a game of darts, or just a natter?', { ifQuiet: true }); };
 st2.onLeave = () => hv.stop();
 st.onEnter = () => { say('pub_darts', 'Landlord', "Pick a dart off the stand and let's see what you've got. Best of five rounds!", { ifQuiet: true }); };
 

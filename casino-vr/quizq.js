@@ -30,4 +30,5 @@ export const QUIZ = [
   ['How many players are on a football team on the pitch?', ['9', '11', '15'], 1],
   ['Which fictional bear loves marmalade sandwiches?', ['Paddington', 'Baloo', 'Winnie'], 0],
   ['Which spy has the number 007?', ['James Bond', 'Austin Powers', 'Johnny English'], 0],
+  ['"Ay up me duck" is a friendly greeting from which part of England?', ['The East Midlands', 'Cornwall', 'Yorkshire'], 0],
 ];
