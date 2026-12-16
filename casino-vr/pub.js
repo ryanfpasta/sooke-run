@@ -58,7 +58,7 @@ box(T, 1.1, .012, .26, M('#222'), 0, .006, 1.28); box(T, 1.1, .014, .035, M('#ff
 // the stand with the darts on it
 const RACK = new THREE.Group(); RACK.position.set(.5, 1.1, .45); T.add(RACK); box(RACK, .46, .05, .2, M('#4a2a14'), 0, 0, 0); box(RACK, .06, 1.0, .06, M('#4a2a14'), 0, -.5, 0); box(RACK, .26, .02, .26, M('#222'), 0, -.99, 0);
 { const [lc, lg] = mkCanvas(512, 128); lg.fillStyle = '#c4161c'; rr(lg, 0, 0, 512, 128, 24); lg.fill(); lg.lineWidth = 8; lg.strokeStyle = '#ffd54a'; rr(lg, 6, 6, 500, 116, 20); lg.stroke(); lg.fillStyle = '#fff'; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.font = `900 58px ${SANS}`; lg.fillText('GRAB A DART', 256, 68);
-  const lab = new THREE.Mesh(new THREE.PlaneGeometry(.5, .125), new THREE.MeshBasicMaterial({ map: canvasTex(lc), transparent: true })); lab.position.set(0, .42, 0); lab.rotation.x = -.35; RACK.add(lab); RACK.userData.lab = lab; glow(RACK, 0, .1, .05, .9, .55); }
+  const lab = new THREE.Mesh(new THREE.PlaneGeometry(.5, .125), new THREE.MeshBasicMaterial({ map: canvasTex(lc), transparent: true })); lab.position.set(0, .42, 0); lab.rotation.x = -.35; RACK.add(lab); RACK.userData.lab = lab; RACK.userData.gl = glow(RACK, 0, .1, .05, .9, .55); }
 const rackHit = new THREE.Mesh(new THREE.BoxGeometry(.5, .3, .3), new THREE.MeshBasicMaterial({ visible: false })); rackHit.position.set(0, .08, 0); RACK.add(rackHit); PICK.push(rackHit);
 
 // ---------------- darts ----------------
@@ -254,6 +254,7 @@ onFrame((dt, t) => {
   const talking = lt > 0 || hv.busy(); mouth.scale.y = talking ? 1 + Math.abs(Math.sin(t * 14)) * 4 : 1; ARM[1].rotation.x = -.9 + Math.sin(t * 2.6) * .22; ARM[1].rotation.z = -.5 + Math.sin(t * 2.6) * .1; ARM[0].rotation.x = -.7; ARM[0].rotation.z = .5; glass.position.set(.25 + Math.sin(t * 2.6) * .05, 1.03 + Math.sin(t * 2.6) * .03, .32);
   if (RIG.at !== 'publandlord' && hv.busy()) hv.stop();
   // darts
+  { const showHint = (D.turn === 'idle' || D.turn === 'over') && !D.held; RACK.userData.lab.visible = showHint; RACK.userData.gl.visible = showHint; } // the sign goes once you have a dart in hand
   quizFrame(dt); drawChalk(); for (const d of [...DARTS.you, ...DARTS.him]) { stepDart(d, dt); if (d.st === 'stuck' && d.wob > 0) { d.wob = Math.max(0, d.wob - dt * 3.2); d.g.rotation.z += Math.sin(t * 60) * d.wob * .012; } }
   if (D.turn === 'you' && D.left <= 0 && !pending() && D.resolving <= 0) { D.t -= dt; if (D.t <= 0) { D.turn = 'wait'; D.phase = 'toHim'; afterYou(); } }
   else if (D.turn === 'him' && D.phase === 'wait') { D.t -= dt; if (D.t <= 0) { D.phase = 'throwing'; D.hn = 0; D.t = .6; } }
