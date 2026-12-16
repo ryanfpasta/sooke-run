@@ -154,7 +154,7 @@ function standeeTick(dt, t) {
 }
 // ---- text planes / pops ----
 export function textPlane(parent, w, h, font, col, edge) { const [c, g] = mkCanvas(1024, Math.round(1024 * h / w)); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, depthWrite: false }));
-  m.userData.draw = (txt) => { g.clearRect(0, 0, c.width, c.height); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = font; g.lineWidth = 22; g.strokeStyle = edge; g.lineJoin = 'round'; g.strokeText(txt, c.width / 2, c.height / 2); g.fillStyle = col; g.fillText(txt, c.width / 2, c.height / 2); m.material.map.needsUpdate = true; };
+  m.userData.draw = (txt) => { g.clearRect(0, 0, c.width, c.height); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = font; { const mw = g.measureText(txt).width, lim = c.width * .9; if (mw > lim) g.font = font.replace(/(\d+)px/, (m0, n) => Math.floor(n * lim / mw) + 'px'); } g.lineWidth = 22; g.strokeStyle = edge; g.lineJoin = 'round'; g.strokeText(txt, c.width / 2, c.height / 2); g.fillStyle = col; g.fillText(txt, c.width / 2, c.height / 2); m.material.map.needsUpdate = true; };
   m.visible = false; m.renderOrder = 5; parent.add(m); return m; }
 const POPS = [];
 export function pop(parent, txt, x, y, z, w = 1.9, dur = 2.4, col = '#ffd54a') { const m = textPlane(parent, w, w * .27, `900 200px ${SANS}`, col, '#5a0f1c'); m.userData.draw(txt); m.visible = true; m.position.set(x, y, z); POPS.push({ m, t: 0, dur }); }
