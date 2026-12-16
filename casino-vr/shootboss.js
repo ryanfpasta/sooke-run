@@ -12,7 +12,7 @@ const SV = makeVoice({ kind: 'male', pitch: .35, rate: .8, npc: 'landlord' });
 const ATT = { A: { clip: 'Sword_Regular_A', t0: .28, t1: .62, dmg: 16 }, B: { clip: 'Sword_Regular_B', t0: .28, t1: .62, dmg: 16 }, C: { clip: 'Sword_Regular_C', t0: .3, t1: .66, dmg: 20 }, combo: { clip: 'Sword_Regular_Combo', t0: .22, t1: .85, dmg: 14, multi: true } };
 
 export function makeBoss(E, o = {}) {
-  const L = E.L, h = E.HU.makeHuman('sith', { gun: false }), name = o.name || 'DARTH SANCHEZ', double = !!o.double;
+  const L = E.L, h = E.HU.makeHuman('sith', { gun: false, photo: o.double ? null : 'img/ryan.webp' }), name = o.name || 'DARTH SANCHEZ', double = !!o.double;
   const e = { type: 'boss', boss: true, name, x: o.x, z: o.z, y: 0, yaw: o.yaw || 0, hp: o.hp || 700, max: o.hp || 700, r: .45, h, root: h.root, dead: false, state: 'intro', st: 0, phase: 1, cd: 1.2, strafe: 1, stT: 0, att: null, attT: 0, parried: false, hitDone: false, guardT: 0, stag: 0, projs: [], tele: 0, score: 3000, group: o.group || 'boss', tag: 'boss', hurt: 0, adds: false, lastQuip: 0 };
   const sab = makeSaber({ color: BLADE.red, len: double ? .85 : 1.1, double, toLocal: (w, out) => E.sw2l(w, out), parent: L.root, originW: E.origin, lightMax: 1.3, hum: .04, light: E.HQ });
   e.sab = sab; L.root.add(sab.trail); const hand = h.bones.handR; hand.add(sab.root); sab.root.position.set(0, 0, 0); sab.root.rotation.set(-Math.PI / 2, 0, 0); // blade up and forward out of the fist

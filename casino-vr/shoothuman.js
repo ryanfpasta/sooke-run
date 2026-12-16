@@ -55,6 +55,10 @@ export function makeHuman(scheme, opt = {}) {
   } else if (scheme === 'sith') { // hooded helm, breath grille and a long cape
     const hb = H.bones.head; const hood = mat('#3a0c14'), bone = mat('#d8d0bc'), dk = mat('#120508'); const helm = new THREE.Mesh(new THREE.SphereGeometry(.15, 20, 14), hood); helm.scale.set(1, 1.1, 1.1); add(hb, helm, [0, .11, -.01], [0, 0, 0]); // crimson hood
     const mask = new THREE.Mesh(new THREE.BoxGeometry(.17, .19, .05), bone); add(hb, mask, [0, .1, .125], [-.06, 0, 0]); // bone mask
+    if (opt.photo) { // the real face on the mask: crop it from the photo onto the front of the mask
+      const fc = document.createElement('canvas'); fc.width = 128; fc.height = 140; const fg = fc.getContext('2d'); fg.fillStyle = '#d8d0bc'; fg.fillRect(0, 0, 128, 140); const ft = new THREE.CanvasTexture(fc); ft.colorSpace = THREE.SRGBColorSpace;
+      const im = new Image(); im.onload = () => { const w = im.naturalWidth, hh = im.naturalHeight, cx = w * .5, sw = w * .26, sh = sw * 1.1; fg.drawImage(im, cx - sw / 2, hh * .035, sw, sh, 0, 0, 128, 140); ft.needsUpdate = true; }; im.src = opt.photo;
+      mask.material = [bone, bone, bone, bone, new THREE.MeshBasicMaterial({ map: ft }), bone]; }
     const brow = new THREE.Mesh(new THREE.BoxGeometry(.19, .03, .06), dk); add(hb, brow, [0, .175, .13], [-.1, 0, 0]);
     for (const sx of [-1, 1]) { const horn = new THREE.Mesh(new THREE.ConeGeometry(.032, .24, 8), bone); add(hb, horn, [sx * .1, .245, -.01], [0, 0, -sx * .55]); const slit = new THREE.Mesh(new THREE.BoxGeometry(.045, .014, .01), new THREE.MeshBasicMaterial({ color: '#ff8a1a' })); add(hb, slit, [sx * .04, .125, .152], [0, 0, sx * -.2]); }
     const jaw = new THREE.Mesh(new THREE.BoxGeometry(.1, .04, .03), dk); add(hb, jaw, [0, .03, .15], [0, 0, 0]); const crest = new THREE.Mesh(new THREE.BoxGeometry(.025, .06, .2), mat('#a8801e')); add(hb, crest, [0, .27, -.02], [0, 0, 0]);
