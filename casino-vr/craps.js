@@ -51,7 +51,7 @@ const ODDS_PAY = { 4: [2, 1], 10: [2, 1], 5: [3, 2], 9: [3, 2], 6: [6, 5], 8: [6
 const PLACE_PAY = { 4: [9, 5], 10: [9, 5], 5: [7, 5], 9: [7, 5], 6: [7, 6], 8: [7, 6] };
 export const DEN = [5, 25, 100, 500], CHIPCOL = { 5: '#e8343f', 10: '#2f7bff', 25: '#1fa85a', 50: '#ff8a1f', 100: '#222', 500: '#8b3fd9' };
 const z6 = () => ({ 4: 0, 5: 0, 6: 0, 8: 0, 9: 0, 10: 0 });
-const CR = { phase: 'come', point: 0, pass: 0, field: 0, come: 0, odds: 0, dp: 0, dc: 0, cp: z6(), dcp: z6(), pl: z6(), pr: Object.fromEntries(PROPS.map(p => [p[0], 0])), denom: 25, streak: 0, msg: '', rolls: 0, take: false };
+const CR = { phase: 'come', point: 0, pass: 0, field: 0, come: 0, odds: 0, dp: 0, dc: 0, cp: z6(), dcp: z6(), pl: z6(), pr: Object.fromEntries(PROPS.map(p => [p[0], 0])), denom: 25, streak: 0, msg: '', rolls: 0, take: false, hist: [], run: 0 };
 const sum = o => Object.values(o).reduce((a, b) => a + b, 0), crCP = () => sum(CR.cp), crPL = () => sum(CR.pl);
 const onTable = () => CR.pass + CR.field + CR.come + CR.odds + CR.dp + CR.dc + crCP() + crPL() + sum(CR.dcp) + sum(CR.pr);
 const busy = () => DICE.state !== 'rest' && DICE.state !== 'held';
@@ -111,6 +111,12 @@ function resolve(d) {
   if (passWin) { CR.streak++; notes.push('Pass Line wins, your bet rides'); SAVE.streakBest = Math.max(SAVE.streakBest || 0, CR.streak); save(); if (CR.streak % 3 === 0) setTimeout(hotStreak, 900); else { joeHop(.8); CROWD.cheer(false); } }
   else if (sevenOut) { CROWD.groan(); pulsePattern([[.9, 200, 0], [.5, 300, 260]]); }
   else if (ret) CROWD.hop(.6);
+  // roll history, the shooter's run (rolls since the last seven-out) and callouts for special rolls
+  CR.hist = CR.hist.concat(s).slice(-10);
+  if (sevenOut) { const r = CR.run; CR.run = 0; if (r >= 6) toast(`Seven out after ${r} rolls. Nice run!`, 4); }
+  else { CR.run++; SAVE.runBest = Math.max(SAVE.runBest || 0, CR.run); const rb = { 10: 50, 20: 150, 30: 400 }[CR.run];
+    if (rb) { addChips(rb); toast(`LONG ROLL! ${CR.run} rolls without a seven  +${rb} chips`, 4.5); pop(T, `${CR.run} ROLLS!`, 0, 1.55, -.1, 1.0, 3.2, '#ff9a3c'); sfx('big'); CROWD.cheer(true); confetti(T.localToWorld(new THREE.Vector3(0, 1.6, -.2)), 120); } }
+  { const spec = s === 12 ? 'BOXCARS!' : s === 2 ? 'SNAKE EYES!' : s === 11 ? 'YO-ELEVEN!' : hard && s >= 4 && s <= 10 ? `HARD ${s}!` : ''; if (spec) pop(T, spec, 0, 1.3, -.4, .9, 2.2, '#ff9a3c'); }
   if (ret) { addChips(ret); sfx(ret >= 200 ? 'big' : 'win'); pulsePattern([[.5, 60, 0], [.8, 80, 130], [1, 120, 280]]); confetti(T.localToWorld(toLocal(1000, 640).setY(1.1)), ret >= 200 ? 160 : 60); }
   else if (lost) sfx('lose');
   CR.msg = `Rolled ${s}` + (notes.length ? '  ·  ' + notes.join(' · ') : '') + (ret ? `  ·  +${ret}` : '');
@@ -208,7 +214,7 @@ function paintBtn(b, g) { const Wc = b.c.width, Hc = b.c.height, hv = Object.val
 export const btnText = (s, sub, col = '#ffd54a') => (g, Wc) => { g.fillStyle = col; g.font = `900 ${sub ? 64 : 72}px ${SANS}`; g.fillText(typeof s === 'function' ? s() : s, Wc / 2, sub ? 72 : 98); if (sub) { g.font = `700 38px ${SANS}`; g.fillStyle = '#f3d9b0'; g.fillText(typeof sub === 'function' ? sub() : sub, Wc / 2, 140); } };
 export function chipButton(parent, d, x, y, z, sel, onPick) { return railButton(parent, .1, x, y, z, (g, Wc, Hc) => { const s = sel() === d; g.fillStyle = CHIPCOL[d]; g.beginPath(); g.arc(Wc / 2, Hc / 2, 74, 0, 7); g.fill(); g.lineWidth = 12; g.strokeStyle = s ? '#ffd54a' : '#fff'; g.setLineDash(s ? [] : [16, 14]); g.beginPath(); g.arc(Wc / 2, Hc / 2, 68, 0, 7); g.stroke(); g.setLineDash([]);
   g.fillStyle = '#fff'; g.beginPath(); g.arc(Wc / 2, Hc / 2, 40, 0, 7); g.fill(); g.fillStyle = '#222'; g.font = `900 40px ${SANS}`; g.fillText(String(d), Wc / 2, Hc / 2 + 2); if (s) { g.strokeStyle = '#ffd54a'; g.lineWidth = 10; g.strokeRect(5, 5, Wc - 10, Hc - 10); } }, () => { onPick(d); sfx('chip'); BTNS.forEach(redraw); }); }
-const BOARD = makeBoard(T, 1.0, 1.5, -1.4, -.2, 'FREAKINATOR CRAPS', () => ({ right: CR.point ? 'Point: ' + CR.point : 'Point: OFF', rightCol: CR.point ? '#fff' : '#ffb3b3', sub: `Streak ${CR.streak % 3} of 3 · 3 Pass wins = YOU KNOW!`, subR: `On the table: ${onTable()}`,
+const BOARD = makeBoard(T, 1.0, 1.5, -1.4, -.2, 'FREAKINATOR CRAPS', () => ({ right: CR.point ? 'Point: ' + CR.point : 'Point: OFF', rightCol: CR.point ? '#fff' : '#ffb3b3', sub: `Streak ${CR.streak % 3}/3 · Run ${CR.run} (best ${SAVE.runBest || 0}) · ${CR.hist.slice(-6).join(' ') || 'no rolls yet'}`, subR: `On the table: ${onTable()}`,
   msg: DICE.state === 'remote' ? 'Someone else is shooting. Watch the dice!' : CR.take ? 'Take back: point at a bet to take chips off' : CR.msg || (CR.phase === 'come' ? 'Come-out roll: bet the Pass Line, then grab the dice and throw!' : `Point is ${CR.point}. Roll a ${CR.point} before a 7!`) }));
 const RY2 = RY + .045, RZ = HZ + RAILW / 2 + .005;
 railButton(T, .2, -1.22, RY2, RZ, btnText('◀ Arcade'), () => { leaveAll(); });
