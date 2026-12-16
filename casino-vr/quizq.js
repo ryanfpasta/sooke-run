@@ -31,4 +31,5 @@ export const QUIZ = [
   ['Which fictional bear loves marmalade sandwiches?', ['Paddington', 'Baloo', 'Winnie'], 0],
   ['Which spy has the number 007?', ['James Bond', 'Austin Powers', 'Johnny English'], 0],
   ['"Ay up me duck" is a friendly greeting from which part of England?', ['The East Midlands', 'Cornwall', 'Yorkshire'], 0],
+  ['Robin Hood is said to have lived in Sherwood Forest, near which English city?', ['Nottingham', 'Norwich', 'Newcastle'], 0],
 ];
