@@ -360,7 +360,7 @@ function vrTick(dt, t) {
       if (b(3) && !H.prevBtn[3]) { if (hand === 'left') toggleSeated(); else recenter(); pulse(H, .4, 40); } H.prevBtn[3] = b(3);
       if (hand === 'right') { if (Math.abs(sy) > .75 && Math.abs(sx) < .45) adjustHeight(-sy * .22 * dt); if (Math.abs(sx) > .7 && !H.turnLock) { H.turnLock = true; snapTurn(sx > 0 ? -Math.PI / 6 : Math.PI / 6); } else if (Math.abs(sx) < .3) H.turnLock = false; }
       else if (Math.hypot(sx, sy) > .2) { const cam = renderer.xr.getCamera(); const f = new THREE.Vector3(); cam.getWorldDirection(f); f.y = 0; f.normalize(); const r = new THREE.Vector3(-f.z, 0, f.x);
-        const mv = f.multiplyScalar(-sy).add(r.multiplyScalar(sx)).multiplyScalar(1.7 * dt); const c = Math.cos(RIG.yaw), s = Math.sin(RIG.yaw); walk(c * mv.x + s * mv.z, -s * mv.x + c * mv.z); COMFORT.move = 1; H.walkT = (H.walkT || 0) + dt; if (H.walkT > .45) { H.walkT = 0; sfx('step'); checkStation(); } }
+        const A0 = AREAS[RIG.area], fast = !!(A0 && A0.speed); let mv = f.multiplyScalar(-sy).add(r.multiplyScalar(sx)); if (fast) { const nowT = performance.now(); if (!H.mv || nowT - (H.mvT || 0) > 150) H.mv = new THREE.Vector3(); H.mvT = nowT; H.mv.lerp(mv, 1 - Math.exp(-dt * 9)); mv = H.mv.clone(); } mv.multiplyScalar((fast ? A0.speed : 1.7) * dt * (fast && Math.hypot(sx, sy) > .93 ? 1.35 : 1)); const c = Math.cos(RIG.yaw), s = Math.sin(RIG.yaw); walk(c * mv.x + s * mv.z, -s * mv.x + c * mv.z); COMFORT.move = 1; H.walkT = (H.walkT || 0) + dt; if (H.walkT > .45) { H.walkT = 0; sfx('step'); checkStation(); } }
     }
   }
 }

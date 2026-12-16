@@ -8,15 +8,15 @@ export const COL = { player: 0x58ff8a, han: 0x62b4ff, enemy: 0xff3b2e, sith: 0xf
 const NB = 40;
 export function makeBolts(parent) {
   const core = new THREE.CylinderGeometry(.012, .012, 1, 6, 1, true).rotateX(Math.PI / 2), glow = new THREE.CylinderGeometry(.045, .045, 1, 8, 1, true).rotateX(Math.PI / 2);
-  const sets = {}; const all = [];
+  const sets = {}; const all = []; const WID = { enemy: 2.6, sith: 2.6 };
   for (const k in COL) { const c = new THREE.InstancedMesh(core, new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), NB), g = new THREE.InstancedMesh(glow, new THREE.MeshBasicMaterial({ color: COL[k], transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), NB);
-    c.frustumCulled = g.frustumCulled = false; c.count = g.count = 0; parent.add(c, g); sets[k] = { c, g, list: [] }; }
+    c.frustumCulled = g.frustumCulled = false; c.count = g.count = 0; parent.add(c, g); sets[k] = { c, g, list: [], w: WID[k] || 1 }; }
   const api = {
     list: all,
     fire(kind, from, dir, speed, dmg, opt = {}) { const s = sets[kind] || sets.enemy; if (s.list.length >= NB) return null; const b = { kind, p: from.clone(), d: dir.clone().normalize(), v: speed, dmg, life: opt.life || 2.2, len: opt.len || .9, owner: opt.owner || null, set: s, dead: false, deflectable: opt.deflectable !== false }; s.list.push(b); all.push(b); return b; },
     kill(b) { b.dead = true; },
     update(dt) { for (const k in sets) { const s = sets[k]; for (let i = s.list.length - 1; i >= 0; i--) { const b = s.list[i]; b.life -= dt; if (b.life <= 0) b.dead = true; if (b.dead) { s.list.splice(i, 1); const j = all.indexOf(b); if (j >= 0) all.splice(j, 1); } }
-        let n = 0; for (const b of s.list) { Q.setFromUnitVectors(FWD, b.d); V.copy(b.p).addScaledVector(b.d, -b.len * .5); M.compose(V, Q, V2.set(1, 1, b.len)); s.c.setMatrixAt(n, M); M.compose(V, Q, V2.set(1, 1, b.len)); s.g.setMatrixAt(n, M); n++; }
+        let n = 0; for (const b of s.list) { Q.setFromUnitVectors(FWD, b.d); V.copy(b.p).addScaledVector(b.d, -b.len * .5); M.compose(V, Q, V2.set(s.w, s.w, b.len)); s.c.setMatrixAt(n, M); M.compose(V, Q, V2.set(s.w * 1.3, s.w * 1.3, b.len)); s.g.setMatrixAt(n, M); n++; }
         s.c.count = s.g.count = n; s.c.instanceMatrix.needsUpdate = s.g.instanceMatrix.needsUpdate = true; } }
   };
   return api;
