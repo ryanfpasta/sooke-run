@@ -1,6 +1,6 @@
-// The Mos Eisley Cantina: a dim sandstone dome with alcoves, a ceiling fan, a band in the corner and a crowd of odd (original, cartoon) customers.
+﻿// The Mos Eisley Cantina: a dim sandstone dome with alcoves, a ceiling fan, a band in the corner and a crowd of odd (original, cartoon) customers.
 // The Freak Bar and its talking Bartender Bot now live here (bar.js), and Han Solo and Chewbacca sit in their booth (han.js).
-import { THREE, area, station, door, goStation, onFrame, camW, RIG, MAT, box, mkCanvas, canvasTex, rr, SANS, say, audio, PICK, WORLD, standee } from './core.js';
+import { THREE, area, station, door, goStation, onFrame, camW, RIG, MAT, box, mkCanvas, canvasTex, rr, SANS, say, audio, PICK, WORLD, standee, addChips, VRS, saveVR, toast, confetti, pop } from './core.js';
 import * as C from './core.js';
 
 export const AX = 0, AZ = -900, WALL = 7.2, WALL_H = 3.7;
@@ -69,23 +69,47 @@ function alien(kind, col, standing) {
 }
 const TABLES = [[3.4, -1.2], [4.3, 1.4], [-1.7, -1.5]];
 for (const [x, z] of TABLES) { cyl(G, .55, .55, .05, M('#4a2e1a'), x, .78, z, 24); cyl(G, .06, .1, .78, M('#2a1a10'), x, .39, z, 10); const glow = new THREE.Mesh(new THREE.CylinderGeometry(.58, .58, .02, 24), new THREE.MeshBasicMaterial({ color: '#c9a56e' })); glow.position.set(x, .8, z); G.add(glow); cyl(G, .03, .03, .1, M('#ffe9b0', { emissive: '#ffb050' }), x, .87, z, 8); }
+const NAMES = [['Blip Snorf', 'Bleeeep-bloop? That means hello. Probably.', 'I heard the Freak Bar mixes a drink with a rubber duck in it.', 'Do not play darts with the Landlord. He cheats. Politely.', 'Grrrnk. The ceiling fan has been broken since before I was born.'],
+  ['Mox the Grey', 'Hrmmph. Buy your own.', 'They say a Duck Shoot streak of eight triples your points.', 'I lost my lunch money to Nanna slots. Worth it.', 'The speeder track has a secret inside line. Drift into the bends.'],
+  ['Zib Wibbit', 'Wiiib wiiib wib! Ahem. Welcome.', 'A bonus balloon floats over the ducks now and then. Shoot it!', 'Try every drink at the Freak Bar. The bot gets emotional.', 'Chewie snores. Han pretends he does not hear.'],
+  ['Orla Vex', 'Zzzt-klak-klak! Mind the tail.', 'The troopers in Blaster Run chain up if you kill them fast.', 'Never block a Splitblade. Hit him when he is resting.', 'My cousin got an S rank. He will not shut up about it.'],
+  ['Gruk', 'Mmmnarrf? Oh. A visitor.', 'The Falcon squadrons fly in a V. Shoot the leader first.', 'Bombers are slow but they hurt. Keep moving.', 'I only come for the band. Click them. They love it.'],
+  ['Tilda Quill', 'Bloop. Lovely evening for a drink.', 'Round the table, three Freak Bar tabs and a quiz win make a regular.', 'The landlord relaxes when he is ahead. Stay close.', 'Kind of sticky in here. Do not ask.'],
+  ['Pim', 'Zzzt! Careful, I am on duty.', 'Everyone in here is made up. Even me.', 'The dome used to be a bus station.', 'Dancing is allowed. Mostly.'],
+  ['Madame Ruuu', 'Wiiib. Come closer, little one.', 'I see chips in your future. Many chips.', 'Also a drink. Blue, with an umbrella.', 'The stars look different from the back of the bar.']];
+const MET = new Set(Object.keys(VRS.cantMet || {}));
+function meet(id, nm) { VRS.cantMet = VRS.cantMet || {}; if (VRS.cantMet[nm]) return; VRS.cantMet[nm] = 1; MET.add(nm); saveVR(); addChips(5); toast(`Met ${nm}  (${MET.size}/${NAMES.length} regulars)  +5 chips`, 3.5);
+  if (MET.size >= NAMES.length) { addChips(100); toast('You know everyone in the Cantina!  +100 chips', 5); pop(G, 'REGULAR!', AX * 0, 2.2, AZ * 0 - 1, 1.8, 2.6, '#ffd54a'); confetti(new THREE.Vector3(AX, 2, AZ), 140); say('cant_regular', 'Cantina', 'Everyone in the Cantina knows you now. You are officially a regular.', { now: true }); } }
 const CROWD = [[0, '#3fa0a0', 3.4 + .8, -1.2, 3.4, -1.2], [1, '#a0a0b0', 3.4 - .8, -1.2, 3.4, -1.2], [2, '#8a4ac0', 4.3, 1.4 + .85, 4.3, 1.4], [4, '#c97a2a', 4.3 + .85, 1.4, 4.3, 1.4],
   [3, '#6aa04a', -1.7 - .8, -1.5, -1.7, -1.5], [5, '#4a7ad0', -1.7 + .8, -1.5, -1.7, -1.5], [1, '#d09a6a', 1.9, -2.7, .4, -3.4, true], [0, '#c0507a', -2.1, -2.8, -.4, -3.4, true]];
 for (const [kind, col, x, z, fx, fz, standing] of CROWD) { const f = alien(kind, col, !!standing); f.g.position.set(x, 0, z); f.g.rotation.y = Math.atan2(fx - x, fz - z); G.add(f.g);
   const hb = new THREE.Mesh(new THREE.BoxGeometry(.6, 1.3, .6), new THREE.MeshBasicMaterial({ visible: false })); hb.position.set(0, .65, 0); hb.userData.invisiblePick = true; f.g.add(hb); PICK.push(hb);
   const fig = { g: f.g, head: f.head, body: f.body, ph: Math.random() * 7, base: f.g.rotation.y, kind }; FIGS.push(fig);
-  hb.userData.click = () => { chirp(kind); say('cant_alien' + kind, 'Customer', ['Bleeeep-bloop?', 'Grrrnk. Snorf.', 'Wiiib wiiib wib!', 'Hrmmph. Buy your own.', 'Zzzt-klak-klak!', 'Mmmnarrf?'][kind], { now: true }); fig.perk = 1; }; }
+  const id = FIGS.length - 1, who = NAMES[id % NAMES.length]; fig.name = who[0];
+  hb.userData.click = () => { chirp(kind); const n = (fig.n = (fig.n || 0) + 1) - 1; say('cant_a' + id + '_' + (n % 4), who[0], who[1 + n % 4], { now: true }); fig.perk = 1; meet(id, who[0]);
+    if (Math.random() < .14) { addChips(10); toast(who[0] + ' slips you a tip  +10 chips', 3); } }; }
 // the band in the corner
 const stage = new THREE.Group(); stage.position.set(4.4, 0, -4.2); G.add(stage); cyl(stage, 1.2, 1.2, .2, M('#3a2616'), 0, .1, 0, 24);
-export const BAND = [];
-[[-.55, 0, '#5ab0b0', 0], [0, -.15, '#b05ab0', 1], [.55, 0, '#b0a05a', 2]].forEach(([x, z, col, k]) => { const f = alien(k % 2 === 0 ? 3 : 1, col, true); f.g.scale.setScalar(.95); f.g.position.set(x, .2, z); f.g.rotation.y = Math.atan2(-4.4, 4.2 + 0); stage.add(f.g); BAND.push({ f, ph: k * 1.3 });
+export const BAND = []; let soloT = 0, soloK = 0, soloN = 0;
+// a short swingy riff, made up for this game (pentatonic, no sound files)
+const RIFFS = [[0, 3, 5, 7, 5, 3, 0, -2, 0, 3, 5, 3], [7, 7, 5, 3, 5, 0, 3, 0, -2, 0], [12, 10, 7, 5, 7, 3, 5, 0]];
+function solo(k) { if (soloT > 0) return; const ac = audio(); soloT = 3.4; soloK = k; soloN++; const r = RIFFS[k % RIFFS.length], t0 = ac ? ac.currentTime + .05 : 0;
+  if (ac) r.forEach((n, i) => { const t = t0 + i * (i % 2 ? .22 : .16) + Math.floor(i / 2) * .05, o = ac.createOscillator(), g = ac.createGain(); o.type = k === 1 ? 'square' : k === 2 ? 'sawtooth' : 'triangle'; o.frequency.value = 220 * Math.pow(2, n / 12); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .24); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + .26); });
+  toast(['Sax solo!', 'Bass line!', 'Drum break!'][k % 3], 2); if (soloN === 3) { addChips(10); toast('Band loves you  +10 chips', 3); } }
+[[-.55, 0, '#5ab0b0', 0], [0, -.15, '#b05ab0', 1], [.55, 0, '#b0a05a', 2]].forEach(([x, z, col, k]) => { const f = alien(k % 2 === 0 ? 3 : 1, col, true); f.g.scale.setScalar(.95); f.g.position.set(x, .2, z); f.g.rotation.y = Math.atan2(-4.4, 4.2 + 0); stage.add(f.g); BAND.push({ f, ph: k * 1.3 }); { const hb = new THREE.Mesh(new THREE.BoxGeometry(.7, 1.5, .7), new THREE.MeshBasicMaterial({ visible: false })); hb.position.set(0, .75, 0); hb.userData.invisiblePick = true; f.g.add(hb); PICK.push(hb); hb.userData.click = () => solo(k); }
   if (k === 0) { const h = cyl(f.body, .03, .1, .5, M('#d9a93a', { emissive: '#664400' }), .15, .95, .3); h.rotation.x = 1.1; } if (k === 1) box(f.body, .5, .06, .22, M('#222'), 0, .85, .32); if (k === 2) cyl(f.body, .16, .16, .12, M('#c41d2a'), 0, .6, .38, 14); });
 
+const spot = new THREE.PointLight('#ff8040', 1.6, 6, 1.6); G.add(spot);
 onFrame((dt, t) => {
   if (RIG.area !== 'cantina') return;
   fan.rotation.y = -t * .7;
   for (const f of FIGS) { f.perk = Math.max(0, (f.perk || 0) - dt * 1.5); const b = Math.sin(t * 1.6 + f.ph);
     f.body.position.y = b * .006 + f.perk * Math.sin(t * 24) * .015; f.g.updateWorldMatrix(true, false); const lp = f.g.worldToLocal(camW.clone()); const want = Math.max(-.9, Math.min(.9, Math.atan2(lp.x, lp.z) - 0)); f.head.rotation.y += (want - f.head.rotation.y) * Math.min(1, dt * 1.6); }
-  for (const b of BAND) { const k = Math.sin(t * 5.2 + b.ph); b.f.body.position.y = Math.abs(k) * .03; b.f.body.rotation.z = k * .05; b.f.head.rotation.x = k * .08; }
+  soloT = Math.max(0, soloT - dt);
+  BAND.forEach((b, i) => { const hot = soloT > 0 && i === soloK, k = Math.sin(t * (hot ? 9 : 5.2) + b.ph); b.f.body.position.y = Math.abs(k) * (hot ? .09 : .03); b.f.body.rotation.z = k * (hot ? .18 : .05); b.f.head.rotation.x = k * (hot ? .2 : .08); });
+  for (const f of FIGS) if (soloT > 0) f.body.position.y += Math.abs(Math.sin(t * 6 + f.ph)) * .02;
+  spot.position.set(4.4 + Math.cos(t * .6) * 1.5, 3.1, -4.2 + Math.sin(t * .8) * 1.1); spot.color.setHSL((t * .05 + (soloT > 0 ? .5 : 0)) % 1, .8, .55); spot.intensity = 1.6 + (soloT > 0 ? 1.4 + Math.sin(t * 14) * .6 : 0);
 });
 void WORLD; void standee; void rr; void SANS; void C;
+
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { CANT: { FIGS, BAND, NAMES, solo, MET, get soloT() { return soloT; } } });
