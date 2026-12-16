@@ -41,4 +41,6 @@ onFrame(() => {
 export function refreshMenu() { if (panel && panel.visible) draw(); }
 
 import { toggleSeated, recenter, COMFORT, adjustHeight, resetHeight } from './core.js';
+import { shootSettings } from './shoot.js';
 setTimeout(() => PLACES.push({ group: 'Comfort', get label() { return COMFORT.seated ? 'Seated mode: ON' : 'Seated mode: OFF'; }, act: toggleSeated }, { group: 'Comfort', label: 'Recenter to table', act: recenter }, { group: 'Comfort', label: 'Lower the room 5 cm', act: () => adjustHeight(.05) }, { group: 'Comfort', label: 'Raise the room 5 cm', act: () => adjustHeight(-.05) }, { group: 'Comfort', label: 'Reset height', act: resetHeight }), 0);
+setTimeout(() => PLACES.push({ group: 'Blaster Run', get label() { return 'Gore: ' + (shootSettings.gore ? 'ON' : 'OFF'); }, act: () => shootSettings.setGore(!shootSettings.gore) }, { group: 'Blaster Run', label: 'Restart mission 1', act: () => shootSettings.restart() }), 0);

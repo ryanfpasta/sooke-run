@@ -48,11 +48,14 @@ export function makeHuman(scheme, opt = {}) {
     const chin = new THREE.Mesh(new THREE.BoxGeometry(.07, .05, .05), mat('#2a2a2e')); add(hb, chin, [0, .035, .105], [0, 0, 0]);
     const pack = new THREE.Mesh(new THREE.BoxGeometry(.3, .35, .12), mat('#d6d6d8')); add(H.bones.spine, pack, [0, .0, -.18], [0, 0, 0]);
   } else if (scheme === 'sith') { // hooded helm, breath grille and a long cape
-    const hb = H.bones.head; const helm = new THREE.Mesh(new THREE.SphereGeometry(.14, 18, 14), mat('#0a0a0d', { })); helm.scale.set(1, 1.15, 1.1); add(hb, helm, [0, .1, .0], [0, 0, 0]);
-    const dome = new THREE.Mesh(new THREE.ConeGeometry(.15, .1, 16), mat('#0a0a0d')); add(hb, dome, [0, .27, -.02], [0, 0, 0]);
-    const face = new THREE.Mesh(new THREE.BoxGeometry(.13, .09, .05), mat('#050507')); add(hb, face, [0, .06, .12], [0, 0, 0]);
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(.014, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff2020' })); add(hb, eyeL, [-.04, .12, .13], [0, 0, 0]); const eyeR = eyeL.clone(); add(hb, eyeR, [.04, .12, .13], [0, 0, 0]);
-    const capeG = new THREE.PlaneGeometry(.7, 1.45, 6, 8); capeG.translate(0, -.72, 0); const cape = new THREE.Mesh(capeG, new THREE.MeshLambertMaterial({ color: '#0b0b0f', side: THREE.DoubleSide })); add(H.bones.spine, cape, [0, .12, -.14], [0.1, 0, 0]); H.cape = cape; H.capeBase = capeG.attributes.position.array.slice();
+    const hb = H.bones.head; const blk = mat('#0a0a0d'); const helm = new THREE.Mesh(new THREE.SphereGeometry(.145, 20, 14), blk); helm.scale.set(1, 1.1, 1.12); add(hb, helm, [0, .11, -.005], [0, 0, 0]);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(.16, .185, .07, 20), blk); add(hb, rim, [0, .03, -.02], [0, 0, 0]); // wide neck guard
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(.03, .05, .26), blk); add(hb, ridge, [0, .255, -.01], [0, 0, 0]);
+    const face = new THREE.Mesh(new THREE.BoxGeometry(.15, .12, .06), mat('#050507')); add(hb, face, [0, .085, .12], [-.05, 0, 0]);
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(.07, .05, .02), mat('#2a2a30')); add(hb, grille, [0, .045, .152], [0, 0, 0]);
+    const eyeL = new THREE.Mesh(new THREE.BoxGeometry(.04, .016, .01), new THREE.MeshBasicMaterial({ color: '#ff2020' })); add(hb, eyeL, [-.04, .12, .152], [0, 0, 0]); const eyeR = eyeL.clone(); add(hb, eyeR, [.04, .12, .152], [0, 0, 0]);
+    const capeG = new THREE.PlaneGeometry(.74, 1.5, 6, 10); capeG.translate(0, -.74, 0); const cc = document.createElement('canvas'); cc.width = 64; cc.height = 256; const cg = cc.getContext('2d'); cg.fillStyle = '#0b0b0f'; cg.fillRect(0, 0, 64, 256); cg.fillStyle = '#c9a23a'; cg.fillRect(0, 0, 4, 256); cg.fillRect(60, 0, 4, 256); cg.fillRect(0, 244, 64, 12); cg.fillStyle = '#3a2f12'; cg.fillRect(4, 0, 2, 256); cg.fillRect(58, 0, 2, 256); const ct = new THREE.CanvasTexture(cc); ct.colorSpace = THREE.SRGBColorSpace;
+    const cape = new THREE.Mesh(capeG, new THREE.MeshLambertMaterial({ map: ct, side: THREE.DoubleSide })); add(H.bones.spine, cape, [0, .12, -.14], [0.1, 0, 0]); H.cape = cape; H.capeBase = capeG.attributes.position.array.slice();
     const chest = new THREE.Mesh(new THREE.BoxGeometry(.24, .18, .06), mat('#16161c')); add(H.bones.spine, chest, [0, -.02, .17], [0, 0, 0]);
     for (const [x, c] of [[-.06, '#ff3b2e'], [0, '#2e9bff'], [.06, '#ffd23f']]) { const l = new THREE.Mesh(new THREE.BoxGeometry(.025, .02, .01), new THREE.MeshBasicMaterial({ color: c })); add(H.bones.spine, l, [x, -.02, .205], [0, 0, 0]); }
   } else if (scheme === 'han') { // brown hair and a gun belt
