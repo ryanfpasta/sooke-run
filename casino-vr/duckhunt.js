@@ -1,7 +1,8 @@
 // London Duck Shoot (Ay up me duck!): a carnival booth on the Thames Embankment. Pick up the Freak Zapper, three shots a wave, ducks in English costumes burst out from behind the wall,
 // Garry fetches what you hit (and laughs at what you miss). VR: aim with the controller (use your other hand on the barrel to steady it).
 // Flat screen: mouse to aim, click or Space to fire.
-import { THREE, rnd, pick, clamp, standee, say, sfx, PICK, station, area, door, onFrame, renderer, camera, camW, pulse, HANDS, handPos, handRay, pop, addChips, toast, UI, mkCanvas, canvasTex, rr, MAT, box, VRS, saveVR, KEYS, RIG, SANS, goStation, scene, WORLD, audio, playClip, confetti } from './core.js';
+import { THREE, rnd, pick, clamp, standee, say, sfx, PICK, station, area, door, onFrame, renderer, camera, camW, pulse, HANDS, handPos, handRay, pop, addChips, toast, UI, mkCanvas, canvasTex, rr, MAT, box, VRS, saveVR, KEYS, RIG, SANS, goStation, scene, WORLD, audio, playClip, confetti, CNAME, me } from './core.js';
+import { send, onNet, NET } from './net.js';
 import { skyTex, skylineTex, waterTex, wallTex, railTex, lampTex, phoneTex, woodTex, awningTex, valanceTex, bannerTex, DUCK, DUCK_KINDS } from './duckart.js';
 export { duckDoorPic } from './duckart.js';
 
@@ -53,7 +54,13 @@ const bulbs = []; for (let i = 0; i < 17; i++) { const b = new THREE.Mesh(new TH
 door(G, '◀ CASINO', 'neon', 0, 5.6, Math.PI, () => goStation('back_duckhunt'), { glow: '#ffd54a' });
 
 // ---------------- score panel (on the counter) ----------------
-const D = { on: false, ph: 'idle', t: 0, round: 1, score: 0, hits: 0, tally: [], wave: 0, per: 1, shots: 3, need: 6, ducks: [], banner: '', best: VRS.duckBest || 0, lastFire: -9, startedAt: -9, waveHits: 0, speedMul: 1, flash: 0, combo: 0 };
+const D = { on: false, ph: 'idle', t: 0, round: 1, score: 0, hits: 0, tally: [], wave: 0, per: 1, shots: 3, need: 6, ducks: [], banner: '', best: VRS.duckBest || 0, lastFire: -9, startedAt: -9, waveHits: 0, speedMul: 1, flash: 0, combo: 0,
+  mirror: false, peers: {}, lastPeer: -9, shots0: 3, slow: 0, sid: 0, goldHr: false, flock: false, waveWho: {}, benT: -1, idc: 0, snapT: 0, lastSnap: 0 };
+// ---- co-op helpers: popups go to everyone, the host owns the ducks, guests mirror them ----
+function P(txt, x, y, z, a, b, col) { pop(T, txt, x, y, z, a, b, col); if (NET.on && NET.host && !D.mirror) send({ t: 'dk_pop', a: [txt, x, y, z, a, b, col] }); }
+const peerCount = () => Object.keys(D.peers).length;
+const nameOf = who => { if (who === 'me') return CNAME[me()] || 'You'; const c = NET.names[who]; return CNAME[c] || c || 'Friend'; };
+function allOut() { if (D.shots > 0) return false; for (const k in D.peers) if (D.peers[k] > 0) return false; return true; }
 const [hc, hg] = mkCanvas(1536, 384), hudT = canvasTex(hc);
 const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9 * 384 / 1536), new THREE.MeshBasicMaterial({ map: hudT })); hud.position.set(0, 1.05, .08); hud.rotation.x = -1.08; T.add(hud);
 let hudSig = '';
@@ -75,7 +82,7 @@ const [bc, bg] = mkCanvas(512, 256), btT = canvasTex(bc); let btSig = '';
 const btn = new THREE.Mesh(new THREE.PlaneGeometry(.62, .31), new THREE.MeshBasicMaterial({ map: btT, transparent: true })); btn.position.set(1.18, 1.0, .28); btn.rotation.x = -1.25; T.add(btn); PICK.push(btn);
 function drawBtn(hover) { const label = D.on ? 'PLAYING' : (D.ph === 'over' || D.score ? 'PLAY AGAIN' : 'START'), sig = label + hover; if (sig === btSig) return; btSig = sig; const g = bg; g.clearRect(0, 0, 512, 256); g.fillStyle = D.on ? '#5a1a1a' : hover ? '#ff5a3c' : '#e5322d'; rr(g, 6, 6, 500, 244, 50); g.fill(); g.lineWidth = 12; g.strokeStyle = '#ffd54a'; rr(g, 10, 10, 492, 236, 46); g.stroke();
   g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${label.length > 7 ? 74 : 104}px ${SANS}`; g.fillText(label, 256, 134); btT.needsUpdate = true; }
-btn.userData.click = () => { if (!D.on) startGame(); }; btn.userData.hover = h => { drawBtn(!!h); btn.scale.setScalar(h ? 1.06 : 1); };
+btn.userData.click = () => { if (D.on) return; if (NET.on && !NET.host) { send({ t: 'dk_ask' }); toast('Asked the host to start the duck shoot...', 3); return; } startGame(); }; btn.userData.hover = h => { drawBtn(!!h); btn.scale.setScalar(h ? 1.06 : 1); };
 
 // ---------------- sound (all made here) ----------------
 const out = () => { const ac = audio(); return ac; };
@@ -98,17 +105,18 @@ const SND = {
   clear() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .22, 'triangle', .16, i * .1)); },
   perfect() { [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, .2, 'triangle', .17, i * .09)); },
   over() { [392, 330, 262, 196].forEach((f, i) => tone(f, .32, 'sawtooth', .1, i * .26, -20)); },
+  bell() { [329.6, 246.9, 277.2, 185].forEach((f, i) => tone(f, 1.4, 'sine', .2, i * .5)); tone(92, 2.4, 'sine', .25); },
   gold() { [1568, 1975, 2349, 3136].forEach((f, i) => tone(f, .12, 'sine', .12, i * .06)); },
 };
 
 // ---------------- ducks, feathers, Garry ----------------
-const PTS = { mallard: 500, redhead: 800, blue: 1000, robin: 1500, gold: 3000 };
+const PTS = { mallard: 500, redhead: 800, blue: 1000, pearly: 1200, punk: 900, robin: 1500, gold: 3000 };
 const duckGeo = new THREE.PlaneGeometry(1.3, 1.3);
 function makeDuck(kind) { const mat = new THREE.MeshBasicMaterial({ map: DUCK[kind][0], transparent: true, alphaTest: .4, side: THREE.DoubleSide }); const m = new THREE.Mesh(duckGeo, mat); m.renderOrder = 3; m.visible = false; T.add(m); return { m, mat, kind }; }
 const POOL = {}; for (const k of DUCK_KINDS) POOL[k] = [makeDuck(k), makeDuck(k), makeDuck(k)];
 const FEATH = []; { const fm = c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, transparent: true }); for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.08, .03), fm('#fff')); m.visible = false; T.add(m); FEATH.push({ m, v: new THREE.Vector3(), life: 0, spin: 0 }); } }
 let fi = 0;
-function feathers(p, kind) { const cols = { mallard: ['#fff', '#8a8a82', '#1f8a45'], redhead: ['#fff', '#b23a1f', '#8f8f8a'], blue: ['#fff', '#3d4f86', '#9fb4ff'], robin: ['#fff', '#2f7a35', '#d8202f'], gold: ['#fff7c0', '#ffd447', '#ffffff'] }[kind];
+function feathers(p, kind) { const cols = { mallard: ['#fff', '#8a8a82', '#1f8a45'], redhead: ['#fff', '#b23a1f', '#8f8f8a'], blue: ['#fff', '#3d4f86', '#9fb4ff'], robin: ['#fff', '#2f7a35', '#d8202f'], gold: ['#fff7c0', '#ffd447', '#ffffff'], pearly: ['#fff', '#f6f2e8', '#6b4a2a'], punk: ['#ff4aa0', '#26262c', '#c8ccd6'] }[kind];
   for (let k = 0; k < 14; k++) { const f = FEATH[fi++ % FEATH.length]; f.m.material.color.set(pick(cols)); f.m.position.copy(p); f.v.set(rnd(-2, 2), rnd(.2, 2.6), rnd(-1, 1)); f.life = rnd(.9, 1.6); f.spin = rnd(-9, 9); f.m.visible = true; f.m.material.opacity = 1; } }
 // the two retrievers: Garry and Mezzi pop up from behind the hedge. Doubles: one each. Singles: they take turns. Misses: both laugh.
 const mkDog = (img, h, name) => { const s = standee(T, img, h, 0, -3.35, { face: false }); s.grp.visible = false; s.grp.position.y = -1.0; s.alive = false;
@@ -166,13 +174,14 @@ function pull(H) { // the trigger was pulled: always answer with sound, a kick a
   if (playing && now - D.startedAt < .3) return;
   D.lastFire = now; bang(hh, playing); }
 function bang(hh, playing) {
+  if (NET.on && D.on) send({ t: 'dk_shot', n: playing ? D.shots - 1 : null });
   if (playing) { D.shots--; drawHUD(); gun.userData.leds.forEach((l, i) => { l.material.color.set(i < D.shots ? '#ffd23a' : '#3a2a14'); }); }
   recoilV = 8; flashT = .07; tracerT = .09; trigT = .12; SND.shot(); smoke(); screenFlash();
   if (hh) { kick(hh, true); if (twoHand) for (const o of HANDS) if (o !== hh) kick(o, false); }
   const [o, d] = rayFor(); let best = null, bt = 1e9; const r0 = renderer.xr.isPresenting ? .55 : .5;
   if (playing) for (const dk of D.ducks) { if (dk.state !== 'fly' && dk.state !== 'away') continue; dk.m.getWorldPosition(_v); if (dk.m.position.y < 1.35) continue; _v2.subVectors(_v, o); const t = _v2.dot(d); if (t < 0) continue; const miss = _v2.addScaledVector(d, -t).length(); if (miss < r0 && t < bt) { bt = t; best = dk; } }
   const far = bt < 1e8 ? bt : 22; _v.copy(o).addScaledVector(d, far); tracer.userData.to = _v.clone(); sparkAt(_v, !!best);
-  if (best) hitDuck(best); }
+  if (best) { if (D.mirror) send({ t: 'dk_hit', id: best.id }); else hitDuck(best, 'me'); } }
 // gunsmoke and a flash of light on a flat screen
 const SMOKE = []; { const [sc, sg] = mkCanvas(64, 64), gr = sg.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(235,235,235,.85)'); gr.addColorStop(1, 'rgba(235,235,235,0)'); sg.fillStyle = gr; sg.fillRect(0, 0, 64, 64); const st2 = canvasTex(sc);
   for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: st2, transparent: true, depthWrite: false, opacity: 0, fog: false })); m.visible = false; scene.add(m); SMOKE.push({ m, life: 0, v: new THREE.Vector3(), s: 0 }); } }
@@ -180,38 +189,77 @@ let smi = 0; function smoke() { for (let k = 0; k < 3; k++) { const p = SMOKE[sm
 const flashEl = document.createElement('div'); Object.assign(flashEl.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: 3, opacity: 0, background: 'radial-gradient(ellipse at 60% 80%, rgba(255,210,120,.55), rgba(255,160,60,0) 60%)', transition: 'opacity .25s ease-out' }); document.body.appendChild(flashEl);
 function screenFlash() { if (renderer.xr.isPresenting) return; flashEl.style.transition = 'none'; flashEl.style.opacity = '1'; requestAnimationFrame(() => requestAnimationFrame(() => { flashEl.style.transition = 'opacity .22s ease-out'; flashEl.style.opacity = '0'; })); }
 function sparkAt(p, hit) { spark.position.copy(p); spark.scale.setScalar(Math.max(.5, p.distanceTo(camW) * .22)); spark.material.color.set(hit ? '#ff5a3c' : '#ffe9a0'); spark.userData.hit = hit; sparkT = hit ? .16 : .22; }
-function hitDuck(dk) {
-  dk.state = 'hit'; dk.t = 0; dk.mat.map = DUCK[dk.kind][3]; const pts = PTS[dk.kind] * (1 + Math.floor((D.round - 1) / 3) * .0) + D.round * 0; D.score += pts; D.hits++; D.waveHits++; D.tally[dk.idx] = 1;
+function hitDuck(dk, who = 'me') {
+  dk.state = 'hit'; dk.t = 0; dk.mat.map = DUCK[dk.kind][3]; const pts = Math.round(PTS[dk.kind] * (D.goldHr ? 2 : 1)); D.score += pts; D.hits++; D.waveHits++; D.waveWho[who] = 1; if (dk.idx < 10) D.tally[dk.idx] = 1; const tg = peerCount() ? nameOf(who) + '  ' : '';
   SND.hit(); SND.mark(); if (dk.kind === 'gold') SND.gold(); feathers(dk.m.position, dk.kind); if (dk.kind === 'robin' && !dk.said) { dk.said = 1; say('duck_robin', 'Garry', 'Robin Hood duck! Pride of Nottingham, and that one is for Leanne!', { now: true }); }
-  pop(T, (dk.kind === 'gold' ? 'AY UP ME DUCK! +' : dk.kind === 'robin' ? 'NOTTINGHAM! +' : '+') + pts, dk.m.position.x, dk.m.position.y + .55, dk.m.position.z, 1.3, 1.3, dk.kind === 'gold' ? '#ffe45c' : dk.kind === 'robin' ? '#9affb5' : '#fff');
+  P(tg + (dk.kind === 'gold' ? 'AY UP ME DUCK! +' : dk.kind === 'robin' ? 'NOTTINGHAM! +' : '+') + pts, dk.m.position.x, dk.m.position.y + .55, dk.m.position.z, 1.3, 1.3, dk.kind === 'gold' ? '#ffe45c' : dk.kind === 'robin' ? '#9affb5' : '#fff');
   for (const H of HANDS) { pulse(H, .9, 50); setTimeout(() => pulse(H, .5, 40), 70); } drawHUD(); }
 
 // ---------------- the game ----------------
 function perWave() { return D.round >= 5 ? 2 : 1; }
-function startGame() { audio(); Object.assign(D, { on: true, round: 1, score: 0, startedAt: performance.now() / 1000 }); sfx('click'); startRound(); say('duck_start', 'Garry', pick(["Ay up me duck! Let's go, the ducks are out!", "Ay up! Ducks are out, me duck!"]), { now: true }); UI.dirty = true; drawBtn(false); }
-function startRound() { D.tally = Array(10).fill(0); D.wave = 0; D.hits = 0; D.per = perWave(); D.need = Math.min(8, 5 + Math.floor((D.round + 1) / 2)); D.speedMul = Math.min(1.7, 1 + (D.round - 1) * .06); D.ph = 'banner'; D.t = 2.4; D.banner = 'ROUND ' + D.round; hideDucks();
-  pop(T, 'ROUND ' + D.round, 0, 4.2, -7, 3.6, 2.2, '#ffe45c'); SND.rack(); drawHUD(); }
+function startGame() { audio(); if (NET.on && NET.host) send({ t: 'dk_start' }); Object.assign(D, { on: true, mirror: false, waveWho: {}, goldHr: false, slow: 0, round: 1, score: 0, startedAt: performance.now() / 1000 }); sfx('click'); startRound(); say('duck_start', 'Garry', pick(["Ay up me duck! Let's go, the ducks are out!", "Ay up! Ducks are out, me duck!"]), { now: true }); UI.dirty = true; drawBtn(false); }
+function startRound() { D.tally = Array(10).fill(0); D.wave = 0; D.hits = 0; D.per = Math.max(perWave(), peerCount() ? 2 : 1); D.need = Math.min(8, 5 + Math.floor((D.round + 1) / 2)); D.speedMul = Math.min(1.7, 1 + (D.round - 1) * .06); D.ph = 'banner'; D.t = 2.4; D.banner = 'ROUND ' + D.round; hideDucks();
+  P('ROUND ' + D.round, 0, 4.2, -7, 3.6, 2.2, '#ffe45c'); SND.rack(); drawHUD(); }
 function hideDucks() { for (const dk of D.ducks) dk.m.visible = false; D.ducks = []; }
-function spawnWave() { hideDucks(); D.shots = 3; D.waveHits = 0; D.ph = 'fly'; D.t = 0; D.startedAt = performance.now() / 1000; SND.rack(); gun.userData.leds.forEach(l => l.material.color.set('#ffd23a'));
+function spawnWave() { hideDucks(); D.waveHits = 0; D.waveWho = {}; D.sid++; D.goldHr = false; D.flock = false; D.slow = 0; D.benT = -1; D.ph = 'fly'; D.t = 0; D.startedAt = performance.now() / 1000; SND.rack(); gun.userData.leds.forEach(l => l.material.color.set('#ffd23a'));
   const n = D.per, base = 3.0 + Math.min(D.round, 12) * .22, picked = [];
-  for (let i = 0; i < n; i++) { const gold = Math.random() < .08 + D.round * .01, robin = !gold && D.round >= 2 && Math.random() < .12, kind = gold ? 'gold' : robin ? 'robin' : D.round < 2 ? 'mallard' : pick(D.round < 5 ? ['mallard', 'mallard', 'redhead'] : D.round < 8 ? ['mallard', 'redhead', 'redhead'] : ['mallard', 'redhead', 'blue']);
+  { const roll = Math.random(); if (D.round >= 2 && roll < .13) D.benT = rnd(1.2, 2.2); else if (D.round >= 3 && roll < .25) D.goldHr = true; else if (D.round >= 3 && D.wave >= 1 && roll < .35) D.flock = true; }
+  const extra = D.flock ? 3 : 0; D.shots0 = D.flock ? 6 : 3; D.shots = D.shots0; for (const k in D.peers) D.peers[k] = D.shots0;
+  if (D.goldHr) P('GOLDEN HOUR!  DOUBLE POINTS', 0, 4.2, -7, 3.6, 1.8, '#ffd54a'); if (D.flock) P('DUCK FLOCK!  +3 SHOTS', 0, 4.2, -7, 3.6, 1.8, '#9affb5');
+  for (let i = 0; i < n + extra; i++) { const gold = Math.random() < .08 + D.round * .01, robin = !gold && D.round >= 2 && Math.random() < .12, pearly = !gold && !robin && D.round >= 3 && Math.random() < .1, punk = !gold && !robin && !pearly && D.round >= 5 && Math.random() < .1, kind = gold ? 'gold' : robin ? 'robin' : pearly ? 'pearly' : punk ? 'punk' : D.round < 2 ? 'mallard' : pick(D.round < 5 ? ['mallard', 'mallard', 'redhead'] : D.round < 8 ? ['mallard', 'redhead', 'redhead'] : ['mallard', 'redhead', 'blue']);
     const slot = POOL[kind].find(x => !x.m.visible && !picked.includes(x)) || makeDuck(kind); picked.push(slot); if (!POOL[kind].includes(slot)) POOL[kind].push(slot);
     const x0 = rnd(-4, 4) + (i ? (i % 2 ? 2 : -2) : 0), ang = (rnd(.9, 1.2)) * (Math.random() < .5 ? 1 : -1) * 1 + (Math.random() < .5 ? 0 : 0);
-    const dir = Math.PI / 2 + rnd(-.7, .7); slot.state = 'fly'; slot.got = false; slot.said = 0; slot.t = 0; slot.idx = D.wave * n + i; slot.m.visible = true; slot.m.position.set(x0, .5, rnd(-7.4, -5.2)); slot.m.rotation.set(0, 0, 0); slot.m.scale.set(1, 1, 1); slot.mat.map = DUCK[kind][0];
-    slot.sp = base * (gold ? 1.7 : kind === 'blue' ? 1.25 : 1) * D.speedMul; slot.th = dir; slot.turn = rnd(.6, 1.3); slot.life = Math.max(4.4, 6.6 - D.round * .15); slot.flap = rnd(0, 3); slot.vx = Math.cos(dir) * slot.sp; slot.vy = Math.sin(dir) * slot.sp; slot.vz = 0; D.ducks.push(slot); void ang; }
+    const dir = Math.PI / 2 + rnd(-.7, .7); slot.state = 'fly'; slot.got = false; slot.said = 0; slot.t = 0; slot.idx = i >= n ? 90 + i : D.wave * n + i; slot.id = ++D.idc; slot.mat.color.set(D.goldHr ? '#ffd24a' : '#ffffff'); slot.m.visible = true; slot.m.position.set(x0, .5, rnd(-7.4, -5.2)); slot.m.rotation.set(0, 0, 0); slot.m.scale.set(1, 1, 1); slot.mat.map = DUCK[kind][0];
+    slot.sp = base * (gold ? 1.7 : kind === 'blue' ? 1.25 : kind === 'punk' ? 1.35 : 1) * D.speedMul; slot.th = dir; slot.turn = rnd(.6, 1.3); slot.life = Math.max(4.4, 6.6 - D.round * .15); slot.flap = rnd(0, 3); slot.vx = Math.cos(dir) * slot.sp; slot.vy = Math.sin(dir) * slot.sp; slot.vz = 0; D.ducks.push(slot); void ang; }
   if (n === 2) D.ducks.forEach((d, i) => { d.vx = Math.abs(d.vx) * (i ? 1 : -1); }); }
 function endWave() { const kinds = D.ducks.filter(d => d.state === 'done' && d.got).map(d => d.kind); let x = 0; const g = D.ducks.filter(d => d.got); if (g.length) x = g[0].m.position.x;
-  else if (D.ducks.length) x = D.ducks[0].m.position.x; D.ducks.filter(d => !d.got && d.state === 'gone').forEach(d => { D.tally[d.idx] = 2; });
-  if (D.waveHits === 2 && D.per === 2) { D.score += 1000; pop(T, 'DOUBLE! +1000', 0, 4.2, -7, 3.4, 1.6, '#ffe45c'); }
-  dogPop(x, kinds); D.ph = 'dog'; D.t = 2.3; D.wave++; drawHUD(); }
-function endRound() { hideDucks(); if (D.hits >= D.need) { const perfect = D.hits === 10, bonus = perfect ? 10000 : D.hits * 100; D.score += bonus; const chips = D.hits * 8 + (perfect ? 150 : 0); addChips(chips); D.ph = 'cleared'; D.t = 3.2;
-      pop(T, perfect ? 'PERFECT!' : 'ROUND CLEARED', 0, 4.4, -7, perfect ? 3.4 : 4.4, 2.8, perfect ? '#ff9ad0' : '#8dffa0'); pop(T, `+${bonus}  ·  +${chips} chips`, 0, 3.5, -7, 3, 2.8, '#ffe45c'); (perfect ? SND.perfect : SND.clear)(); if (perfect) confetti(T.localToWorld(new THREE.Vector3(0, 4, -6)), 160); for (const H of HANDS) pulse(H, .7, 200);
+  else if (D.ducks.length) x = D.ducks[0].m.position.x; D.ducks.filter(d => !d.got && d.state === 'gone').forEach(d => { if (d.idx < 10) D.tally[d.idx] = 2; });
+  if (Object.keys(D.waveWho).length >= 2) { D.score += 500; P('TEAMWORK!  +500', 0, 3.4, -7, 3, 1.6, '#8fd3ff'); }
+  if (D.waveHits >= 2 && D.per === 2 && !D.flock) { D.score += 1000; P('DOUBLE! +1000', 0, 4.2, -7, 3.4, 1.6, '#ffe45c'); }
+  dogPop(x, kinds); if (NET.on && NET.host) send({ t: 'dk_dog', x, k: kinds }); D.ph = 'dog'; D.t = 2.3; D.wave++; drawHUD(); }
+function endRound() { hideDucks(); if (D.hits >= D.need) { const perfect = D.hits >= 10, bonus = perfect ? 10000 : D.hits * 100; D.score += bonus; const chips = D.hits * 8 + (perfect ? 150 : 0); addChips(chips); if (NET.on && NET.host) send({ t: 'dk_chips', n: chips }); fireworks(); D.ph = 'cleared'; D.t = 3.2;
+      P(perfect ? 'PERFECT!' : 'ROUND CLEARED', 0, 4.4, -7, perfect ? 3.4 : 4.4, 2.8, perfect ? '#ff9ad0' : '#8dffa0'); P(`+${bonus}  ·  +${chips} chips`, 0, 3.5, -7, 3, 2.8, '#ffe45c'); (perfect ? SND.perfect : SND.clear)(); if (perfect) confetti(T.localToWorld(new THREE.Vector3(0, 4, -6)), 160); for (const H of HANDS) pulse(H, .7, 200);
       say('duck_round', 'Garry', perfect ? 'Perfect! Every single one!' : 'Round cleared! On to the next!', { now: true }); }
   else gameOver(); drawHUD(); }
-function gameOver() { D.ph = 'over'; D.on = false; hideDucks(); SND.over(); const chips = Math.floor(D.score / 120); if (chips) addChips(chips);
+function gameOver() { if (NET.on && NET.host) send({ t: 'dk_over', s: D.score }); D.ph = 'over'; D.on = false; hideDucks(); SND.over(); const chips = Math.floor(D.score / 120); if (chips) addChips(chips);
   const high = D.score > D.best; if (high) { D.best = D.score; VRS.duckBest = D.best; saveVR(); }
-  pop(T, high ? 'NEW HIGH SCORE!' : 'GAME OVER', 0, 4.2, -7, 4.4, 3.2, high ? '#ffe45c' : '#ff8a8a'); toast(`Duck shoot: ${D.score} points${chips ? ' · +' + chips + ' Freak Chips' : ''}${high ? ' · new best!' : ''}`, 5);
+  P(high ? 'NEW HIGH SCORE!' : 'GAME OVER', 0, 4.2, -7, 4.4, 3.2, high ? '#ffe45c' : '#ff8a8a'); toast(`Duck shoot: ${D.score} points${chips ? ' · +' + chips + ' Freak Chips' : ''}${high ? ' · new best!' : ''}`, 5);
   dogPop(0, []); drawBtn(false); say('duck_over', 'Garry', high ? 'New best! Ay up me duck, not bad at all!' : 'Good game, me duck! Want another go?', { now: true }); }
+
+// ---------------- co-op: friends at the booth shoot the same ducks ----------------
+function fireworks() { for (let i = 0; i < 5; i++) setTimeout(() => { if (RIG.area !== 'duckhunt') return; confetti(T.localToWorld(new THREE.Vector3(rnd(-6, 6), rnd(5, 8), rnd(-9, -6))), 60); tone(rnd(300, 700), .25, 'sawtooth', .05, 0, -200); noise(.4, .18, 0, 300, 2500); }, 250 + i * 380); }
+const GM = {}; // guest side: the host's ducks by id
+function releaseMirror() { for (const id in GM) { GM[id].m.visible = false; GM[id].busy = false; delete GM[id]; } D.ducks = []; }
+function enterMirror() { if (D.mirror) return; hideDucks(); Object.assign(D, { on: true, mirror: true, round: 1, score: 0, sid: -1, shots: 3, lastSnap: performance.now() }); drawBtn(false); send({ t: 'dk_hello' }); }
+function endMirror() { releaseMirror(); D.mirror = false; D.on = false; drawBtn(false); }
+function mirrorApply(m) {
+  D.lastSnap = performance.now(); const prev = D.ph; D.round = m.r; D.wave = m.w; D.score = m.sc; D.hits = m.h; D.tally = m.ty.split('').map(Number); D.banner = m.bn; D.need = m.nd; D.per = m.pr; D.goldHr = !!m.gh;
+  if (m.sid !== D.sid) { D.sid = m.sid; D.shots = m.s0; gun.userData.leds.forEach(l => l.material.color.set('#ffd23a')); if (m.ph === 'fly') SND.rack(); }
+  if (m.ph !== prev) { if (m.ph === 'cleared') { SND.clear(); fireworks(); } else if (m.ph === 'banner') SND.rack(); }
+  D.ph = m.ph; if (m.sl && !D.slow) SND.bell(); D.slow = m.sl ? 1 : 0;
+  const seen = {};
+  for (const [id, kind, x, y, z, st, sx] of m.d) { seen[id] = 1; let s = GM[id];
+    if (!s) { s = POOL[kind].find(q => !q.m.visible && !q.busy); if (!s) { s = makeDuck(kind); POOL[kind].push(s); } GM[id] = s; s.busy = true; s.id = id; s.state = 'fly'; s.m.visible = true; s.m.position.set(x, y, z); s.m.rotation.set(0, 0, 0); s.m.scale.set(1, 1, 1); s.flap = rnd(0, 3); s.kind = kind; }
+    s.tx = x; s.ty = y; s.m.position.z = z; s.sgn = sx; s.mat.color.set(m.gh ? '#ffd24a' : '#ffffff');
+    if (s.state !== st) { s.state = st; if (st === 'hit') { SND.hit(); SND.mark(); if (kind === 'gold') SND.gold(); feathers(s.m.position, kind); } else if (st === 'fall') { s.mat.map = DUCK[kind][4]; SND.fall(); } else if (st === 'done') { SND.thud(); s.m.visible = false; } else if (st === 'gone') s.m.visible = false; } }
+  for (const id in GM) if (!seen[id]) { GM[id].m.visible = false; GM[id].busy = false; delete GM[id]; }
+  D.ducks = Object.values(GM); drawHUD(); }
+function mirrorTick(dt) {
+  if (performance.now() - D.lastSnap > 4000) { endMirror(); return; }
+  for (const s of D.ducks) { const m = s.m, k = Math.min(1, dt * 16); if (s.tx !== undefined) { m.position.x += (s.tx - m.position.x) * k; m.position.y += (s.ty - m.position.y) * k; }
+    if (s.state === 'fly' || s.state === 'away') { s.flap += dt * 11; s.mat.map = DUCK[s.kind][[0, 1, 2, 1][Math.floor(s.flap) % 4]]; m.scale.x = s.sgn >= 0 ? 1 : -1; }
+    else if (s.state === 'hit') { s.mat.map = DUCK[s.kind][3]; m.position.x += Math.sin(performance.now() * .07) * .006; } else if (s.state === 'fall') { m.rotation.z += dt * 3 * m.scale.x; } } }
+onNet('dk_start', m => { if (NET.host) return; enterMirror(); D.score = 0; });
+onNet('dk_snap', m => { if (NET.host || D.ph === 'over' && !D.mirror && performance.now() - D.lastSnap < 1500) return; if (!D.mirror) enterMirror(); mirrorApply(m); });
+onNet('dk_pop', m => { if (!NET.host) pop(T, ...m.a); });
+onNet('dk_dog', m => { if (!NET.host) dogPop(m.x, m.k); });
+onNet('dk_chips', m => { if (!NET.host) { addChips(m.n); toast('+' + m.n + ' chips for the team', 3); } });
+onNet('dk_over', m => { if (NET.host || !D.mirror) return; const sc = m.s; endMirror(); D.score = sc; D.ph = 'over'; SND.over(); const chips = Math.floor(sc / 120); if (chips) addChips(chips); const high = sc > D.best; if (high) { D.best = sc; VRS.duckBest = sc; saveVR(); } toast(`Duck shoot: ${sc} points${chips ? ' · +' + chips + ' Freak Chips' : ''}${high ? ' · new best!' : ''}`, 5); dogPop(0, []); drawHUD(); D.lastSnap = performance.now(); });
+onNet('dk_hello', m => { if (NET.host && D.on && !D.mirror) { D.peers[m.from] = D.shots0; toast(nameOf(m.from) + ' joined the duck shoot!', 3); } });
+onNet('dk_ask', m => { if (NET.host && !D.on) startGame(); });
+onNet('dk_hit', m => { if (!NET.host || D.mirror || D.ph !== 'fly') return; const dk = D.ducks.find(d => d.id === m.id && (d.state === 'fly' || d.state === 'away')); if (dk) hitDuck(dk, m.from); });
+onNet('dk_shot', m => { D.lastPeer = performance.now() / 1000; if (NET.host && m.n != null && D.peers[m.from] !== undefined) D.peers[m.from] = Math.max(0, m.n); if (RIG.at === 'duckhunt') SND.shot(); });
+onNet('bye', m => { delete D.peers[m.from]; });
 
 // ---------------- per-frame ----------------
 const _p = new THREE.Vector3(), _wp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, -1);
@@ -222,7 +270,7 @@ function updateDucks(dt) {
     if (dk.state === 'fly' || dk.state === 'away') {
       if (dk.state === 'fly') { dk.turn -= dt; if (dk.turn <= 0 && dk.t > .9) { dk.turn = rnd(.5, 1.3); dk.th += rnd(-1.0, 1.0); if (m.position.y < 2.4) dk.th = Math.PI / 2 + (Math.cos(dk.th) > 0 ? -.5 : .5); if (m.position.y > 5.6) dk.th = -Math.PI / 2 + rnd(-.6, .6) + Math.PI; dk.vx = Math.cos(dk.th) * dk.sp; dk.vy = Math.sin(dk.th) * dk.sp * .8; }
         if (m.position.x > 7 && dk.vx > 0) dk.vx = -dk.vx; if (m.position.x < -7 && dk.vx < 0) dk.vx = -dk.vx; if (m.position.y > 6.4 && dk.vy > 0) dk.vy = -dk.vy; if (m.position.y < 1.9 && dk.t > 1 && dk.vy < 0) dk.vy = -dk.vy;
-        if (dk.t > dk.life || (D.shots <= 0 && performance.now() / 1000 - D.lastFire > .75 && !D.ducks.some(x => x.state === 'hit'))) { dk.state = 'away'; dk.vx *= .35; dk.vy = 8.5; dk.t = 0; } }
+        if (dk.t > dk.life || (allOut() && performance.now() / 1000 - Math.max(D.lastFire, D.lastPeer) > .75 && !D.ducks.some(x => x.state === 'hit'))) { dk.state = 'away'; dk.vx *= .35; dk.vy = 8.5; dk.t = 0; } }
       else { dk.vy = Math.min(11, dk.vy + dt * 6); if (m.position.y > 10.5) { dk.state = 'gone'; m.visible = false; } }
       m.position.x += dk.vx * dt; m.position.y += dk.vy * dt; dk.flap += dt * (9 + dk.sp * .9); const f = Math.floor(dk.flap) % 4; dk.mat.map = DUCK[dk.kind][[0, 1, 2, 1][f]];
       m.scale.x = dk.vx >= 0 ? 1 : -1; m.rotation.z = clamp(Math.atan2(dk.vy, Math.abs(dk.vx)) * .45, -.5, .7) * (dk.vx >= 0 ? 1 : -1); if (dk.state === 'fly' || (dk.state === 'away' && m.visible)) live++;
@@ -246,13 +294,16 @@ onFrame((dt, t) => {
   // feathers
   for (const f of FEATH) if (f.life > 0) { f.life -= dt; f.v.y -= dt * 2.8; f.v.x *= .98; f.m.position.addScaledVector(f.v, dt); f.m.rotation.x += f.spin * dt; f.m.rotation.z += f.spin * dt * .6; f.m.material.opacity = clamp(f.life * 1.4, 0, 1); if (f.life <= 0) f.m.visible = false; }
   // state machine
-  if (D.on || D.ph === 'over') {
+  if ((D.on || D.ph === 'over') && !D.mirror) {
     if (D.ph === 'banner') { D.t -= dt; if (D.t <= 0) spawnWave(); }
-    else if (D.ph === 'fly') { const live = updateDucks(dt); if (!D.ducks.some(d => d.state === 'hit' || d.state === 'fall' || d.state === 'fly' || (d.state === 'away' && d.m.visible))) endWave(); void live; }
+    else if (D.ph === 'fly') { if (D.benT > 0) { D.benT -= dt; if (D.benT <= 0) { D.slow = 2.6; SND.bell(); P('BIG BEN STRIKES!  SLOW-MO', 0, 4.2, -7, 3.6, 1.8, '#9fd0ff'); } } if (D.slow > 0) D.slow -= dt; const live = updateDucks(dt * (D.slow > 0 ? .3 : 1)); if (!D.ducks.some(d => d.state === 'hit' || d.state === 'fall' || d.state === 'fly' || (d.state === 'away' && d.m.visible))) endWave(); void live; }
     else if (D.ph === 'dog') { updateDucks(dt); D.t -= dt; if (D.t <= 0) { if (D.wave * D.per >= 10) endRound(); else spawnWave(); } }
     else if (D.ph === 'cleared') { D.t -= dt; if (D.t <= 0) { D.round++; startRound(); } }
   }
   if (D.ph === 'fly' || D.ph === 'dog') D.ducks.forEach(d => { if (d.state === 'gone') d.m.visible = false; });
+  if (NET.on && NET.host && D.on && !D.mirror) { D.snapT -= dt; if (D.snapT <= 0) { D.snapT = 1 / 12; send({ t: 'dk_snap', ph: D.ph, r: D.round, w: D.wave, sc: D.score, h: D.hits, ty: D.tally.slice(0, 10).join(''), bn: D.banner, nd: D.need, pr: D.per, sid: D.sid, s0: D.shots0, gh: D.goldHr ? 1 : 0, sl: D.slow > 0 ? 1 : 0,
+    d: D.ducks.map(d => [d.id, d.kind, +d.m.position.x.toFixed(2), +d.m.position.y.toFixed(2), +d.m.position.z.toFixed(2), d.state, d.vx >= 0 ? 1 : -1]) }); } }
+  if (D.mirror) mirrorTick(dt);
   // ---- the gun ----
   const vr = renderer.xr.isPresenting; GUN.visible = at;
   if (!at) { tracer.material.opacity = 0; spark.material.opacity = 0; dot.visible = false; return; }
@@ -285,4 +336,4 @@ onFrame((dt, t) => {
 });
 KEYS.push(() => {}); void WORLD; void UI;
 // the NOTES say what this is; keep a handle for testing
-if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { DUCK: { D, dogPop, startGame, fire: pull, mouse, dog, hitDuck, SND, GUN, aim } });
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { DUCK: { D, GM, NET, mirrorApply, spawnWave, endWave, fireworks, dogPop, startGame, fire: pull, mouse, dog, hitDuck, SND, GUN, aim } });
