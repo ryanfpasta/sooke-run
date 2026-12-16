@@ -19,6 +19,10 @@ const SCHEMES = {
   han: { head: '#d6a07a', hand: '#d6a07a', forearm: '#ece7da', uarm: '#ece7da', torso: '#1c1c20', hips: '#222a40', thigh: '#26324e', shin: '#26324e', foot: '#181310', joints: null },
   trooper: { head: '#e8e8ea', hand: '#17171a', forearm: '#e2e2e4', uarm: '#e6e6e8', torso: '#ececee', hips: '#e0e0e2', thigh: '#e2e2e4', shin: '#e6e6e8', foot: '#e8e8ea', joints: '#141418' },
   sith: { head: '#0c0c10', hand: '#0a0a0c', forearm: '#101014', uarm: '#101014', torso: '#0e0e12', hips: '#0e0e12', thigh: '#0e0e12', shin: '#0c0c10', foot: '#08080a', joints: '#08080a' },
+  ember: { head: '#7a1218', hand: '#2a0a0c', forearm: '#8a1a20', uarm: '#8a1a20', torso: '#9a1c24', hips: '#6a1016', thigh: '#7a1218', shin: '#8a1a20', foot: '#2a0a0c', joints: '#1a0608' },
+  hunter: { head: '#2e4a36', hand: '#1a1a1a', forearm: '#3a5a44', uarm: '#3a5a44', torso: '#46684e', hips: '#2a3e30', thigh: '#34503c', shin: '#8a7a3a', foot: '#2a2418', joints: '#1a2a1e' },
+  marshal: { head: '#d6a07a', hand: '#111114', forearm: '#2c3038', uarm: '#2c3038', torso: '#30343c', hips: '#22252c', thigh: '#22252c', shin: '#16181c', foot: '#0c0c0e', joints: '#16181c' },
+  acolyte: { head: '#2a2430', hand: '#16121a', forearm: '#241c2c', uarm: '#241c2c', torso: '#2a2034', hips: '#1c1624', thigh: '#1c1624', shin: '#16121c', foot: '#0c0a10', joints: '#0c0a10' },
   guard: { head: '#4a5a3a', hand: '#1a1a1a', forearm: '#55664a', uarm: '#55664a', torso: '#4a5a3a', hips: '#3a4a30', thigh: '#3a4a30', shin: '#33422a', foot: '#171717', joints: '#1a1f16' },
 };
 function dressed(scheme) {
@@ -60,6 +64,29 @@ export function makeHuman(scheme, opt = {}) {
   } else if (scheme === 'han') { // brown hair and a gun belt
     const hb = H.bones.head; const hair = new THREE.Mesh(new THREE.SphereGeometry(.118, 14, 10, 0, Math.PI * 2, 0, Math.PI * .55), mat('#4a2e18')); add(hb, hair, [0, .12, -.01], [-.15, 0, 0]);
     const belt = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .05, 14), mat('#3a2415')); add(H.bones.hips, belt, [0, .08, 0], [0, 0, 0]);
+  } else if (scheme === 'ember') { // crimson guard: tall plumed helm with a slit visor and a red shoulder cloak
+    const hb = H.bones.head; const helm = new THREE.Mesh(new THREE.CylinderGeometry(.11, .135, .3, 16), mat('#a01c26')); add(hb, helm, [0, .13, 0], [0, 0, 0]);
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(.14, .022, .03), new THREE.MeshBasicMaterial({ color: '#ffb02a' })); add(hb, slit, [0, .14, .118], [0, 0, 0]);
+    const plume = new THREE.Mesh(new THREE.ConeGeometry(.05, .26, 8), mat('#e8c24a')); add(hb, plume, [0, .39, -.02], [-.25, 0, 0]);
+    for (const sx of [-1, 1]) { const pad = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 8), mat('#7a1218')); add(H.bones.spine, pad, [sx * .22, .12, 0], [0, 0, 0]); }
+    const cl = new THREE.Mesh(new THREE.BoxGeometry(.5, .8, .03), mat('#5a0c12')); add(H.bones.spine, cl, [0, -.3, -.15], [.08, 0, 0]);
+  } else if (scheme === 'hunter') { // green hunter with a T-visor helm and a jetpack
+    const hb = H.bones.head; const helm = new THREE.Mesh(new THREE.SphereGeometry(.128, 16, 12), mat('#4a6e52')); helm.scale.set(1, 1.1, 1.05); add(hb, helm, [0, .1, .01], [0, 0, 0]);
+    const tv = new THREE.Mesh(new THREE.BoxGeometry(.15, .03, .04), new THREE.MeshBasicMaterial({ color: '#ff3b2a' })); add(hb, tv, [0, .125, .11], [0, 0, 0]); const tv2 = new THREE.Mesh(new THREE.BoxGeometry(.03, .09, .04), new THREE.MeshBasicMaterial({ color: '#ff3b2a' })); add(hb, tv2, [0, .08, .112], [0, 0, 0]);
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(.3, .4, .14), mat('#6a6a58')); add(H.bones.spine, pack, [0, 0, -.19], [0, 0, 0]);
+    for (const sx of [-1, 1]) { const tube = new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, .3, 10), mat('#3a3a34')); add(H.bones.spine, tube, [sx * .09, -.1, -.3], [0, 0, 0]); const fl = new THREE.Mesh(new THREE.ConeGeometry(.04, .16, 8), new THREE.MeshBasicMaterial({ color: '#ff9a2a' })); add(H.bones.spine, fl, [sx * .09, -.3, -.3], [Math.PI, 0, 0]); }
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .05, 14), mat('#8a7a3a')); add(H.bones.hips, belt, [0, .08, 0], [0, 0, 0]);
+  } else if (scheme === 'marshal') { // grey-black officer: peaked cap, long coat, red armband
+    const hb = H.bones.head; const cap = new THREE.Mesh(new THREE.CylinderGeometry(.13, .14, .08, 18), mat('#1a1c22')); add(hb, cap, [0, .22, 0], [0, 0, 0]); const brim = new THREE.Mesh(new THREE.BoxGeometry(.2, .015, .12), mat('#0a0a0c')); add(hb, brim, [0, .2, .1], [0, 0, 0]);
+    const badge = new THREE.Mesh(new THREE.BoxGeometry(.04, .04, .01), new THREE.MeshBasicMaterial({ color: '#d8b84a' })); add(hb, badge, [0, .225, .14], [0, 0, 0]);
+    const coat = new THREE.Mesh(new THREE.CylinderGeometry(.2, .34, .75, 14, 1, true), new THREE.MeshLambertMaterial({ color: '#2a2e36', side: THREE.DoubleSide })); add(H.bones.hips, coat, [0, -.25, 0], [0, 0, 0]);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(.1, .08, .1), new THREE.MeshBasicMaterial({ color: '#d02a2a' })); add(H.bones.spine, arm, [-.22, .08, 0], [0, 0, 0]); const med = new THREE.Mesh(new THREE.BoxGeometry(.12, .06, .02), new THREE.MeshBasicMaterial({ color: '#d8b84a' })); add(H.bones.spine, med, [.1, .03, .18], [0, 0, 0]);
+  } else if (scheme === 'acolyte') { // black-violet hooded shadow with a red blade
+    const hb = H.bones.head; const hood = new THREE.Mesh(new THREE.SphereGeometry(.15, 18, 14), mat('#1c1424')); hood.scale.set(1, 1.12, 1.12); add(hb, hood, [0, .11, -.02], [0, 0, 0]);
+    const face = new THREE.Mesh(new THREE.BoxGeometry(.13, .14, .03), mat('#0a0810')); add(hb, face, [0, .1, .12], [0, 0, 0]);
+    for (const sx of [-1, 1]) { const eye = new THREE.Mesh(new THREE.BoxGeometry(.035, .015, .01), new THREE.MeshBasicMaterial({ color: '#ff2a2a' })); add(hb, eye, [sx * .035, .115, .14], [0, 0, 0]); }
+    const rob = new THREE.Mesh(new THREE.ConeGeometry(.3, 1.2, 14, 1, true), new THREE.MeshLambertMaterial({ color: '#1c1424', side: THREE.DoubleSide })); add(H.bones.hips, rob, [0, -.35, 0], [0, 0, 0]); rob.position.y = -.3;
+    if (H.bones.handR) { const hilt = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .22, 8), mat('#8a8a94')); const blade = new THREE.Mesh(new THREE.CylinderGeometry(.014, .014, 1.0, 8), new THREE.MeshBasicMaterial({ color: '#ff3030' })); const glow = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 1.0, 8), new THREE.MeshBasicMaterial({ color: '#ff2020', transparent: true, opacity: .28, depthWrite: false })); const sg = new THREE.Group(); hilt.position.y = 0; blade.position.y = .61; glow.position.y = .61; sg.add(hilt, blade, glow); sg.rotation.set(Math.PI / 2, 0, 0); H.bones.handR.add(sg); sg.position.set(0, .04, .06); H.saber = sg; }
   } else if (scheme === 'guard') { const hb = H.bones.head; const cap = new THREE.Mesh(new THREE.SphereGeometry(.125, 14, 10, 0, Math.PI * 2, 0, Math.PI * .6), mat('#3a4a2e')); add(hb, cap, [0, .12, 0], [0, 0, 0]); }
   // weapon in the right hand
   if (opt.gun !== false) { const gm = K.make(opt.gun === 'rifle' ? 'e_Gun_Rifle' : 'e_Gun_Pistol'); gm.rotation.y = -Math.PI / 2; const holder = new THREE.Group(); holder.add(gm); H.gunHolder = holder; H.gun = gm; if (H.bones.handR) H.bones.handR.add(holder); holder.position.set(0, .04, .02); holder.rotation.set(0, 0, 0); holder.scale.setScalar(opt.gunScale || 1.2); }

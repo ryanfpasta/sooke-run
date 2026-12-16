@@ -25,12 +25,12 @@ const L1 = {
     E.addPickup('key', gx(22.4), gz(5)); E.addPickup('ammo', gx(16.4), gz(3.5)); E.addPickup('health', gx(16.4), gz(6.5));
     E.addTrigger(gx(16), gz(5), 3, () => { E.checkpoint(gx(15.4), gz(5)); E.say('han', 'Crates for cover and barrels that go boom. Use both.', 4200); });
     // corridor: drones and a hound
-    E.spawn('drone', gx(26), gz(5), { y: 2 }); E.spawn('drone', gx(28), gz(5), { y: 2.3 }); E.spawn('hound', gx(29.4), gz(5), {});
+    E.spawn('trooper', gx(25), gz(5), { variant: 'hunter', yaw: -Math.PI / 2 }); E.spawn('drone', gx(26), gz(5), { y: 2 }); E.spawn('drone', gx(28), gz(5), { y: 2.3 }); E.spawn('hound', gx(29.4), gz(5), {});
     E.addTrigger(gx(24), gz(5), 3, () => { E.checkpoint(gx(24), gz(5)); E.say('han', 'Sentry droids. They love a good fireworks show.', 3600); });
     // walker bay
     E.spawn('walker', gx(35.5), gz(5), {});
     for (const [i, j] of [[33, 3.8], [33, 6.2]]) E.addCrate(gx(i), gz(j), 0);
-    E.addBarrel(gx(35), gz(3.7)); E.addBarrel(gx(35), gz(6.3)); E.addBarrel(gx(36.4), gz(5)); E.spawn('trooper', gx(34), gz(3.2), { rifle: true }); E.spawn('trooper', gx(34), gz(6.8), { rifle: true });
+    E.addBarrel(gx(35), gz(3.7)); E.addBarrel(gx(35), gz(6.3)); E.addBarrel(gx(36.4), gz(5)); E.spawn('trooper', gx(34), gz(3.2), { rifle: true }); E.spawn('trooper', gx(37), gz(5), { variant: 'marshal', rifle: true, yaw: -Math.PI / 2 }); E.spawn('trooper', gx(34), gz(6.8), { rifle: true });
     E.addPickup('health', gx(31.5), gz(3.5)); E.addPickup('ammo', gx(31.5), gz(6.5)); E.addPickup('health', gx(32), gz(5));
     E.addTrigger(gx(31), gz(5), 3.2, () => { E.checkpoint(gx(30.6), gz(5)); E.objective('Destroy the walker.'); });
     E.hook((ev, e) => { if (ev === 'kill' && e.type === 'walker') { E.unlock('6'); E.objective('Reach the exit.'); E.say('han', 'Big boy is down. Exit\'s open, let\'s move!', 3800); } });
@@ -57,10 +57,10 @@ const L2 = {
     let shot = 0; const coup = (z) => E.addPanel(52.9, z, -Math.PI / 2, () => { shot++; E.objective(shot < 3 ? 'Power couplings: ' + shot + ' of 3 shot.' : 'Enter the Sith\'s chamber.'); wave(shot); }, 1.25);
     coup(gz(3)); coup(gz(5)); coup(gz(7));
     function wave(n) { E.SFX.alarm(); if (n === 1) { E.say('han', 'Alarm! Hounds incoming!', 3000); for (const [i, j] of [[5.6, 2.6], [5.6, 7.4], [6.5, 5]]) E.spawn('hound', gx(i), gz(j), { idle: false }); }
-      else if (n === 2) { E.say('han', 'More company! Use the barrels!', 3000); for (const [i, j] of [[5.6, 3.2], [5.6, 6.8]]) E.spawn('trooper', gx(i), gz(j), { idle: false, rifle: true }); E.spawn('drone', gx(6), gz(5), { idle: false, y: 2.4 }); E.spawn('drone', gx(6.5), gz(3), { idle: false, y: 2.2 }); E.spawn('walker', gx(5.8), gz(5), { idle: false }); }
+      else if (n === 2) { E.say('han', 'More company! Use the barrels!', 3000); for (const [i, j] of [[5.6, 3.2], [5.6, 6.8]]) E.spawn('trooper', gx(i), gz(j), { idle: false, rifle: true }); E.spawn('drone', gx(6), gz(5), { idle: false, y: 2.4 }); E.spawn('drone', gx(6.5), gz(3), { idle: false, y: 2.2 }); E.spawn('walker', gx(5.8), gz(5), { idle: false }); E.spawn('trooper', gx(5.6), gz(5.6), { idle: false, variant: 'hunter' }); }
       else { E.unlock('2'); E.checkpoint(gx(12.6), gz(5)); E.say('han', 'Barrier is down. Whatever is in there, it will not be friendly.', 4200); } }
     for (const [i, j, r] of [[11, 2.6, 1], [11, 7.4, 1], [12.4, 5, 0]]) E.spawn('trooper', gx(i), gz(j), { rifle: r === 1, yaw: Math.PI / 2 });
-    E.spawn('drone', gx(9), gz(5), { y: 2.6 }); E.spawn('drone', gx(11), gz(4), { y: 2.2 }); E.spawn('trooper', gx(8), gz(2.4), {}); E.spawn('trooper', gx(8), gz(7.6), {});
+    E.spawn('drone', gx(9), gz(5), { y: 2.6 }); E.spawn('drone', gx(11), gz(4), { y: 2.2 }); E.spawn('trooper', gx(8), gz(2.4), { variant: 'ember', rifle: true, yaw: Math.PI / 2 }); E.spawn('trooper', gx(8), gz(7.6), { variant: 'ember', rifle: true, yaw: Math.PI / 2 }); E.spawn('trooper', gx(13.2), gz(5), { variant: 'acolyte', yaw: Math.PI / 2 });
     E.addPickup('health', gx(6), gz(2.6)); E.addPickup('health', gx(6), gz(7.4)); E.addPickup('ammo', gx(9), gz(8)); E.addPickup('ammo', gx(9), gz(2));
     // the apprentice
     const boss = E.boss({ x: gx(17.4), z: gz(5), yaw: -Math.PI / 2, hp: 420, double: true, name: 'THE CRIMSON APPRENTICE', deathLine: 'Impossible... the master... will avenge me...', onDeath: () => { E.unlock('3'); E.objective('Reach the lift.'); E.say('han', 'Nice work, kid! That was no ordinary goon. Lift\'s open.', 4500); E.checkpoint(gx(16), gz(5)); } });
@@ -97,7 +97,8 @@ const L3 = {
     for (const [i, j] of [[8, 2.2], [8, 7.8], [11, 2.2], [11, 7.8], [14, 2.2], [14, 7.8]]) E.addTarget('Column_Round', gx(i), gz(j), 0, { hx: .5, hz: .5, h: 5, r: .55, hp: 0, cover: true });
     for (const [i, j, r] of [[9.5, 5, .3], [12.5, 3.4, 1], [12.5, 6.6, .5]]) E.addTarget('Prop_Crate4', gx(i), gz(j), r, { py: .56, hx: .56, hz: .56, h: 1.12, r: .6, cover: true });
     for (const [i, j] of [[6.2, 1.8], [6.2, 8.2], [16.2, 1.8], [16.2, 8.2]]) { E.addPickup('health', gx(i), gz(j)); }
-    const boss = E.boss({ x: gx(16.4), z: gz(5), yaw: -Math.PI / 2, hp: 820, name: 'DARTH SANCHEZ', onPhase3: () => { for (const [i, j] of [[6.6, 2.4], [6.6, 7.6], [8, 5]]) E.spawn('trooper', gx(i), gz(j), { idle: false, rifle: true }); E.spawn('drone', gx(7), gz(5), { idle: false, y: 2.5 }); },
+    E.spawn('trooper', gx(10.5), gz(2.6), { variant: 'ember', rifle: true, yaw: -Math.PI / 2 }); E.spawn('trooper', gx(10.5), gz(7.4), { variant: 'ember', rifle: true, yaw: -Math.PI / 2 });
+    const boss = E.boss({ x: gx(16.4), z: gz(5), yaw: -Math.PI / 2, hp: 820, name: 'DARTH SANCHEZ', onPhase3: () => { for (const [i, j] of [[6.6, 2.4], [6.6, 7.6]]) E.spawn('trooper', gx(i), gz(j), { idle: false, variant: 'ember', rifle: true }); E.spawn('trooper', gx(8), gz(5), { idle: false, variant: 'acolyte' }); E.say('han', 'His elite guard! Ember Guard and an Acolyte!', 3600); E.spawn('drone', gx(7), gz(5), { idle: false, y: 2.5 }); },
       deathLine: 'You have... the Force... in you. Tell my cat... I was always a softie.', onDeath: () => { E.objective(''); E.say('han', 'He is down! That is the whole movie done, kid. Not bad for a stowaway.', 6000); setTimeout(() => E.complete(), 8500); } });
     E.addTrigger(gx(5.8), gz(5), 2.4, () => { E.lockDoor('1'); E.checkpoint(gx(6), gz(5)); E.objective('Defeat Darth Sanchez.'); boss.speak('So. The prisoner escaped, and brought a friend. How... amusing.', 4800); setTimeout(() => { boss.activate(); boss.speak('I have waited a long time for this duel.', 3800); E.hint('PARRY HIS SWING, THEN STRIKE. HE REFLECTS BOLTS WHILE GUARDING.', 6); }, 4800); setTimeout(() => E.say('han', 'Watch his blade. Block the swing and he is wide open!', 4200), 9500); });
   }
