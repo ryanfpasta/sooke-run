@@ -189,7 +189,7 @@ async function chat(text) {
   say2(MERGED ? 'Bartender Bot: ' + r.reply.slice(0, 60) + (r.reply.length > 60 ? '...' : '') : 'Press "Talk" to answer.'); BOT('bar_ai', r.reply, { now: true }); BV.speak(r.reply);
   if (r.pour) pour(r.pour[0], r.pour[1]);
 }
-const BV = makeVoice({ kind: 'robot', pitch: 1.3, rate: 1.08 });
+const BV = makeVoice({ kind: 'robot', pitch: 1.3, rate: 1.08, npc: 'bartender' });
 // everything you say at the bar: a drink order if it sounds like one, otherwise a chat with the bartender
 async function handleSpeech(text) {
   const o = readOrder(text);

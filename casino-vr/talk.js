@@ -23,3 +23,14 @@ export async function ask(who, text, npc = 'bartender') {
     return { reply, pour: tag ? [tag[1].trim(), tag[2].trim()] : null };
   } catch (e) { return fail('I cannot reach them. Check the internet and try again.'); }
 }
+
+// the character's spoken voice, made by the relay (a mp3). Returns null when the relay has no voice, and the page then uses the browser's own voice.
+let noVoice = false;
+export async function speech(text, npc = 'bartender') {
+  if (noVoice) return null;
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: getCode(), speak: true, npc, text }), signal: AbortSignal.timeout(15000) });
+    if (!r.ok) { if (r.status === 501 || r.status === 502) noVoice = true; return null; }
+    return await r.blob();
+  } catch (e) { return null; }
+}

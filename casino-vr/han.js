@@ -62,7 +62,7 @@ hit(CH, 1.2, .8, () => { CONV.interrupt(); chewT = 1.3; stopSpeech(); growl(); s
 
 // ---- Han's voice for his live answers: the browser's own speech (a low male English voice if the device has one).
 // His fixed lines are recorded clips (vo/han_*.mp3), so they play even where the browser has no voice.
-const HV = makeVoice({ kind: 'male', pitch: .6, rate: 1.04 }), stopSpeech = () => HV.stop(), speak = t => HV.speak(t);
+const HV = makeVoice({ kind: 'male', pitch: .6, rate: 1.04, npc: 'han' }), stopSpeech = () => HV.stop(), speak = t => HV.speak(t);
 
 // ---- chat ----
 let busy = false, msg = 'Just talk to Han, or pick a question.';
