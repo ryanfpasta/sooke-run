@@ -76,7 +76,18 @@ for (let m = 100; m < FIN - 40; m += 100) { const f = frameAt(m), g = new THREE.
 // boost rings and logs on the road
 const BOOST = [], LOGS = [];
 for (let s = 140; s < FIN - 60; s += rnd(70, 120)) { if (Math.abs(s - SB) < 20) continue; const f = frameAt(s), lat = rnd(-W + 2, W - 2); const r = new THREE.Group(); r.add(new THREE.Mesh(new THREE.TorusGeometry(1.25, .1, 8, 28), new THREE.MeshBasicMaterial({ color: '#7fd3ff' })), new THREE.Mesh(new THREE.TorusGeometry(1.25, .3, 8, 28), new THREE.MeshBasicMaterial({ color: '#7fd3ff', transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false }))); r.position.copy(f.p).addScaledVector(f.n, lat); r.position.y = 1.3; r.rotation.y = Math.atan2(-f.t.x, -f.t.z); G.add(r); BOOST.push({ s, lat, r }); }
-for (let s = 200; s < FIN - 60; s += rnd(90, 150)) { if (Math.abs(s - SB) < 24) continue; const f = frameAt(s), lat = rnd(-W + 2.5, W - 2.5); const l = new THREE.Mesh(new THREE.CylinderGeometry(.38, .42, 3.4, 12), new THREE.MeshLambertMaterial({ color: '#6b4a2e' })); l.rotation.z = Math.PI / 2; l.rotation.y = Math.atan2(-f.t.x, -f.t.z); l.position.copy(f.p).addScaledVector(f.n, lat); l.position.y = .42; G.add(l); LOGS.push({ s, lat, l }); }
+const MLOG = new THREE.MeshLambertMaterial({ color: '#6b4a2e' }), MROCK = new THREE.MeshLambertMaterial({ color: '#7d7a72' }), MPOST = new THREE.MeshLambertMaterial({ color: '#2b2f38' }), MGLOW = new THREE.MeshBasicMaterial({ color: '#ffa733' }), GATES = [];
+function placeOn(m, s, lat, y) { const f = frameAt(s); m.position.copy(f.p).addScaledVector(f.n, lat); m.position.y = y; m.rotation.y = Math.atan2(-f.t.x, -f.t.z); G.add(m); return m; }
+function addLog(s, lat) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.38, .42, 3.4, 12), MLOG); l.rotation.z = Math.PI / 2; placeOn(l, s, lat, .42); LOGS.push({ s, lat, l, w: 1.9, kind: 'log' }); }
+function addRock(s, lat) { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(.95, 0), MROCK); r.scale.set(1.25, .85, 1.1); placeOn(r, s, lat, .5); r.rotation.x = rnd(-.3, .3); r.rotation.z = rnd(-.3, .3); LOGS.push({ s, lat, l: r, w: 1.45, kind: 'rock' }); }
+function addPost(s, lat) { const g = new THREE.Group(); const po = new THREE.Mesh(new THREE.CylinderGeometry(.18, .24, 2.8, 10), MPOST); po.position.y = 1.4; const cap = new THREE.Mesh(new THREE.SphereGeometry(.26, 12, 8), MGLOW); cap.position.y = 2.9; const gl = glowSprite('#ffa733', 1.6, .8); gl.position.y = 2.9; g.add(po, cap, gl); placeOn(g, s, lat, 0); LOGS.push({ s, lat, l: g, w: .62, kind: 'post', post: true }); }
+function addGate(s, c) { addPost(s, c - 1.75); addPost(s, c + 1.75); const b = new THREE.Mesh(new THREE.PlaneGeometry(3.5, .16), new THREE.MeshBasicMaterial({ color: '#ffa733', transparent: true, opacity: .55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })); placeOn(b, s, c, 2.9); GATES.push({ s, lat: c, done: 0 }); }
+{ let o = 190; while (o < FIN - 70) { if (Math.abs(o - SB) < 26) { o += 34; continue; } const roll = Math.random();
+    if (roll < .28) addLog(o, rnd(-W + 2.5, W - 2.5));
+    else if (roll < .5) { addRock(o, rnd(-W + 2, W - 2)); if (Math.random() < .5) addRock(o + 10, rnd(-W + 2, W - 2)); }
+    else if (roll < .78) addGate(o, rnd(-3.2, 3.2));
+    else { const sd = Math.random() < .5 ? -1 : 1; for (let k = 0; k < 3; k++) addLog(o + k * 24, sd * (k % 2 ? -1 : 1) * 2.6); o += 48; }
+    o += rnd(46, 78); } }
 
 // ---- the hover-bikes: our own design, a swept body, side pods, twin thrusters, glowing underside ----
 const BG = { body: new THREE.LatheGeometry([[0, -1.0], [.14, -.96], [.25, -.55], [.3, .05], [.26, .65], [.15, 1.15], [.05, 1.5], [0, 1.6]].map(([r, y]) => new THREE.Vector2(r, y)), 20).rotateX(-Math.PI / 2),
@@ -94,9 +105,11 @@ function speeder(col, accent = '#7fd3ff') { const g = new THREE.Group(), m = new
   g.userData = { flames, glows, under, acc }; return g; }
 function bikeFx(g, v, boost, t) { const k = clamp(v / 30, 0, 1.3) + (boost > 0 ? .5 : 0); for (const f of g.userData.flames) { f.scale.set(1, 1, .4 + k * 1.3 + Math.sin(t * 50 + f.id) * .12); f.material.opacity = .35 + k * .35; } for (const gl of g.userData.glows) gl.scale.setScalar(.8 + k * .8 + Math.sin(t * 40) * .06); g.userData.under.material.opacity = .4 + k * .2; }
 const ME = speeder('#d8dbe2', '#7fd3ff'); G.add(ME);
-const RIVALS = ['cayden', 'kane', 'kaylee', 'quin'].filter(c => c !== me()).slice(0, 3).map((c, i) => { const col = ['#3aa8ff', '#9fffb0', '#ff7fc8'][i], g = speeder(col, col); const s = standee(g, c, hOf(c) * .8, 0, .2, { y: .55 }); G.add(g); return { c, g, s, d: 0, lat: [-3, 3, 0][i], tlat: [-3, 3, 0][i], v: 0, top: [23.6, 22, 22.9][i], re: rnd(0, 1) }; });
+const RIVALS = ['cayden', 'kane', 'kaylee', 'quin'].filter(c => c !== me()).slice(0, 3).map((c, i) => { const col = ['#3aa8ff', '#9fffb0', '#ff7fc8'][i], g = speeder(col, col); const s = standee(g, c, hOf(c) * .8, 0, .2, { y: .55 }); G.add(g); return { c, g, s, d: 0, lat: [-3, 3, 0][i], tlat: [-3, 3, 0][i], v: 0, top: [23.6, 22, 22.9][i], re: rnd(0, 1), pers: ({ cayden: 'block', kane: 'draft', kaylee: 'raid', quin: 'wild' })[c] || 'wild', rt: 9, dr: 0, sling: 0, rboost: 0 }; });
+// drift meter in the air in front of you
+const DRM = textPlane(ME, 1.5, .3, `800 110px ${SANS}`, '#ffb040', '#1a0e00'); DRM.position.set(0, 1.85, -2.6); DRM.visible = false; DRM.material.depthTest = false; DRM.renderOrder = 16; DRM.userData.last = '';
 // race state + board
-const R = { ph: 'grid', t: 0, d: 0, lat: 0, latV: 0, v: 0, slow: 0, boost: 0, place: 0, count: 0, next: 0, kills: 0, zaps: 0, yawS: null, roll: 0, cn: -1, bump: 0 };
+const R = { ph: 'grid', t: 0, d: 0, lat: 0, latV: 0, v: 0, slow: 0, boost: 0, place: 0, count: 0, next: 0, kills: 0, zaps: 0, yawS: null, roll: 0, cn: -1, bump: 0, streak: 0, bestStreak: 0, dc: 0, dr: false, drDir: 1, dv: 0, slipK: 0, tauntT: 0, line: 0 };
 const FX = makeParticles(G), _g = new THREE.Vector3(), _f = new THREE.Vector3();
 const toG = p => p.clone().applyMatrix4(ME.matrix);
 function sparks(p, n, col = '#ffd890') { const gp = toG(p); for (let i = 0; i < n; i++) { _g.set(rnd(-1, 1), rnd(-.2, 1), rnd(-1, 1)).multiplyScalar(rnd(1.5, 5)); FX.sparks.emit(gp, _g, rnd(.25, .6), rnd(.12, .3), col, { drag: 1.5, g: 5 }); } }
@@ -145,15 +158,22 @@ function droneTick(dt, t) {
     if (SABER.on && swing > SWING && swing < 40 && segDist(bladeB, bladeT, d.g.position, d.g.position)[0] < d.r + .04) strike(d, SABER.H);
     if (DR.includes(d) && left <= 0) { boom(d.g.position, 1.6); drop(d); R.slow = 1.4; R.zaps++; R.bump = .6; sfx('slap'); pulseAll(1, 300); toast('Zapped! Swing harder next time', 2); if (me() !== 'cayden') say('sp_cayden_slow', 'Cayden', 'Ha! That one got you!', { ifQuiet: true }); UI.dirty = true; } }
   for (const b of booms) { if (!b.m.visible) continue; b.t += dt / .4; if (b.t >= 1) { b.m.visible = false; continue; } b.m.scale.setScalar(b.s * (.3 + b.t)); b.m.material.opacity = 1 - b.t; } }
+
+// ---- drift: hold SHIFT (or a grip) while steering to slide; a long slide charges a turbo that fires when you let go ----
+function endDrift(cash) { if (!R.dr) return; R.dr = false; const c = R.dc; R.dc = 0; if (cash && c >= .22) { const lv = c < .5 ? 1 : c < .85 ? 2 : 3; R.boost = Math.max(R.boost, .7 + c * 2.0); whoosh(); pulseAll(.4 + lv * .2, 160); toast(['', 'MINI TURBO!', 'SUPER TURBO!', 'ULTRA TURBO!'][lv], 1.3); } else if (!cash && c > .1) toast('Drift lost!', 1); }
+function bumpStreak(n) { const b = R.streak; R.streak += n; R.bestStreak = Math.max(R.bestStreak, R.streak); if (Math.floor(R.streak / 5) > Math.floor(b / 5)) { addChips(5); toast(`CLEAN RUN x${R.streak}! +5 chips`, 1.6); } }
+const nm = c => ({ cayden: 'Cayden', kane: 'Kane', kaylee: 'Kaylee', quin: 'Quin' })[c] || c;
+const LINES = { cayden: { pass: ['Eat my dust!', 'See ya, slowpoke!'], lost: ['No way!', 'Hey, come back here!'] }, kane: { pass: ['Too slow!', 'Catch me if you can!'], lost: ['Whoa, nice move!', 'Next lap, mate!'] }, kaylee: { pass: ['Bye bye!', 'Try to keep up!'], lost: ['Ugh! Not fair!', 'I will get you back!'] }, quin: { pass: ['Zoom!', 'Coming through!'], lost: ['Hey!', 'Wow, you are quick!'] } };
+const statusMsg = () => { const n = Math.floor(R.dc * 6); const bar = '●'.repeat(n) + '○'.repeat(6 - n); return (R.dr ? 'DRIFT ' + bar + '  ' : '') + (R.streak >= 2 ? 'Clean streak x' + R.streak + '  ' : '') + (R.slipK > .5 ? 'Slipstream! ' : '') || (renderer.xr.isPresenting ? 'Hold a grip in a corner to drift. Cut the drones!' : 'Hold SHIFT in a corner to drift. Swipe the drones!'); };
 const board = makeBoard(ME, 0, 1.55, -1.3, 0, 'SPEEDER RACE', () => ({ right: R.ph === 'race' ? `${(R.v * 3.6).toFixed(0)} km/h` : 'Best: ' + (VRS.raceBest ? VRS.raceBest.toFixed(1) + 's' : '—'), sub: R.ph === 'race' ? `Time ${R.t.toFixed(1)}s · ${(Math.max(0, FIN - R.d)).toFixed(0)} m · ${R.kills} drones cut` : 'Race to the DQ sign!', subR: R.ph === 'race' ? `Place ${place()}/4` : '',
-  msg: latched() ? 'SWING! A drone is slowing you down!' : renderer.xr.isPresenting ? 'Left stick steers. Right hand: cut down the raider drones. Blue rings boost!' : 'Steer with A/D or arrows. Swipe the mouse through the drones. Blue rings boost!' }));
+  msg: R.ph === 'race' && !latched() ? statusMsg() : latched() ? 'SWING! A drone is slowing you down!' : renderer.xr.isPresenting ? 'Left stick steers, grip drifts. Cut the raider drones. Blue rings boost. Dodge logs and rocks!' : 'A/D steer, hold SHIFT in a corner to drift. Swipe the drones. Blue rings boost. Dodge logs and rocks!' }));
 BOARDS.push(board); const bm = ME.children[ME.children.length - 1]; bm.scale.setScalar(.5);
 railButton(ME, .3, -.35, 1.05, -.75, btnText(() => R.ph === 'race' ? 'GO!' : 'RACE', 'start'), () => start(), .8);
 railButton(ME, .24, .35, 1.05, -.75, btnText('EXIT', 'to casino'), () => goStation('back_speeder'), .8);
 function place() { return 1 + RIVALS.filter(r => r.d > R.d).length; }
-function start() { if (R.ph === 'race' || R.ph === 'count') return; Object.assign(R, { ph: 'count', count: 3.2, t: 0, d: 0, lat: 0, latV: 0, v: 0, slow: 0, boost: 0, next: 3, kills: 0, zaps: 0, warned: false, cn: -1, bump: 0 }); clearDrones(); setSaber(true); saberColor('#3aff6a'); RIVALS.forEach(r => { r.d = 0; r.v = 0; r.lat = r.tlat = r.lat; }); say('race_go', 'Cayden', 'Three, two, one, go!', { now: true }); BTNS.forEach(redraw); }
+function start() { if (R.ph === 'race' || R.ph === 'count') return; Object.assign(R, { ph: 'count', count: 3.2, t: 0, d: 0, lat: 0, latV: 0, v: 0, slow: 0, boost: 0, next: 3, kills: 0, zaps: 0, warned: false, cn: -1, bump: 0, streak: 0, bestStreak: 0, dc: 0, dr: false, drDir: 1, dv: 0, slipK: 0, tauntT: 4, slipTold: false, line: 0 }); LOGS.forEach(l => { l.hit = 0; l.pass = 0; }); GATES.forEach(g => g.done = 0); BOOST.forEach(b => b.hit = 0); RIVALS.forEach(r => { r.sling = 0; r.rboost = 0; r.dr = 0; r.rt = rnd(7, 11); r.was = undefined; r.block = 0; r.ring = null; }); clearDrones(); setSaber(true); saberColor('#3aff6a'); RIVALS.forEach(r => { r.d = 0; r.v = 0; r.lat = r.tlat = r.lat; }); say('race_go', 'Cayden', 'Three, two, one, go!', { now: true }); BTNS.forEach(redraw); }
 function finish() { R.ph = 'done'; clearDrones(); setSaber(false); const won = place() === 1; if (won) { addBest(); say('race_win', 'Cayden', 'No way! You beat me!', { now: true }); confetti(ME.localToWorld(new THREE.Vector3(0, 2, -2)), 150); pulseAll(.9, 300); }
-  else say('race_lose', 'Cayden', "Ha! I win! Ice cream's on you!", { now: true }); toast(`Finished ${['1st', '2nd', '3rd', '4th'][place() - 1]} in ${R.t.toFixed(1)}s · ${R.kills} drones cut`, 6); UI.dirty = true; BTNS.forEach(redraw); }
+  else say('race_lose', 'Cayden', "Ha! I win! Ice cream's on you!", { now: true }); toast(`Finished ${['1st', '2nd', '3rd', '4th'][place() - 1]} in ${R.t.toFixed(1)}s · ${R.kills} drones cut · best streak x${R.bestStreak}`, 6); UI.dirty = true; BTNS.forEach(redraw); }
 function addBest() { if (!VRS.raceBest || R.t < VRS.raceBest) { VRS.raceBest = R.t; saveVR(); } }
 const keys = {}; addEventListener('keydown', e => { if (RIG.area === 'speeder') { keys[e.code] = true; if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); start(); } } }); addEventListener('keyup', e => keys[e.code] = false);
 BUTTONS.push(k => { if (RIG.area === 'speeder' && k === 'a') start(); });
@@ -176,18 +196,41 @@ let far0 = 0, fov0 = 0;
 onFrame((dt, t) => {
   if (RIG.area !== 'speeder') { if (engine) engineOn(false); return; }
   // steering input
-  let steer = 0; if (keys.KeyA || keys.ArrowLeft) steer -= 1; if (keys.KeyD || keys.ArrowRight) steer += 1;
-  if (renderer.xr.isPresenting) { let L = null, Rh = null; for (const H of HANDS) { if (!H.src) continue; const gp = H.src.gamepad; if (gp && gp.axes && Math.abs(gp.axes[2] || 0) > .15) steer += gp.axes[2]; if (H.src.handedness === 'left') L = handPos(H); else Rh = handPos(H); }
+  let driftIn = !!(keys.ShiftLeft || keys.ShiftRight), steer = 0; if (keys.KeyA || keys.ArrowLeft) steer -= 1; if (keys.KeyD || keys.ArrowRight) steer += 1;
+  if (renderer.xr.isPresenting) { let L = null, Rh = null; for (const H of HANDS) { if (!H.src) continue; const gp = H.src.gamepad; if (gp && gp.axes && Math.abs(gp.axes[2] || 0) > .15) steer += gp.axes[2]; if (gp && gp.buttons && gp.buttons[1] && gp.buttons[1].pressed) driftIn = true; if (H.src.handedness === 'left') L = handPos(H); else Rh = handPos(H); }
     if (L && Rh && !DR.length && HANDS.every(H => !H.src || H.isHand)) { const tilt = (Rh.y - L.y) / Math.max(.2, Math.hypot(Rh.x - L.x, Rh.z - L.z)); if (Math.abs(tilt) > .12) steer += clamp(-tilt * 1.6, -1, 1); } }
   steer = clamp(steer, -1, 1);
   if (R.ph === 'count') { R.count -= dt; const n = Math.ceil(R.count - .2); if (n !== R.cn) { R.cn = n; if (n > 0) { CNT.userData.draw(String(n)); CNT.visible = true; beep(520, .16); } } if (R.count <= 0) { R.ph = 'race'; CNT.userData.draw('GO!'); CNT.visible = true; R.goT = 1; beep(1040, .5, .1); sfx('big'); engineOn(true); } }
   if (R.goT > 0) { R.goT -= dt; if (R.goT <= 0) CNT.visible = false; }
-  if (R.ph === 'race') { R.t += dt; R.slow = Math.max(0, R.slow - dt); R.boost = Math.max(0, R.boost - dt); const drag = latched(), top = R.slow > 0 ? 10 : drag ? 20 - (drag - 1) * 4 : R.boost > 0 ? 36 : 27; R.v += (top - R.v) * dt * (R.slow > 0 ? 3 : 1.5);
-    R.d += R.v * dt; R.latV += (steer * 9 - R.latV) * Math.min(1, dt * 5); R.lat += R.latV * dt; if (R.lat < -W + 1 || R.lat > W - 1) { R.lat = clamp(R.lat, -W + 1, W - 1); R.latV *= .3; }
+  if (R.ph === 'race') { R.t += dt; R.tauntT = Math.max(0, R.tauntT - dt); R.slow = Math.max(0, R.slow - dt); R.boost = Math.max(0, R.boost - dt); const drag = latched();
+    // racing line: the inside lane of a bend is faster; the outside is slower
+    const fa = frameAt(R.d + 6), fb = frameAt(R.d + 36), tb = fb.t.clone().sub(fa.t), bend = clamp(tb.length() * 4, 0, 1), inside = clamp(Math.sign(tb.dot(fa.n)) * R.lat / 4.5, -1, 1), line = bend * Math.max(0, inside); R.line = line;
+    // slipstream: tuck in behind a rival
+    let slip = false; for (const r of RIVALS) { const gp = r.d - R.d; if (gp > 2.5 && gp < 13 && Math.abs(r.lat - R.lat) < 1.8) slip = true; } R.slipK += ((slip ? 1 : 0) - R.slipK) * Math.min(1, dt * 3); if (R.slipK > .85 && !R.slipTold) { R.slipTold = true; toast('Slipstream! Tuck in behind a rival', 2); }
+    const bonus = 2.5 * line - 1.2 * bend * Math.max(0, -inside) + 3.2 * R.slipK + Math.min(2, R.streak * .25);
+    const want = driftIn && R.v > 12 && R.slow <= 0 && !drag && (R.dr || Math.abs(steer) > .25);
+    if (want && !R.dr) { R.dr = true; R.drDir = Math.sign(steer); R.dc = 0; sfx('whoosh'); }
+    if (R.dr && !want) endDrift(true);
+    if (R.dr) R.dc = Math.min(1, R.dc + dt * (.2 + .45 * bend + .15 * Math.min(1, Math.abs(steer))) * (1 + .6 * line) * (1 + .1 * Math.min(R.streak, 8)));
+    R.dv += ((R.dr ? 1 : 0) - R.dv) * Math.min(1, dt * 8);
+    const top = (R.slow > 0 ? 10 : drag ? 20 - (drag - 1) * 4 : R.boost > 0 ? 36 : 27) * (R.dr ? .95 : 1) + (R.slow > 0 ? 0 : bonus); R.v += (top - R.v) * dt * (R.slow > 0 ? 3 : 1.5);
+    R.d += R.v * dt; R.latV += (steer * (R.dr ? 8 : 9) - R.latV) * Math.min(1, dt * 5); R.lat += R.latV * dt; if (R.lat < -W + 1 || R.lat > W - 1) { R.lat = clamp(R.lat, -W + 1, W - 1); R.latV *= .3; if (R.dr) R.dc = Math.max(0, R.dc - dt * 1.2); }
     for (const b of BOOST) if (!b.hit && Math.abs(b.s - R.d) < 1.4 && Math.abs(b.lat - R.lat) < 1.5) { b.hit = 1; R.boost = 2; sfx('ding'); whoosh(); pulseAll(.5, 120); setTimeout(() => b.hit = 0, 4000); }
-    for (const l of LOGS) if (!l.hit && Math.abs(l.s - R.d) < 1 && Math.abs(l.lat - R.lat) < 1.9) { l.hit = 1; R.slow = 1.2; R.bump = .7; sfx('knock'); pulseAll(1, 200); setTimeout(() => l.hit = 0, 4000); }
-    RIVALS.forEach(r => { const gap = R.d - r.d, rb = gap > 60 ? 1.08 : gap < -40 ? .95 : 1; r.v += (r.top * rb + Math.sin(t * .3 + r.top) * 1.2 - r.v) * dt * .5; r.d += r.v * dt;
-      r.re -= dt; if (r.re <= 0) { r.re = rnd(.4, .9); let lane = r.tlat; for (const l of LOGS) if (l.s > r.d && l.s < r.d + 32 && Math.abs(l.lat - lane) < 2.4) lane = l.lat > 0 ? l.lat - 3.4 : l.lat + 3.4; if (Math.random() < .25) lane += rnd(-1.5, 1.5); r.tlat = clamp(lane, -W + 1.5, W - 1.5); } r.lat += (r.tlat - r.lat) * Math.min(1, dt * 1.6); });
+    for (const l of LOGS) { const dz = l.s - R.d; if (!l.hit && Math.abs(dz) < 1 && Math.abs(l.lat - R.lat) < (l.w || 1.9)) { l.hit = 1; l.pass = 1; R.slow = l.post ? .9 : 1.2; R.bump = .7; R.streak = 0; endDrift(false); sfx('knock'); pulseAll(1, 200); setTimeout(() => l.hit = 0, 4000); }
+      else if (!l.pass && !l.post && dz < -1.3) { l.pass = 1; if (!l.hit) { bumpStreak(1); const edge = Math.abs(l.lat - R.lat) - (l.w || 1.9); if (edge < 1.1) { toast('NEAR MISS!', .9); sfx('ding'); if (R.dr) R.dc = Math.min(1, R.dc + .12); } } } }
+    for (const g of GATES) if (!g.done && g.s - R.d < .6) { g.done = 1; if (Math.abs(R.lat - g.lat) < 1.15) { bumpStreak(2); R.boost = Math.max(R.boost, .6); sfx('ding'); toast('GATE! Streak x' + R.streak, 1); } }
+    RIVALS.forEach(r => { const gap = R.d - r.d, rb = gap > 60 ? 1.08 : gap < -40 ? .95 : 1, ahead = r.d > R.d; r.sling = Math.max(0, r.sling - dt); r.rboost = Math.max(0, r.rboost - dt); r.v += (r.top * rb + (r.sling > 0 ? 8 : 0) + (r.rboost > 0 ? 5 : 0) + Math.sin(t * .3 + r.top) * 1.2 - r.v) * dt * .5; r.d += r.v * dt;
+      r.re -= dt; if (r.re <= 0) { r.re = rnd(.4, .9); let lane = r.tlat; for (const l of LOGS) if (!l.post && l.s > r.d && l.s < r.d + 32 && Math.abs(l.lat - lane) < l.w + .6) lane = l.lat > 0 ? l.lat - (l.w + 1.5) : l.lat + (l.w + 1.5); const gt = GATES.find(g => g.s > r.d && g.s < r.d + 34); if (gt) lane = gt.lat + rnd(-.4, .4); if (Math.random() < .25) lane += rnd(-1.5, 1.5); r.tlat = clamp(lane, -W + 1.5, W - 1.5); }
+      // personalities: Cayden blocks, Kane slipstreams then slingshots, Kaylee sends raider drones, the rest chase boost rings
+      r.block = 0;
+      if (r.pers === 'block' && ahead && r.d - R.d < 18 && !LOGS.some(l => !l.post && l.s > r.d && l.s < r.d + 22 && Math.abs(l.lat - R.lat) < 2.6)) { r.tlat = clamp(R.lat + Math.sin(t * 2.2) * .5, -W + 1.5, W - 1.5); r.block = 1; }
+      else if (r.pers === 'draft') { const back = R.d - r.d; if (back > 3 && back < 16 && Math.abs(R.lat - r.lat) < 3) { r.dr += dt; r.tlat = clamp(R.lat, -W + 1.5, W - 1.5); if (r.dr > 2 && r.sling <= 0) { r.sling = 1.6; r.dr = 0; r.tlat = clamp(r.lat + (R.lat > 0 ? -3 : 3), -W + 1.5, W - 1.5); toast(nm(r.c) + ': "Slingshot!"', 1.4); sfx('whoosh'); } } else r.dr = Math.max(0, r.dr - dt * 2); }
+      else if (r.pers === 'raid') { r.rt -= dt; if (r.rt <= 0 && Math.abs(r.d - R.d) < 40 && DR.length < 2 && R.d < FIN - 120) { spawn(Math.random() < .5 ? -1 : 1); r.rt = rnd(9, 13); toast(nm(r.c) + ': "Raiders, get him!"', 1.8); } }
+      else if (r.pers === 'wild') { const b = BOOST.find(b => b.s > r.d && b.s < r.d + 45); if (b) { r.tlat = b.lat; if (Math.abs(b.s - r.d) < 1.6 && r.ring !== b) { r.ring = b; r.rboost = 1.6; } } }
+      r.lat += (r.tlat - r.lat) * Math.min(1, dt * (r.block ? 3.2 : 1.6));
+      // bikes can bump
+      if (Math.abs(r.d - R.d) < 1.8 && Math.abs(r.lat - R.lat) < 1.25) { const sg = Math.sign(R.lat - r.lat) || (Math.random() < .5 ? 1 : -1); R.latV += sg * 6; r.lat -= sg * .5; R.v *= 1 - dt * 1.2; R.bump = Math.max(R.bump, .35); if (R.dr) R.dc *= .5; if (!r.bk || t - r.bk > .7) { r.bk = t; sfx('knock'); pulseAll(.6, 120); } }
+      if (r.was !== undefined && r.was !== ahead && R.tauntT <= 0) { R.tauntT = 5; const Ln = LINES[r.c] || LINES.quin; toast(nm(r.c) + ': "' + pick(ahead ? Ln.pass : Ln.lost) + '"', 2); } r.was = ahead; });
     if (Math.floor(R.t * 2) !== Math.floor((R.t - dt) * 2)) UI.dirty = true;
     if (R.d >= FIN) finish(); }
   else if (R.ph === 'done' || R.ph === 'grid') { R.v *= 1 - dt; R.latV *= 1 - dt * 3; if (R.ph === 'done') { R.d = Math.min(LEN - 5, R.d + R.v * dt); for (const r of RIVALS) { r.d = Math.min(LEN - 8, r.d + r.v * dt); r.v *= 1 - dt * .8; } } engineOn(false); }
@@ -197,10 +240,12 @@ onFrame((dt, t) => {
   R.bump = Math.max(0, R.bump - dt * 2.2); const f = frameAt(R.d), yaw = Math.atan2(-f.t.x, -f.t.z), p = f.p.clone().addScaledVector(f.n, R.lat);
   if (R.yawS === null) R.yawS = yaw; let dy = yaw - R.yawS; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); R.yawS += dy * Math.min(1, dt * 7);
   R.roll += (-clamp(R.latV / 9, -1, 1) * .2 - R.roll) * Math.min(1, dt * 6);
-  const rough = R.ph === 'race' ? clamp(R.v / 30, 0, 1) : 0, bob = Math.sin(t * 9) * .012 * rough + Math.sin(t * 23) * .006 * rough + Math.sin(t * 30) * R.bump * .04, yawF = R.yawS - R.latV * .02;
+  const rough = R.ph === 'race' ? clamp(R.v / 30, 0, 1) : 0, bob = Math.sin(t * 9) * .012 * rough + Math.sin(t * 23) * .006 * rough + Math.sin(t * 30) * R.bump * .04, yawF = R.yawS - R.latV * .02 - R.drDir * .42 * R.dv;
   if (SABER.on) { ME.updateMatrixWorld(true); holdBlade(dt); }
   ME.position.copy(p); ME.rotation.y = yawF; ME.rotation.z = R.roll; ME.position.y = .2 + bob + Math.sin(t * 2) * .01; RIG.y = .25 + bob * 1.4; setRig(AX + p.x, AZ + p.z, yawF);
   ME.updateMatrixWorld(true); if (SABER.on) carrySaber(ME.localToWorld(_dw.copy(bladeB)), ME.localToWorld(bladeT.clone())); droneTick(dt, t);
+  if (R.ph === 'race' && R.dr) { ME.updateMatrixWorld(); const col = R.dc < .34 ? '#ffd54a' : R.dc < .7 ? '#ff8a2a' : '#5ac8ff'; for (const sd of [-.3, .3]) { _g.set(sd, .12, 1.0).applyMatrix4(ME.matrixWorld); G.worldToLocal(_g); _f.set(rnd(-1, 1) * 2, rnd(.6, 2.2), 2 + rnd(0, 2)).applyQuaternion(ME.quaternion); FX.sparks.emit(_g, _f, rnd(.2, .4), rnd(.06, .12), col, { drag: 1.5, g: 5 }); } }
+  { const n6 = Math.floor(R.dc * 6), dtxt = R.ph === 'race' ? (R.dr ? 'DRIFT ' + '●'.repeat(n6) + '○'.repeat(6 - n6) : R.streak >= 3 ? 'CLEAN x' + R.streak : '') : ''; if (dtxt !== DRM.userData.last) { DRM.userData.last = dtxt; if (dtxt) DRM.userData.draw(dtxt); DRM.visible = !!dtxt; } const sig = R.streak * 10 + n6 + (R.dr ? 100 : 0) + (R.slipK > .5 ? 1000 : 0); if (sig !== R._sig) { R._sig = sig; UI.dirty = true; } }
   bikeFx(ME, R.v, R.boost, t);
   RIVALS.forEach((r, i) => { const fr = frameAt(r.d); r.g.position.copy(fr.p).addScaledVector(fr.n, r.lat + (R.ph === 'race' ? Math.sin(t * .7 + i) * .4 : 0)); r.g.position.y = .2 + Math.sin(t * 5 + i) * .03; r.g.rotation.y = Math.atan2(-fr.t.x, -fr.t.z) - (r.tlat - r.lat) * .05; r.g.rotation.z = (r.tlat - r.lat) * -.05; bikeFx(r.g, r.v, 0, t + i);
     if (R.ph === 'race' && Math.random() < .5) { _f.set(0, .1, 1.1).applyMatrix4(r.g.matrixWorld); } });
@@ -217,4 +262,4 @@ onFrame((dt, t) => {
 A.onEnter = () => { RIG.lock = true; clearDrones(); R.ph = 'grid'; R.d = 0; R.lat = 0; R.latV = 0; R.v = 0; R.yawS = null; R.roll = 0; CNT.visible = false; RIVALS.forEach(r => { r.d = 0; r.v = 0; r.lat = r.tlat = [-3, 3, 0][RIVALS.indexOf(r)]; }); if (camera.far < 700) { far0 = camera.far; camera.far = 700; } fov0 = camera.fov; camera.updateProjectionMatrix(); say('s_cayden_ride', 'Cayden', 'Speeders, let\'s ride!', { ifQuiet: true }); };
 A.onExit = () => { RIG.y = 0; engineOn(false); clearDrones(); setSaber(false); R.ph = 'grid'; CNT.visible = false; if (far0) { camera.far = far0; far0 = 0; } if (fov0) camera.fov = fov0; camera.updateProjectionMatrix(); };
 st.desk = [new THREE.Vector3(0, 1.8, .5), new THREE.Vector3(0, 1.25, -3)];
-if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { SP: { R, DR, start, spawn, strike, latched, FIN, rivals: RIVALS, SABER, ME, camera, swing: () => swing } });
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { SP: { R, LOGS, GATES, endDrift, DR, start, spawn, strike, latched, FIN, rivals: RIVALS, SABER, ME, camera, swing: () => swing } });
