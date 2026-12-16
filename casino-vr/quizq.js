@@ -1,5 +1,5 @@
-// Pub quiz questions: [question, [A, B, C], index of the right answer]
-export const QUIZ = [
+// Pub quiz questions: [question, [A, B, C], index of the right answer]. Three levels; each play moves up a level.
+export const EASY = [
   ['What is the capital of England?', ['Manchester', 'London', 'Bristol'], 1],
   ['Which river runs through London?', ['The Thames', 'The Severn', 'The Mersey'], 0],
   ['What colour is a London double-decker bus?', ['Blue', 'Green', 'Red'], 2],
@@ -33,3 +33,52 @@ export const QUIZ = [
   ['"Ay up me duck" is a friendly greeting from which part of England?', ['The East Midlands', 'Cornwall', 'Yorkshire'], 0],
   ['Robin Hood is said to have lived in Sherwood Forest, near which English city?', ['Nottingham', 'Norwich', 'Newcastle'], 0],
 ];
+
+export const MEDIUM = [
+  ['Which English city is home to the Cavern Club, where the Beatles played?', ['Liverpool', 'Leeds', 'Birmingham'], 0],
+  ['In which year was the Great Fire of London?', ['1566', '1666', '1766'], 1],
+  ['Which king had six wives?', ['Henry VIII', 'Richard III', 'Charles II'], 0],
+  ['Which river flows through the city of York?', ['The Ouse', 'The Tyne', 'The Avon'], 0],
+  ['Hadrian\'s Wall was built by which people?', ['The Vikings', 'The Romans', 'The Normans'], 1],
+  ['Who wrote A Christmas Carol?', ['Charles Dickens', 'Jane Austen', 'Oscar Wilde'], 0],
+  ['In which year did England win the men\'s football World Cup?', ['1966', '1970', '1990'], 0],
+  ['What is the highest mountain in England?', ['Snowdon', 'Scafell Pike', 'Ben Nevis'], 1],
+  ['In darts, what is the highest possible checkout with three darts?', ['160', '170', '180'], 1],
+  ['What is the name of Luke Skywalker\'s home planet?', ['Hoth', 'Endor', 'Tatooine'], 2],
+  ['Which planet does the Death Star destroy in A New Hope?', ['Alderaan', 'Naboo', 'Tatooine'], 0],
+  ['Han Solo says the Falcon made the Kessel Run in less than twelve what?', ['Hours', 'Parsecs', 'Days'], 1],
+  ['The tall black hats worn by the King\'s Guard are called what?', ['Bearskins', 'Top hats', 'Busbies of doom'], 0],
+  ['In Cockney rhyming slang, what are "apples and pears"?', ['Stairs', 'Chairs', 'Prayers'], 0],
+  ['A Yorkshire pudding is traditionally served with what?', ['Roast beef', 'Ice cream', 'Fish fingers'], 0],
+  ['In which town was William Shakespeare born?', ['Oxford', 'Stratford-upon-Avon', 'Bath'], 1],
+  ['Who is Robin Hood\'s enemy in Nottingham?', ['The Sheriff of Nottingham', 'The Duke of York', 'The Lord Mayor'], 0],
+  ['What colour is the Circle line on the London Underground map?', ['Red', 'Blue', 'Yellow'], 2],
+  ['Which London street is famous for traditional tailors?', ['Savile Row', 'Baker Street', 'Fleet Street'], 0],
+  ['A Scotch egg is wrapped in what?', ['Sausage meat', 'Bacon', 'Pastry only'], 0],
+  ['Bubble and squeak is made mostly from leftover what?', ['Potato and cabbage', 'Rice and peas', 'Pasta and cheese'], 0],
+  ['Who wrote Pride and Prejudice?', ['Jane Austen', 'Emily Bronte', 'George Eliot'], 0],
+];
+export const HARD = [
+  ['Which 1066 battle saw William the Conqueror defeat King Harold?', ['Hastings', 'Bosworth', 'Agincourt'], 0],
+  ['Which queen ruled England from 1558 to 1603?', ['Victoria', 'Elizabeth I', 'Anne'], 1],
+  ['In which year did Tower Bridge open?', ['1851', '1894', '1920'], 1],
+  ['Who designed St Paul\'s Cathedral?', ['Christopher Wren', 'Inigo Jones', 'John Nash'], 0],
+  ['What is the highest score with a single dart?', ['50', '60', '100'], 1],
+  ['In darts, what is a score of 26 (a 20, a 5 and a 1) nicknamed?', ['Bed and breakfast', 'Fish and chips', 'Tea and toast'], 0],
+  ['The Ewoks live on the forest moon of which planet?', ['Endor', 'Dagobah', 'Yavin'], 0],
+  ['In which year was the first Star Wars film released?', ['1977', '1980', '1983'], 0],
+  ['What colour is Mace Windu\'s lightsaber?', ['Green', 'Blue', 'Purple'], 2],
+  ['Which English county is known as the Garden of England?', ['Kent', 'Devon', 'Norfolk'], 0],
+  ['Which English city has a famous Minster with the Great East Window?', ['York', 'Lincoln', 'Bath'], 0],
+  ['Which king sealed the Magna Carta in 1215?', ['King John', 'Richard the Lionheart', 'Henry II'], 0],
+  ['What are the white cliffs of Dover made of?', ['Chalk', 'Granite', 'Sandstone'], 0],
+  ['Nottingham has long been famous for making which fabric?', ['Lace', 'Velvet', 'Tweed'], 0],
+  ['In Cockney rhyming slang, what is the "dog and bone"?', ['The phone', 'The bone', 'The house'], 0],
+  ['Which poet wrote The Charge of the Light Brigade?', ['Tennyson', 'Wordsworth', 'Keats'], 0],
+  ['What is the actual name of the clock tower that houses Big Ben?', ['Elizabeth Tower', 'Victoria Tower', 'St Stephen\'s Tower'], 0],
+  ['Which English king lost his head in 1649?', ['Charles I', 'Charles II', 'James I'], 0],
+  ['Which East Midlands town is famous for its pork pies?', ['Melton Mowbray', 'Whitby', 'Grimsby'], 0],
+  ['Toad in the hole is sausages baked in what?', ['Yorkshire pudding batter', 'Mashed potato', 'Puff pastry'], 0],
+  ['An Eccles cake is traditionally filled with what?', ['Currants', 'Apples', 'Cream'], 0],
+];
+export const LEVELS = [EASY, MEDIUM, HARD];

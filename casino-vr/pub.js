@@ -6,7 +6,7 @@ import { M, sph, cyl, cone, eye } from './cantina.js';
 import * as TALK from './talk.js';
 import { makeVoice } from './tts.js';
 import { converse } from './converse.js';
-import { QUIZ } from './quizq.js';
+import { LEVELS } from './quizq.js';
 import { wallTex, floorTex, ceilTex, beamTex, barTex, brickTex, flagTex, signTex, boardTex, ORDER } from './pubart.js';
 
 export const AX = -300, AZ = 300;
@@ -213,28 +213,35 @@ st.onEnter = () => { say('pub_darts', 'Landlord', "Pick a dart off the stand and
 
 // ---------------- the pub quiz (at the landlord's bar) ----------------
 const [qc, qg] = mkCanvas(1024, 640), quizT = canvasTex(qc);
-const Q = { state: 'idle', n: 0, order: [], cur: null, right: 0, t: 0, pick: -1, wait: 0, msg: '' };
+const Q = { state: 'idle', n: 0, order: [], cur: null, right: 0, t: 0, pick: -1, wait: 0, msg: '', level: 1, pts: 0 };
+const LVNAME = ['', 'EASY', 'HARDER', 'PROPER HARD'];
+const seenOf = lv => { VRS.quizSeen = VRS.quizSeen || {}; return VRS.quizSeen[lv] = VRS.quizSeen[lv] || []; };
+if (VRS.quizPts === undefined) VRS.quizPts = 0;
 const qPanel = new THREE.Mesh(new THREE.PlaneGeometry(1.3, .8125), new THREE.MeshBasicMaterial({ map: quizT })); qPanel.position.set(1.15, 1.62, -.12); qPanel.rotation.y = -.3; BG.add(qPanel); box(qPanel, 1.36, .88, .04, M('#4a2a14'), 0, 0, -.03);
 cyl(BG, .03, .03, .5, M('#4a2a14'), 1.15, 1.3, -.2);
 const qHits = [];
 for (let i = 0; i < 4; i++) { const h = new THREE.Mesh(new THREE.PlaneGeometry(i === 3 ? .8 : 1.2, i === 3 ? .16 : .13), new THREE.MeshBasicMaterial({ visible: false })); const cy = i === 3 ? 450 : 304 + i * 100; h.position.set(0, (320 - cy) / 640 * .8125, i === 3 ? .02 : .01); qPanel.add(h); PICK.push(h); h.userData.click = () => qClick(i); qHits.push(h); }
 let qSig = '';
 const wrap = (g, t, x, y, w, lh) => { const ws = t.split(' '); let l = ''; for (const wd of ws) { if (g.measureText(l + wd).width > w && l) { g.fillText(l, x, y); y += lh; l = ''; } l += wd + ' '; } g.fillText(l, x, y); };
-function drawQuiz() { const sig = [Q.state, Q.n, Q.pick, Q.right, Math.ceil(Q.t), Q.msg, VRS.quizBest].join('|'); if (sig === qSig) return; qSig = sig; const g = qg;
-  g.fillStyle = '#1d2b24'; g.fillRect(0, 0, 1024, 640); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe08a'; g.font = `900 52px ${SANS}`; g.fillText('PUB QUIZ', 512, 46);
-  if (Q.state === 'idle' || Q.state === 'over') { g.fillStyle = '#f5f2e8'; g.font = `800 46px ${SANS}`; wrap(g, Q.state === 'over' ? Q.msg : '8 questions. 15 chips for each right answer.', 512, 170, 900, 56); g.fillStyle = '#9fb8a8'; g.font = `700 34px ${SANS}`; g.fillText('Best: ' + (VRS.quizBest || 0) + ' / 8  ·  answer by touching or saying A, B or C', 512, 560); }
-  else { g.fillStyle = '#9fb8a8'; g.font = `800 32px ${SANS}`; g.textAlign = 'left'; g.fillText(`Question ${Q.n + 1} of 8`, 40, 46); g.textAlign = 'right'; g.fillText(`Right: ${Q.right}`, 984, 46); g.textAlign = 'center'; g.fillStyle = '#f5f2e8'; g.font = `800 44px ${SANS}`; wrap(g, Q.cur[0], 512, 120, 920, 52);
+function drawQuiz() { const sig = [Q.state, Q.n, Q.pick, Q.right, Q.pts, Q.level, Math.ceil(Q.t), Q.msg, VRS.quizPts].join('|'); if (sig === qSig) return; qSig = sig; const g = qg;
+  g.fillStyle = '#1d2b24'; g.fillRect(0, 0, 1024, 640); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe08a'; g.font = `900 52px ${SANS}`; g.fillText(Q.state === 'idle' ? 'PUB QUIZ' : 'PUB QUIZ · LEVEL ' + Q.level, 512, 46);
+  if (Q.state === 'idle' || Q.state === 'over') { g.fillStyle = '#f5f2e8'; g.font = `800 46px ${SANS}`; wrap(g, Q.state === 'over' ? Q.msg : '8 questions, a fresh set every time. Each play is harder than the last!', 512, 170, 900, 56); g.fillStyle = '#9fb8a8'; g.font = `700 34px ${SANS}`; g.fillText('Best score: ' + (VRS.quizPts || 0) + '  ·  answer by touching or saying A, B or C', 512, 560); }
+  else { g.fillStyle = '#9fb8a8'; g.font = `800 32px ${SANS}`; g.textAlign = 'left'; g.fillText(`Question ${Q.n + 1} of 8`, 40, 46); g.textAlign = 'right'; g.fillText(`Right: ${Q.right}  ·  ${Q.pts} pts`, 984, 46); g.textAlign = 'center'; g.fillStyle = '#f5f2e8'; g.font = `800 44px ${SANS}`; wrap(g, Q.cur[0], 512, 120, 920, 52);
     const L2 = ['A', 'B', 'C']; for (let i = 0; i < 3; i++) { const y = 262 + i * 100, ans = Q.state === 'result'; const good = ans && i === Q.cur[2], bad = ans && i === Q.pick && i !== Q.cur[2]; g.fillStyle = good ? '#1f8a45' : bad ? '#a82a2a' : '#2f4a3c'; rr(g, 30, y, 964, 84, 22); g.fill(); g.lineWidth = 4; g.strokeStyle = good ? '#9affb5' : '#d9a93e'; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = `800 46px ${SANS}`; g.fillText(L2[i] + '   ' + Q.cur[1][i], 60, y + 44); }
     if (Q.state === 'ask') { g.fillStyle = '#ffd54a'; g.fillRect(30, 580, 964 * Math.max(0, Q.t / 20), 16); } }
-  if (Q.state === 'idle' || Q.state === 'over') { g.fillStyle = '#c4161c'; rr(g, 200, 400, 624, 100, 26); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `900 52px ${SANS}`; g.fillText(Q.state === 'over' ? 'PLAY AGAIN' : 'START THE QUIZ', 512, 452); }
+  if (Q.state === 'idle' || Q.state === 'over') { g.fillStyle = '#c4161c'; rr(g, 200, 400, 624, 100, 26); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `900 52px ${SANS}`; g.fillText(Q.state === 'over' ? 'NEXT: ' + LVNAME[Math.min(3, Q.level + 1)] + ' SET' : 'START THE QUIZ', 512, 452); }
   quizT.needsUpdate = true; }
-function qAsk() { Q.cur = QUIZ[Q.order[Q.n]]; Q.state = 'ask'; Q.t = 20; Q.pick = -1; const t = `Question ${Q.n + 1}. ${Q.cur[0]} A, ${Q.cur[1][0]}. B, ${Q.cur[1][1]}. Or C, ${Q.cur[1][2]}?`; lt = 6; hv.speak(t); say('pub_qq', 'Landlord', t, { now: true }); }
-function qStart() { if (Q.state === 'ask' || Q.state === 'result') return; const idx = QUIZ.map((_, i) => i); for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; } Object.assign(Q, { order: idx.slice(0, 8), n: 0, right: 0, msg: '' }); CONV.interrupt(); qAsk(); }
-function qAnswer(i) { if (Q.state !== 'ask') return false; Q.pick = i; Q.state = 'result'; Q.wait = 3.2; const ok = i === Q.cur[2]; if (ok) { Q.right++; SND.ding(); addChips(15); } else SND.groan();
+function qAsk() { Q.cur = LEVELS[Q.level - 1][Q.order[Q.n]]; Q.state = 'ask'; Q.t = 20; Q.pick = -1; const t = `Question ${Q.n + 1}. ${Q.cur[0]} A, ${Q.cur[1][0]}. B, ${Q.cur[1][1]}. Or C, ${Q.cur[1][2]}?`; lt = 6; hv.speak(t); say('pub_qq', 'Landlord', t, { now: true }); }
+function qStart() { if (Q.state === 'ask' || Q.state === 'result') return; if (Q.state === 'over') Q.level = Math.min(3, Q.level + 1); else Q.level = 1; const bank = LEVELS[Q.level - 1], seen = seenOf(Q.level);
+  let fresh = bank.map((_, i) => i).filter(i => !seen.includes(i)); if (fresh.length < 8) { seen.length = 0; fresh = bank.map((_, i) => i); } // rotate through every question before any repeats
+  for (let i = fresh.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [fresh[i], fresh[j]] = [fresh[j], fresh[i]]; }
+  Object.assign(Q, { order: fresh.slice(0, 8), n: 0, right: 0, pts: 0, msg: '' }); seen.push(...Q.order); saveVR(); CONV.interrupt(); qAsk(); }
+function qAnswer(i) { if (Q.state !== 'ask') return false; Q.pick = i; Q.state = 'result'; Q.wait = 3.2; const ok = i === Q.cur[2]; if (ok) { Q.right++; Q.pts += 100 * Q.level; SND.ding(); addChips(15 * Q.level); } else SND.groan();
   const line = ok ? pick(['Correct! Well done.', 'Spot on!', 'Right you are.']) : i < 0 ? 'Too slow! The answer was ' + Q.cur[1][Q.cur[2]] + '.' : pick(['Oh dear. The answer was ' + Q.cur[1][Q.cur[2]] + '.', 'Not quite. It was ' + Q.cur[1][Q.cur[2]] + '.']); lt = 3; hv.speak(line); say('pub_qa', 'Landlord', line, { now: true }); return true; }
-function qEnd() { Q.state = 'over'; const r = Q.right; if (r === 8) addChips(80); if (r > (VRS.quizBest || 0)) { VRS.quizBest = r; saveVR(); }
-  Q.msg = r === 8 ? 'PERFECT! 8 out of 8! +80 bonus chips' : `You got ${r} out of 8. ${r >= 6 ? 'Cracking effort!' : r >= 4 ? 'Not bad at all.' : 'Have another go!'}`; if (r === 8) { SND.win(); confetti(BG.localToWorld(new THREE.Vector3(1.1, 2.2, .6)), 160); } else (r >= 4 ? SND.cheer : SND.lose)();
-  const line = r === 8 ? 'Eight out of eight! You should be on the telly.' : r >= 4 ? `${r} out of eight. A fine showing, that.` : `${r} out of eight. Have another go, love.`; lt = 3; hv.speak(line); say('pub_qend', 'Landlord', line, { now: true }); toast(Q.msg, 5); }
+function qEnd() { Q.state = 'over'; const r = Q.right; if (r === 8) addChips(80 * Q.level); const bonus = r === 8 ? 400 * Q.level : 0; Q.pts += bonus; const high = Q.pts > (VRS.quizPts || 0); if (high) { VRS.quizPts = Q.pts; } saveVR();
+  const nxt = Q.level < 3 ? 'Next set is harder!' : 'Hard sets keep coming. Beat your best!';
+  Q.msg = (r === 8 ? `PERFECT 8 out of 8! +${80 * Q.level} chips. ` : `${r} out of 8. `) + `${Q.pts} points${high ? ' - NEW BEST!' : ''}. ${nxt}`; if (r === 8) { SND.win(); confetti(BG.localToWorld(new THREE.Vector3(1.1, 2.2, .6)), 160); } else (r >= 4 ? SND.cheer : SND.lose)();
+  const line = r === 8 ? 'Eight out of eight! You should be on the telly.' : r >= 4 ? `${r} out of eight. A fine showing, that.` : `${r} out of eight. Have another go, love.`; lt = 3; hv.speak(line); say('pub_qend', 'Landlord', line, { now: true }); toast(`Quiz: ${Q.pts} points${high ? ' - new best!' : ''}`, 5); }
 function qClick(i) { if (Q.state === 'idle' || Q.state === 'over') { if (i === 3) { audio(); qStart(); } } else if (i < 3) qAnswer(i); }
 qHits.forEach((h, i) => { h.visible = true; });
 function qVoice(text) { if (Q.state === 'idle' || Q.state === 'over') { if (/\b(start|begin|play)\b.*\bquiz\b|\bquiz\b/i.test(text)) { qStart(); return true; } return false; }
