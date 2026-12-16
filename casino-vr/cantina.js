@@ -4,7 +4,7 @@ import { THREE, area, station, door, goStation, onFrame, camW, RIG, MAT, box, mk
 import * as C from './core.js';
 
 export const AX = 0, AZ = -900, WALL = 7.2, WALL_H = 3.7;
-const A = area('cantina', AX, AZ, { r: 6.2, bg: '#1b0f08', fog: [9, 24], floorCol: '#7a5b3b' }); export const G = A.grp;
+const A = area('cantina', AX, AZ, { r: 6.2, bg: '#1b0f08', fog: [9, 24], floorCol: '#7a5b3b', noDogs: true }); export const G = A.grp;
 export const CANTINA = A;
 
 // ---- shared little helpers ----

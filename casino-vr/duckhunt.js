@@ -1,0 +1,264 @@
+// Sooke Fair Duck Shoot: a carnival booth beside the pond. Pick up the Freak Zapper, three shots a wave, ducks burst out of the hedge,
+// Garry fetches what you hit (and laughs at what you miss). VR: aim with the controller (use your other hand on the barrel to steady it).
+// Flat screen: mouse to aim, click or Space to fire.
+import { THREE, rnd, pick, clamp, standee, say, sfx, PICK, station, area, door, onFrame, renderer, camera, camW, pulse, HANDS, handPos, handRay, pop, addChips, toast, UI, mkCanvas, canvasTex, rr, MAT, box, VRS, saveVR, KEYS, RIG, SANS, goStation, scene, WORLD, audio, playClip, confetti } from './core.js';
+import { skyTex, hillsTex, waterTex, hedgeTex, reedTex, woodTex, awningTex, valanceTex, bannerTex, DUCK, DUCK_KINDS } from './duckart.js';
+export { duckDoorPic } from './duckart.js';
+
+const AX = 300, AZ = -300;
+const A = area('duckhunt', AX, AZ, { r: 10, floorR: 10.6, bg: '#a9dcff', fog: [70, 150], floorCol: '#4d8f37', music: 'vo/music_hepcats.mp3', musMul: .35, noDogs: true });
+const G = A.grp;
+if (A.floor) { const i = PICK.indexOf(A.floor); if (i >= 0) PICK.splice(i, 1); } // shooting at the ground must never teleport you
+
+// ---------------- the fairground: sky, hills, pond, reeds, hedge ----------------
+const bm = (map, o = {}) => new THREE.MeshBasicMaterial(Object.assign({ map, fog: false }, o));
+const sky = new THREE.Mesh(new THREE.SphereGeometry(68, 40, 20), bm(skyTex, { side: THREE.BackSide })); sky.position.y = 1.7; sky.rotation.y = 2.4; G.add(sky);
+const hills = new THREE.Mesh(new THREE.CylinderGeometry(62, 62, 15, 64, 1, true), bm(hillsTex, { side: THREE.BackSide, transparent: true, depthWrite: false })); hills.position.y = 6.2; G.add(hills);
+const water = new THREE.Mesh(new THREE.CircleGeometry(66, 48), bm(waterTex)); water.rotation.x = -Math.PI / 2; water.position.y = -.03; G.add(water);
+function planeAt(parent, tex, w, h, x, y, z, ry = 0, opt = {}) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial(Object.assign({ map: tex, transparent: true, alphaTest: .35, side: THREE.DoubleSide }, opt))); m.position.set(x, y, z); m.rotation.y = ry; parent.add(m); return m; }
+
+const st = station('duckhunt', 'DUCK SHOOT', AX, AZ + 1.0, 0, 'duckhunt', { place: 'Rooms', noSign: true });
+const T = st.grp;
+st.desk = [new THREE.Vector3(0, 1.78, 1.45), new THREE.Vector3(0, 2.7, -6)];
+// hedge: a long curve that hides the launch spot; ducks rise from behind it
+for (const [x, z, ry] of [[0, -3.8, 0], [-5.9, -2.9, .8], [5.9, -2.9, -.8], [-9.5, -.2, 1.35], [9.5, -.2, -1.35]]) { planeAt(T, hedgeTex, 9, 1.6, x, .72, z, ry); }
+// reeds along the pond edge
+for (let i = 0; i < 60; i++) { const a = -Math.PI / 2 + (i / 59 - .5) * 2.7 + rnd(-.04, .04), R = 9.7 + rnd(-.3, .5), h = rnd(1.3, 2.4), px = Math.cos(a) * R, pz = Math.sin(a) * R - 1.0; planeAt(G, reedTex, h * .5, h, px, h / 2 - .02, pz, Math.atan2(-px, 2 - pz) + rnd(-.25, .25)); }
+// a few cattail sprites and a lily pad or two floating further out
+for (let i = 0; i < 9; i++) { const lp = new THREE.Mesh(new THREE.CircleGeometry(rnd(.35, .6), 14), new THREE.MeshBasicMaterial({ color: '#3c8d3c' })); lp.rotation.x = -Math.PI / 2; lp.position.set(rnd(-9, 9), -.01, rnd(-16, -10)); G.add(lp); }
+
+// ---------------- the booth: counter, awning, posts, bunting ----------------
+const wood = new THREE.MeshLambertMaterial({ map: woodTex });
+const dk = new THREE.MeshLambertMaterial({ color: '#4a2610' });
+box(T, 3.4, .92, .62, wood, 0, .46, .22);               // counter body
+box(T, 3.56, .07, .78, wood, 0, .96, .2);               // counter top
+box(T, 3.6, .08, .1, MAT.gold, 0, 1.01, .6);            // brass front rail
+box(T, 3.7, .06, .9, dk, 0, .03, .22);                  // base
+for (const sx of [-1.78, 1.78]) { box(T, .12, 3.1, .12, wood, sx, 1.55, .5); box(T, .12, 3.1, .12, wood, sx, 1.55, -.5); }
+const awn = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.5), new THREE.MeshBasicMaterial({ map: awningTex, side: THREE.DoubleSide })); awn.position.set(0, 3.17, .97); awn.rotation.x = Math.PI / 2 - .26; T.add(awn); // front high edge at z 1.7, back lower at z -.4
+const val = new THREE.Mesh(new THREE.PlaneGeometry(4.2, .52), new THREE.MeshBasicMaterial({ map: valanceTex, transparent: true, alphaTest: .3, side: THREE.DoubleSide })); val.position.set(0, 3.1, 1.7); T.add(val);
+const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .6), bm(bannerTex, { side: THREE.DoubleSide })); sign.position.set(0, 3.95, 1.1); sign.rotation.x = -.3; T.add(sign);
+for (const sx of [-1.4, 1.4]) box(T, .05, .6, .05, dk, sx, 3.6, 1.1);
+// string lights along the valance
+const bulbs = []; for (let i = 0; i < 17; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(.045, 10, 8), new THREE.MeshBasicMaterial({ color: ['#fff2b0', '#ff9a9a', '#9ad8ff', '#a8ffb0'][i % 4] })); b.position.set(-2.0 + i * .25, 2.84 - Math.abs(Math.sin(i * .9)) * .05, 1.74); T.add(b); bulbs.push(b); }
+// bunting
+{ const [fc, fg] = mkCanvas(64, 64); fg.fillStyle = '#fff'; fg.beginPath(); fg.moveTo(2, 2); fg.lineTo(62, 2); fg.lineTo(32, 62); fg.fill(); const flagT = canvasTex(fc);
+  for (let row = 0; row < 2; row++) for (let i = 0; i < 18; i++) { const u = i / 17, m = new THREE.Mesh(new THREE.PlaneGeometry(.17, .19), new THREE.MeshBasicMaterial({ color: ['#e63946', '#ffd23f', '#2a9d8f', '#4361ee', '#ff7a00'][(i + row) % 5], side: THREE.DoubleSide, alphaTest: .5, map: flagT })); m.position.set(-1.78 + u * 3.56, 3.04 - Math.sin(u * Math.PI) * .14, row ? -.5 : .5); T.add(m); } }
+// a shelf of prize toy ducks and Freak Chips at the side
+{ const sh = new THREE.Group(); sh.position.set(2.7, 0, .1); sh.rotation.y = -.5; T.add(sh); box(sh, .9, .05, .35, wood, 0, 1.0, 0); box(sh, .9, .05, .35, wood, 0, 1.55, 0); box(sh, .05, 1.6, .05, wood, -.44, .8, 0); box(sh, .05, 1.6, .05, wood, .44, .8, 0);
+  for (let i = 0; i < 5; i++) for (const y of [1.03, 1.58]) { const d = new THREE.Group(); d.position.set(-.34 + i * .17, y + .06, 0); sh.add(d); const col = ['#ffd23f', '#ff7a00', '#ffe27a', '#f5c518', '#ffcf40'][i];
+    const body = new THREE.Mesh(new THREE.SphereGeometry(.065, 12, 10), new THREE.MeshPhongMaterial({ color: col })); body.scale.set(1.2, .9, 1); d.add(body); const head = new THREE.Mesh(new THREE.SphereGeometry(.04, 10, 8), new THREE.MeshPhongMaterial({ color: col })); head.position.set(.06, .07, 0); d.add(head);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(.015, .04, 8), new THREE.MeshPhongMaterial({ color: '#ff6a00' })); beak.rotation.z = -Math.PI / 2; beak.position.set(.105, .07, 0); d.add(beak); } }
+
+door(G, '◀ CASINO', 'neon', 0, 5.6, Math.PI, () => goStation('back_duckhunt'), { glow: '#ffd54a' });
+
+// ---------------- score panel (on the counter) ----------------
+const D = { on: false, ph: 'idle', t: 0, round: 1, score: 0, hits: 0, tally: [], wave: 0, per: 1, shots: 3, need: 6, ducks: [], banner: '', best: VRS.duckBest || 0, lastFire: -9, startedAt: -9, waveHits: 0, speedMul: 1, flash: 0, combo: 0 };
+const [hc, hg] = mkCanvas(1536, 384), hudT = canvasTex(hc);
+const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9 * 384 / 1536), new THREE.MeshBasicMaterial({ map: hudT })); hud.position.set(0, 1.05, .08); hud.rotation.x = -1.08; T.add(hud);
+let hudSig = '';
+function drawHUD() {
+  const sig = [D.score, D.round, D.shots, D.tally.join(''), D.on, D.ph, D.best, D.banner].join('|'); if (sig === hudSig) return; hudSig = sig; const g = hg, W = 1536, H = 384;
+  g.clearRect(0, 0, W, H); g.fillStyle = '#17090d'; rr(g, 0, 0, W, H, 40); g.fill(); g.lineWidth = 10; g.strokeStyle = '#d9a93e'; rr(g, 8, 8, W - 16, H - 16, 34); g.stroke();
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#ffd54a'; g.font = `900 44px ${SANS}`; g.fillText('SCORE', 50, 66); g.fillStyle = '#fff'; g.font = `900 112px ${SANS}`; g.fillText(String(D.score).padStart(6, '0'), 46, 168);
+  g.fillStyle = '#ffd54a'; g.font = `800 38px ${SANS}`; g.fillText('BEST ' + String(D.best).padStart(6, '0'), 50, 252); g.fillStyle = '#ffe9a8'; g.font = `800 36px ${SANS}`; g.fillText(D.on ? 'ROUND ' + D.round : 'SOOKE FAIR', 50, 318);
+  // duck tracker: ten little badges
+  for (let i = 0; i < 10; i++) { const x = 620 + i * 88, cur = D.on && D.ph === 'fly' && i >= D.wave * D.per && i < (D.wave + 1) * D.per, v = D.tally[i] || 0; g.beginPath(); g.arc(x, 150, 34, 0, 7); g.fillStyle = v === 1 ? '#e63946' : v === 2 ? '#555' : '#f4f4f4'; g.fill(); g.lineWidth = cur ? 8 : 4; g.strokeStyle = cur ? '#ffd54a' : '#222'; g.stroke();
+    g.font = '36px system-ui'; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText('🦆', x, 154); }
+  g.textAlign = 'center'; g.fillStyle = '#ffe9a8'; g.font = `800 34px ${SANS}`; g.fillText(D.on ? `HIT ${D.need} OF 10 TO ADVANCE` : 'POINT. PULL THE TRIGGER. 3 SHOTS A WAVE.', 1060, 250);
+  // shots
+  g.textAlign = 'left'; g.fillStyle = '#ffd54a'; g.font = `900 44px ${SANS}`; g.fillText('SHOTS', 1250, 66); for (let i = 0; i < 3; i++) { g.beginPath(); g.roundRect ? g.roundRect(1250 + i * 78, 104, 54, 120, 12) : g.rect(1250 + i * 78, 104, 54, 120); g.fillStyle = i < D.shots ? '#ffcf3a' : '#3a2a1a'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#d9a93e'; g.stroke(); }
+  g.fillStyle = '#fff'; g.font = `700 30px ${SANS}`; g.textAlign = 'center'; g.fillText(D.on ? (D.ph === 'over' ? 'GAME OVER' : '') : 'PRESS START', 1342, 316);
+  hudT.needsUpdate = true; }
+// START button on the counter
+const [bc, bg] = mkCanvas(512, 256), btT = canvasTex(bc); let btSig = '';
+const btn = new THREE.Mesh(new THREE.PlaneGeometry(.62, .31), new THREE.MeshBasicMaterial({ map: btT, transparent: true })); btn.position.set(1.18, 1.0, .28); btn.rotation.x = -1.25; T.add(btn); PICK.push(btn);
+function drawBtn(hover) { const label = D.on ? 'PLAYING' : (D.ph === 'over' || D.score ? 'PLAY AGAIN' : 'START'), sig = label + hover; if (sig === btSig) return; btSig = sig; const g = bg; g.clearRect(0, 0, 512, 256); g.fillStyle = D.on ? '#5a1a1a' : hover ? '#ff5a3c' : '#e5322d'; rr(g, 6, 6, 500, 244, 50); g.fill(); g.lineWidth = 12; g.strokeStyle = '#ffd54a'; rr(g, 10, 10, 492, 236, 46); g.stroke();
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${label.length > 7 ? 74 : 104}px ${SANS}`; g.fillText(label, 256, 134); btT.needsUpdate = true; }
+btn.userData.click = () => { if (!D.on) startGame(); }; btn.userData.hover = h => { drawBtn(!!h); btn.scale.setScalar(h ? 1.06 : 1); };
+
+// ---------------- sound (all made here) ----------------
+const out = () => { const ac = audio(); return ac; };
+function tone(f, d, type = 'sine', gain = .2, when = 0, slide = 0) { const ac = out(); if (!ac) return; const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t + d);
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + .02); }
+function noise(d, gain = .2, when = 0, hp = 800, lp = 0) { const ac = out(); if (!ac) return; const t = ac.currentTime + when, n = Math.floor(ac.sampleRate * d), b = ac.createBuffer(1, n, ac.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+  const s = ac.createBufferSource(); s.buffer = b; const f = ac.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; s.connect(f); let node = f; if (lp) { const l = ac.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = lp; node.connect(l); node = l; } const g = ac.createGain(); g.gain.value = gain; node.connect(g); g.connect(ac.destination); s.start(t); }
+const SND = {
+  shot() { noise(.06, .55, 0, 1400); noise(.5, .22, .01, 120, 1800); tone(170, .2, 'sine', .55, 0, -120); tone(70, .3, 'sine', .35, 0, -30); noise(.9, .05, .12, 200, 700); },
+  dry() { tone(1700, .02, 'square', .08); tone(900, .03, 'square', .05, .025); },
+  rack() { noise(.03, .12, 0, 2500); tone(420, .05, 'square', .05, .02); noise(.03, .12, .11, 2200); tone(300, .06, 'square', .05, .13); },
+  hit() { noise(.12, .3, 0, 600, 3000); tone(260, .18, 'triangle', .22, 0, -140); sfx('quack', .8); },
+  fall() { tone(1000, .9, 'sine', .07, .1, -800); },
+  thud() { noise(.15, .25, 0, 60, 400); tone(90, .15, 'sine', .3, 0, -40); },
+  laugh() { for (let i = 0; i < 6; i++) { tone(520 + (i % 2) * 90, .09, 'square', .09, i * .11, -40); } },
+  yip() { tone(900, .12, 'triangle', .18, 0, 500); },
+  clear() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .22, 'triangle', .16, i * .1)); },
+  perfect() { [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, .2, 'triangle', .17, i * .09)); },
+  over() { [392, 330, 262, 196].forEach((f, i) => tone(f, .32, 'sawtooth', .1, i * .26, -20)); },
+  gold() { [1568, 1975, 2349, 3136].forEach((f, i) => tone(f, .12, 'sine', .12, i * .06)); },
+};
+
+// ---------------- ducks, feathers, Garry ----------------
+const PTS = { mallard: 500, redhead: 800, blue: 1000, gold: 3000 };
+const duckGeo = new THREE.PlaneGeometry(1.3, 1.3);
+function makeDuck(kind) { const mat = new THREE.MeshBasicMaterial({ map: DUCK[kind][0], transparent: true, alphaTest: .4, side: THREE.DoubleSide }); const m = new THREE.Mesh(duckGeo, mat); m.renderOrder = 3; m.visible = false; T.add(m); return { m, mat, kind }; }
+const POOL = {}; for (const k of DUCK_KINDS) POOL[k] = [makeDuck(k), makeDuck(k), makeDuck(k)];
+const FEATH = []; { const fm = c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, transparent: true }); for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(.08, .03), fm('#fff')); m.visible = false; T.add(m); FEATH.push({ m, v: new THREE.Vector3(), life: 0, spin: 0 }); } }
+let fi = 0;
+function feathers(p, kind) { const cols = { mallard: ['#fff', '#8a8a82', '#1f8a45'], redhead: ['#fff', '#b23a1f', '#8f8f8a'], blue: ['#fff', '#3d4f86', '#9fb4ff'], gold: ['#fff7c0', '#ffd447', '#ffffff'] }[kind];
+  for (let k = 0; k < 14; k++) { const f = FEATH[fi++ % FEATH.length]; f.m.material.color.set(pick(cols)); f.m.position.copy(p); f.v.set(rnd(-2, 2), rnd(.2, 2.6), rnd(-1, 1)); f.life = rnd(.9, 1.6); f.spin = rnd(-9, 9); f.m.visible = true; f.m.material.opacity = 1; } }
+const garry = standee(T, 'garry', 1.0, 0, -3.35, { face: false }); garry.grp.visible = false; garry.grp.position.y = -1.0; garry.alive = false;
+const held = [0, 1].map(() => { const m = new THREE.Mesh(duckGeo, new THREE.MeshBasicMaterial({ map: DUCK.mallard[3], transparent: true, alphaTest: .4, side: THREE.DoubleSide })); m.scale.setScalar(.62); m.visible = false; garry.grp.add(m); return m; });
+const dog = { ph: 'hidden', t: 0, x: 0, laugh: false, n: 0 };
+function dogPop(x, hitKinds) { dog.ph = 'up'; dog.t = 0; dog.x = clamp(x, -4.5, 4.5); dog.laugh = !hitKinds.length; dog.n = hitKinds.length; garry.grp.visible = true; garry.grp.position.set(dog.x, -1.0, -3.35); garry.alive = false;
+  held.forEach((m, i) => { m.visible = i < hitKinds.length; if (m.visible) { m.material.map = DUCK[hitKinds[i]][3]; m.position.set(hitKinds.length === 1 ? .34 : (i ? .5 : -.5), 1.0, .06); m.scale.x = i ? -.62 : .62; } });
+  if (dog.laugh) { SND.laugh(); setTimeout(() => playClip('bark' + (1 + Math.floor(Math.random() * 3)), .6), 250); say('duck_laugh' + Math.floor(Math.random() * 3), 'Garry', pick(['Ha ha ha! You missed!', 'Better luck next one!', 'Even I could not miss that one!']), { now: true }); }
+  else { SND.yip(); say('duck_fetch', 'Garry', pick(['Got it! Got it!', 'Fetched!', 'Good shot!']), { now: true }); } }
+
+// ---------------- the Freak Zapper (gun model) ----------------
+const GUN = new THREE.Group(); GUN.visible = false; scene.add(GUN);
+const gun = new THREE.Group(); GUN.add(gun); // gun: the visible model; GUN: where the hand is
+{ const orange = new THREE.MeshPhongMaterial({ color: '#ff6a1a', shininess: 80, specular: '#ffd0a0' }), steel = new THREE.MeshPhongMaterial({ color: '#b7bcc7', shininess: 120, specular: '#fff' }), black = new THREE.MeshPhongMaterial({ color: '#26282e', shininess: 40 });
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(.034, .105, .05), black); grip.position.set(0, -.045, .02); grip.rotation.x = -.18; gun.add(grip);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(.04, .052, .17), orange); body.position.set(0, .018, -.05); gun.add(body);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(.03, .016, .12), black); top.position.set(0, .05, -.06); gun.add(top);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .17, 14), steel); barrel.rotation.x = Math.PI / 2; barrel.position.set(0, .024, -.2); gun.add(barrel);
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, .028, 14), orange); tip.rotation.x = Math.PI / 2; tip.position.set(0, .024, -.294); gun.add(tip);
+  const sightF = new THREE.Mesh(new THREE.BoxGeometry(.006, .014, .008), new THREE.MeshBasicMaterial({ color: '#ff3b3b' })); sightF.position.set(0, .064, -.27); gun.add(sightF);
+  for (const sx of [-.011, .011]) { const sr = new THREE.Mesh(new THREE.BoxGeometry(.006, .014, .008), black); sr.position.set(sx, .064, -.02); gun.add(sr); }
+  const trig = new THREE.Mesh(new THREE.BoxGeometry(.008, .028, .01), steel); trig.position.set(0, -.012, -.01); trig.rotation.x = .3; trig.name = 'trig'; gun.add(trig); gun.userData.trig = trig;
+  const guard = new THREE.Mesh(new THREE.TorusGeometry(.018, .003, 6, 14, Math.PI), black); guard.rotation.set(0, Math.PI / 2, 0); guard.position.set(0, -.012, -.02); gun.add(guard);
+  gun.userData.leds = [-.012, 0, .012].map((z, i) => { const l = new THREE.Mesh(new THREE.BoxGeometry(.006, .006, .008), new THREE.MeshBasicMaterial({ color: '#ffd23a' })); l.position.set(.021, .034, -.1 + z * 1.6); gun.add(l); return l; });
+  const fl = new THREE.Group(); fl.position.set(0, .024, -.31); fl.visible = false; gun.add(fl); gun.userData.flash = fl;
+  const fmat = new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  for (let i = 0; i < 2; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.2, .2), fmat); p.rotation.z = i * Math.PI / 2 + .4; fl.add(p); }
+  const core = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); fl.add(core); }
+const tracer = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: '#fff0b0', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); tracer.frustumCulled = false; scene.add(tracer);
+const spark = new THREE.Mesh(new THREE.RingGeometry(.05, .09, 20), new THREE.MeshBasicMaterial({ color: '#ffe9a0', transparent: true, opacity: 0, side: THREE.DoubleSide, depthTest: false, fog: false })); spark.renderOrder = 9; scene.add(spark);
+const dot = new THREE.Mesh(new THREE.CircleGeometry(.5, 20), new THREE.MeshBasicMaterial({ color: '#ff3030', transparent: true, opacity: .75, depthTest: false, fog: false })); dot.renderOrder = 10; dot.visible = false; scene.add(dot);
+
+// ---------------- aiming and firing ----------------
+const mouse = new THREE.Vector2(.0, .25), caster = new THREE.Raycaster();
+renderer.domElement.addEventListener('pointermove', e => { const r = renderer.domElement.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); });
+renderer.domElement.addEventListener('pointerdown', e => { if (e.button !== 0 || renderer.xr.isPresenting || RIG.at !== 'duckhunt') return; const r = renderer.domElement.getBoundingClientRect(); mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); fire(null); });
+KEYS.push(e => { if (RIG.at === 'duckhunt' && e.code === 'Space' && !renderer.xr.isPresenting) { e.preventDefault(); fire(null); } });
+let gunHand = null;
+for (const H of HANDS) H.ctl.addEventListener('selectstart', () => { if (RIG.at !== 'duckhunt' || H.isHand) return; if (D.on || gunHand === null) gunHand = H; if (D.on) fire(H); });
+const aim = new THREE.Vector3(0, 0, -1), muzzleW = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _o = new THREE.Vector3(), _d = new THREE.Vector3();
+let recoil = 0, recoilV = 0, flashT = 0, tracerT = 0, sparkT = 0, twoHand = false, trigT = 0;
+function rayFor() { // origin + direction used to hit-test (VR: out of the barrel; flat screen: through the crosshair)
+  if (renderer.xr.isPresenting) { _o.copy(muzzleW); _d.copy(aim); } else { caster.setFromCamera(mouse, camera); _o.copy(caster.ray.origin); _d.copy(caster.ray.direction); } return [_o, _d]; }
+function fire(H) {
+  if (!D.on || D.ph !== 'fly') return;
+  const now = performance.now() / 1000; if (now - D.lastFire < .14 || now - D.startedAt < .35) return; D.lastFire = now;
+  if (D.shots <= 0) { SND.dry(); if (H) pulse(H, .25, 20); return; }
+  D.shots--; drawHUD(); recoilV = 5; flashT = .06; tracerT = .08; trigT = .1; SND.shot(); gun.userData.leds.forEach((l, i) => { l.material.color.set(i < D.shots ? '#ffd23a' : '#3a2a14'); });
+  const hh = H || gunHand; if (hh) { pulse(hh, 1, 55); if (twoHand) for (const o of HANDS) if (o !== hh) pulse(o, .45, 40); }
+  const [o, d] = rayFor(); let best = null, bt = 1e9; const r0 = renderer.xr.isPresenting ? .55 : .5;
+  for (const dk of D.ducks) { if (dk.state !== 'fly' && dk.state !== 'away') continue; dk.m.getWorldPosition(_v); if (dk.m.position.y < 1.35) continue; _v2.subVectors(_v, o); const t = _v2.dot(d); if (t < 0) continue; const miss = _v2.addScaledVector(d, -t).length(); if (miss < r0 && t < bt) { bt = t; best = dk; } }
+  const far = bt < 1e8 ? bt : 22; _v.copy(o).addScaledVector(d, far); tracer.userData.to = _v.clone(); tracer.userData.from = muzzleW.clone(); sparkAt(_v, !!best);
+  if (best) hitDuck(best); else if (D.shots === 0) { /* last shot missed: the wave runs out */ } }
+function sparkAt(p, hit) { spark.position.copy(p); spark.scale.setScalar(Math.max(.5, p.distanceTo(camW) * .22)); spark.material.color.set(hit ? '#ff5a3c' : '#ffe9a0'); spark.userData.hit = hit; sparkT = hit ? .16 : .22; }
+function hitDuck(dk) {
+  dk.state = 'hit'; dk.t = 0; dk.mat.map = DUCK[dk.kind][3]; const pts = PTS[dk.kind] * (1 + Math.floor((D.round - 1) / 3) * .0) + D.round * 0; D.score += pts; D.hits++; D.waveHits++; D.tally[dk.idx] = 1;
+  SND.hit(); if (dk.kind === 'gold') SND.gold(); feathers(dk.m.position, dk.kind); pop(T, '+' + pts, dk.m.position.x, dk.m.position.y + .55, dk.m.position.z, 1.3, 1.3, dk.kind === 'gold' ? '#ffe45c' : '#fff');
+  for (const H of HANDS) pulse(H, .55, 35); drawHUD(); }
+
+// ---------------- the game ----------------
+function perWave() { return D.round >= 3 ? 2 : 1; }
+function startGame() { audio(); Object.assign(D, { on: true, round: 1, score: 0, startedAt: performance.now() / 1000 }); sfx('click'); startRound(); say('duck_start', 'Garry', "Let's go, partner! Ducks are out!", { now: true }); UI.dirty = true; drawBtn(false); }
+function startRound() { D.tally = Array(10).fill(0); D.wave = 0; D.hits = 0; D.per = perWave(); D.need = Math.min(9, 5 + D.round); D.speedMul = Math.min(2.3, 1 + (D.round - 1) * .13); D.ph = 'banner'; D.t = 2.4; D.banner = 'ROUND ' + D.round; hideDucks();
+  pop(T, 'ROUND ' + D.round, 0, 4.2, -7, 3.6, 2.2, '#ffe45c'); SND.rack(); drawHUD(); }
+function hideDucks() { for (const dk of D.ducks) dk.m.visible = false; D.ducks = []; }
+function spawnWave() { hideDucks(); D.shots = 3; D.waveHits = 0; D.ph = 'fly'; D.t = 0; D.startedAt = performance.now() / 1000; SND.rack(); gun.userData.leds.forEach(l => l.material.color.set('#ffd23a'));
+  const n = D.per, base = 3.2 + D.round * .42, picked = [];
+  for (let i = 0; i < n; i++) { const gold = Math.random() < .08 + D.round * .01, kind = gold ? 'gold' : D.round < 2 ? 'mallard' : pick(D.round < 4 ? ['mallard', 'mallard', 'redhead'] : ['mallard', 'redhead', 'blue']);
+    const slot = POOL[kind].find(x => !x.m.visible && !picked.includes(x)) || makeDuck(kind); picked.push(slot); if (!POOL[kind].includes(slot)) POOL[kind].push(slot);
+    const x0 = rnd(-4, 4) + (i ? (i % 2 ? 2 : -2) : 0), ang = (rnd(.9, 1.2)) * (Math.random() < .5 ? 1 : -1) * 1 + (Math.random() < .5 ? 0 : 0);
+    const dir = Math.PI / 2 + rnd(-.7, .7); slot.state = 'fly'; slot.got = false; slot.t = 0; slot.idx = D.wave * n + i; slot.m.visible = true; slot.m.position.set(x0, .5, rnd(-7.4, -5.2)); slot.m.rotation.set(0, 0, 0); slot.m.scale.set(1, 1, 1); slot.mat.map = DUCK[kind][0];
+    slot.sp = base * (gold ? 1.7 : kind === 'blue' ? 1.25 : 1) * D.speedMul; slot.th = dir; slot.turn = rnd(.6, 1.3); slot.life = Math.max(3.4, 6.4 - D.round * .35); slot.flap = rnd(0, 3); slot.vx = Math.cos(dir) * slot.sp; slot.vy = Math.sin(dir) * slot.sp; slot.vz = 0; D.ducks.push(slot); void ang; }
+  if (n === 2) D.ducks.forEach((d, i) => { d.vx = Math.abs(d.vx) * (i ? 1 : -1); }); }
+function endWave() { const kinds = D.ducks.filter(d => d.state === 'done' && d.got).map(d => d.kind); let x = 0; const g = D.ducks.filter(d => d.got); if (g.length) x = g[0].m.position.x;
+  else if (D.ducks.length) x = D.ducks[0].m.position.x; D.ducks.filter(d => !d.got && d.state === 'gone').forEach(d => { D.tally[d.idx] = 2; });
+  if (D.waveHits === 2 && D.per === 2) { D.score += 1000; pop(T, 'DOUBLE! +1000', 0, 4.2, -7, 3.4, 1.6, '#ffe45c'); }
+  dogPop(x, kinds); D.ph = 'dog'; D.t = 2.3; D.wave++; drawHUD(); }
+function endRound() { hideDucks(); if (D.hits >= D.need) { const perfect = D.hits === 10, bonus = perfect ? 10000 : D.hits * 100; D.score += bonus; const chips = D.hits * 8 + (perfect ? 150 : 0); addChips(chips); D.ph = 'cleared'; D.t = 3.2;
+      pop(T, perfect ? 'PERFECT!' : 'ROUND CLEARED', 0, 4.4, -7, perfect ? 3.4 : 4.4, 2.8, perfect ? '#ff9ad0' : '#8dffa0'); pop(T, `+${bonus}  ·  +${chips} chips`, 0, 3.5, -7, 3, 2.8, '#ffe45c'); (perfect ? SND.perfect : SND.clear)(); if (perfect) confetti(T.localToWorld(new THREE.Vector3(0, 4, -6)), 160); for (const H of HANDS) pulse(H, .7, 200);
+      say('duck_round', 'Garry', perfect ? 'Perfect! Every single one!' : 'Round cleared! On to the next!', { now: true }); }
+  else gameOver(); drawHUD(); }
+function gameOver() { D.ph = 'over'; D.on = false; hideDucks(); SND.over(); const chips = Math.floor(D.score / 120); if (chips) addChips(chips);
+  const high = D.score > D.best; if (high) { D.best = D.score; VRS.duckBest = D.best; saveVR(); }
+  pop(T, high ? 'NEW HIGH SCORE!' : 'GAME OVER', 0, 4.2, -7, 4.4, 3.2, high ? '#ffe45c' : '#ff8a8a'); toast(`Duck shoot: ${D.score} points${chips ? ' · +' + chips + ' Freak Chips' : ''}${high ? ' · new best!' : ''}`, 5);
+  dogPop(0, []); drawBtn(false); say('duck_over', 'Garry', high ? 'New best! Not bad at all!' : 'Good game! Want another go?', { now: true }); }
+
+// ---------------- per-frame ----------------
+const _p = new THREE.Vector3(), _wp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, -1);
+function updateDucks(dt) {
+  let live = 0;
+  for (const dk of D.ducks) {
+    const m = dk.m; dk.t += dt;
+    if (dk.state === 'fly' || dk.state === 'away') {
+      if (dk.state === 'fly') { dk.turn -= dt; if (dk.turn <= 0 && dk.t > .9) { dk.turn = rnd(.5, 1.3); dk.th += rnd(-1.0, 1.0); if (m.position.y < 2.4) dk.th = Math.PI / 2 + (Math.cos(dk.th) > 0 ? -.5 : .5); if (m.position.y > 5.6) dk.th = -Math.PI / 2 + rnd(-.6, .6) + Math.PI; dk.vx = Math.cos(dk.th) * dk.sp; dk.vy = Math.sin(dk.th) * dk.sp * .8; }
+        if (m.position.x > 7 && dk.vx > 0) dk.vx = -dk.vx; if (m.position.x < -7 && dk.vx < 0) dk.vx = -dk.vx; if (m.position.y > 6.4 && dk.vy > 0) dk.vy = -dk.vy; if (m.position.y < 1.9 && dk.t > 1 && dk.vy < 0) dk.vy = -dk.vy;
+        if (dk.t > dk.life || (D.shots <= 0 && performance.now() / 1000 - D.lastFire > .75 && !D.ducks.some(x => x.state === 'hit'))) { dk.state = 'away'; dk.vx *= .35; dk.vy = 8.5; dk.t = 0; } }
+      else { dk.vy = Math.min(11, dk.vy + dt * 6); if (m.position.y > 10.5) { dk.state = 'gone'; m.visible = false; } }
+      m.position.x += dk.vx * dt; m.position.y += dk.vy * dt; dk.flap += dt * (9 + dk.sp * .9); const f = Math.floor(dk.flap) % 4; dk.mat.map = DUCK[dk.kind][[0, 1, 2, 1][f]];
+      m.scale.x = dk.vx >= 0 ? 1 : -1; m.rotation.z = clamp(Math.atan2(dk.vy, Math.abs(dk.vx)) * .45, -.5, .7) * (dk.vx >= 0 ? 1 : -1); if (dk.state === 'fly' || (dk.state === 'away' && m.visible)) live++;
+    } else if (dk.state === 'hit') { // frozen a moment, shaking
+      m.position.x += Math.sin(dk.t * 70) * .006; if (dk.t > .28) { dk.state = 'fall'; dk.t = 0; dk.vy = 0; dk.mat.map = DUCK[dk.kind][4]; SND.fall(); }
+    } else if (dk.state === 'fall') { dk.vy -= dt * 13; m.position.y += dk.vy * dt; m.rotation.z += dt * 3 * (m.scale.x); m.position.x += Math.sin(dk.t * 9) * .01;
+      if (m.position.y < .6) { dk.state = 'done'; dk.got = true; m.visible = false; SND.thud(); }
+    }
+  }
+  return live;
+}
+onFrame((dt, t) => {
+  const here = RIG.area === 'duckhunt';
+  if (here) { water.material.map.offset.set(t * .004, t * .002); sky.rotation.y = 2.4 + t * .0006; bulbs.forEach((b, i) => { b.material.color.setHSL(((i * .17 + Math.floor(t * 1.5) * .05) % 1), .55, .72 + Math.sin(t * 3 + i) * .06); }); }
+  if (!here) { GUN.visible = false; tracer.material.opacity = 0; spark.material.opacity = 0; dot.visible = false; return; }
+  const at = RIG.at === 'duckhunt'; drawHUD(); drawBtn(false); renderer.domElement.style.cursor = at && !renderer.xr.isPresenting ? 'crosshair' : '';
+  // dog
+  if (dog.ph !== 'hidden') { dog.t += dt; const y = dog.ph === 'up' ? Math.min(.52, -1.0 + dog.t * 4.2) : dog.ph === 'stay' ? .52 : .52 - Math.min(1.6, dog.t * 4.2);
+    garry.grp.position.y = y; if (dog.ph === 'up' && dog.t > .38) { dog.ph = 'stay'; dog.t = 0; } else if (dog.ph === 'stay' && dog.t > 1.5) { dog.ph = 'down'; dog.t = 0; } else if (dog.ph === 'down' && garry.grp.position.y < -1.0) { dog.ph = 'hidden'; garry.grp.visible = false; }
+    garry.tilt = dog.laugh ? Math.sin(t * 34) * .12 : Math.sin(t * 9) * .05; garry.mesh.rotation.z = garry.tilt; garry.mesh.position.y = garry.h / 2; if (dog.ph === 'stay') garry.grp.position.y = .52 + (dog.laugh ? Math.abs(Math.sin(t * 20)) * .05 : 0); }
+  // feathers
+  for (const f of FEATH) if (f.life > 0) { f.life -= dt; f.v.y -= dt * 2.8; f.v.x *= .98; f.m.position.addScaledVector(f.v, dt); f.m.rotation.x += f.spin * dt; f.m.rotation.z += f.spin * dt * .6; f.m.material.opacity = clamp(f.life * 1.4, 0, 1); if (f.life <= 0) f.m.visible = false; }
+  // state machine
+  if (D.on || D.ph === 'over') {
+    if (D.ph === 'banner') { D.t -= dt; if (D.t <= 0) spawnWave(); }
+    else if (D.ph === 'fly') { const live = updateDucks(dt); if (!D.ducks.some(d => d.state === 'hit' || d.state === 'fall' || d.state === 'fly' || (d.state === 'away' && d.m.visible))) endWave(); void live; }
+    else if (D.ph === 'dog') { updateDucks(dt); D.t -= dt; if (D.t <= 0) { if (D.wave * D.per >= 10) endRound(); else spawnWave(); } }
+    else if (D.ph === 'cleared') { D.t -= dt; if (D.t <= 0) { D.round++; startRound(); } }
+  }
+  if (D.ph === 'fly' || D.ph === 'dog') D.ducks.forEach(d => { if (d.state === 'gone') d.m.visible = false; });
+  // ---- the gun ----
+  const vr = renderer.xr.isPresenting; GUN.visible = at;
+  if (!at) { tracer.material.opacity = 0; spark.material.opacity = 0; dot.visible = false; return; }
+  if (vr) {
+    const H = gunHand && gunHand.src ? gunHand : (HANDS.find(h => h.src && h.src.handedness === 'right' && !h.isHand) || HANDS.find(h => h.src && !h.isHand)); if (!H) { GUN.visible = false; return; }
+    const [o, d] = handRay(H); const base = handPos(H); H.ctl.getWorldQuaternion(_q);
+    const O = HANDS.find(h => h !== H && h.src), opos = O ? handPos(O) : null, mid = _p.copy(base).addScaledVector(d, .14);
+    twoHand = !!(opos && opos.distanceTo(mid) < .2 && opos.distanceTo(base) > .1);
+    _v.copy(d); if (twoHand) _v.lerp(_v2.subVectors(opos, base).normalize(), .65).normalize();
+    aim.lerp(_v, 1 - Math.exp(-dt * (twoHand ? 16 : 45))).normalize(); // a little smoothing, more when you steady it with two hands
+    GUN.position.copy(base); _q2.setFromUnitVectors(d, aim); GUN.quaternion.copy(_q2).multiply(_q); gun.position.set(0, 0, .02); if (D.on) HANDS.forEach(h => { h.line.visible = false; });
+  } else {
+    twoHand = false; caster.setFromCamera(mouse, camera); const tgt = caster.ray.origin.clone().addScaledVector(caster.ray.direction, 16);
+    camera.updateMatrixWorld(); _p.set(.24, -.29, -.62).applyMatrix4(camera.matrixWorld); GUN.position.copy(_p); aim.subVectors(tgt, _p).normalize(); GUN.quaternion.setFromUnitVectors(FWD, aim); gun.position.set(0, 0, 0);
+    GUN.scale.setScalar(.95);
+  }
+  if (vr) GUN.scale.setScalar(1);
+  // recoil spring: kicks back and up, then settles
+  recoilV += (-recoil * 420 - recoilV * 22) * dt; recoil += recoilV * dt; recoil = clamp(recoil, -.2, .4); gun.position.z += recoil * .25; gun.rotation.x = recoil * 2.2;
+  trigT = Math.max(0, trigT - dt); gun.userData.trig.rotation.x = .3 - (trigT > 0 ? .55 : 0);
+  flashT -= dt; gun.userData.flash.visible = flashT > 0; if (flashT > 0) gun.userData.flash.rotation.z = Math.random() * 6;
+  GUN.updateMatrixWorld(true); _v.set(0, .024, -.31).applyMatrix4(gun.matrixWorld); muzzleW.copy(_v);
+  // tracer and impact spark
+  if (tracerT > 0 && tracer.userData.to) { tracerT -= dt; const pos = tracer.geometry.attributes.position; pos.setXYZ(0, muzzleW.x, muzzleW.y, muzzleW.z); pos.setXYZ(1, tracer.userData.to.x, tracer.userData.to.y, tracer.userData.to.z); pos.needsUpdate = true; tracer.material.opacity = clamp(tracerT / .08, 0, 1) * .7; } else tracer.material.opacity = 0;
+  if (sparkT > 0) { sparkT -= dt; spark.material.opacity = clamp(sparkT / .2, 0, 1); spark.lookAt(camW); spark.scale.multiplyScalar(1 + dt * 5); } else spark.material.opacity = 0;
+  // a small red sight dot where you are pointing (long-range aim on a headset is hard without it)
+  if (D.on) { const [o, d] = rayFor(); _v.copy(o).addScaledVector(d, 10); dot.position.copy(_v); dot.scale.setScalar(renderer.xr.isPresenting ? .13 : .1); dot.lookAt(camW); dot.visible = true; } else dot.visible = false;
+});
+KEYS.push(() => {}); void WORLD; void UI;
+// the NOTES say what this is; keep a handle for testing
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { DUCK: { D, startGame, fire, mouse, dog, hitDuck, SND, GUN, aim } });
