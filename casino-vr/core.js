@@ -72,6 +72,9 @@ export function hush(on) { hushed = on; if (!on) return; VQ.length = 0; if (spea
 export function say(id, who, text, opt = {}) { if (hushed || opt.ifQuiet && (speaking || VQ.length)) return; if (opt.now) VQ.length = 0; VQ.push({ id, who, text, opt }); }
 export const isQuiet = () => !speaking && !VQ.length;
 export function playClip(id, gain = 1) { getBuf(id).then(b => { if (!b || !AC) return; const s = AC.createBufferSource(); s.buffer = b; const g = AC.createGain(); g.gain.value = gain; s.connect(g); g.connect(voiceBus); s.start(); }); }
+// play sound bytes (a chat reply from the relay) through the game's own audio, which the headset has already unlocked
+export function playBytes(bytes, onEnd) { const ac = audio(); if (!ac) return Promise.resolve(null);
+  return new Promise(res => ac.decodeAudioData(bytes, res, () => res(null))).then(b => { if (!b) return null; const s = ac.createBufferSource(); s.buffer = b; const g = ac.createGain(); g.gain.value = 1.1; s.connect(g); g.connect(voiceBus); s.onended = onEnd; s.start(); return s; }); }
 function voiceTick(dt) {
   if (captionT > 0) { captionT -= dt; if (captionT <= 0) { caption = ''; UI.dirty = true; } }
   const now = AC ? AC.currentTime : performance.now() / 1000;

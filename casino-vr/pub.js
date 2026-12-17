@@ -1,12 +1,13 @@
 // The Wookiee & Whistle: a cosy English pub. Throw real darts against the landlord (best of five rounds, three darts each) and have a natter
 // with him at the bar. VR: pick a dart off the stand (trigger or grip), throw it like a dart. Flat screen: aim with the mouse, click to throw.
-import { THREE, rnd, pick, clamp, say, sfx, PICK, GRABS, station, area, door, onFrame, renderer, camera, camW, pulse, HANDS, handRay, pop, addChips, toast, UI, mkCanvas, canvasTex, rr, MAT, box, VRS, saveVR, KEYS, RIG, SANS, goStation, scene, audio, confetti, me, CNAME } from './core.js';
+import { THREE, rnd, pick, clamp, say, sfx, PICK, GRABS, station, area, door, onFrame, renderer, camera, camW, pulse, HANDS, handRay, pop, addChips, toast, UI, mkCanvas, canvasTex, rr, MAT, box, VRS, saveVR, KEYS, RIG, SANS, goStation, scene, audio, confetti, me, CNAME, isQuiet } from './core.js';
 import { makeBoard, BOARDS } from './craps.js';
 import { M, sph, cyl, cone, eye } from './cantina.js';
 import * as TALK from './talk.js';
 import { makeVoice } from './tts.js';
 import { converse } from './converse.js';
 import { LEVELS } from './quizq.js';
+import { CLIPS } from './pubclips.js';
 import { wallTex, floorTex, ceilTex, beamTex, barTex, brickTex, flagTex, signTex, boardTex, ORDER } from './pubart.js';
 
 export const AX = -300, AZ = 300;
@@ -91,7 +92,10 @@ const SND = {
   ding() { [880, 1320].forEach((f, i) => tone(f, .5, 'sine', .18, i * .03)); }, cheer() { noise(.9, .18, 0, 700, 3500); [392, 494, 587, 784].forEach((f, i) => tone(f, .18, 'triangle', .15, i * .09)); }, groan() { tone(196, .5, 'sawtooth', .1, 0, -60); tone(165, .5, 'sawtooth', .08, .25, -50); },
   win() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .22, 'triangle', .16, i * .1)); }, lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, .3, 'sawtooth', .09, i * .24, -20)); },
 };
-const L = (id, text, opt = { now: true }) => say(id, 'Landlord', text, opt);
+// a line with a recording plays it; anything else (AI chat replies) is spoken by the relay or the browser
+const clipId = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193) >>> 0; return h.toString(16).padStart(8, '0'); };
+function L(text, opt = { now: true }) { if (opt.ifQuiet && !isQuiet()) return; CONV.interrupt(); hv.stop(); const id = clipId(text); say('pl_' + id, 'Landlord', text, opt); if (!CLIPS.has(id)) hv.speak(text); }
+const talking = () => hv.busy() || !isQuiet();
 
 // ---------------- the chalkboard ----------------
 const [cc, cg] = mkCanvas(1024, 640), chalkT = canvasTex(cc);
@@ -123,7 +127,7 @@ function land(d, hx, hy) { const dx = hx - 0, dy = hy - BY, inBoard = Math.hypot
 function resolved(d, s) { d.pts = s.pts; callout(d, s); if (s.pts > 0) hitFlash(s); if (d.who === 'you') { D.you += s.pts; D.rY += s.pts; D.dartsY.push(s); } else { D.him += s.pts; D.rH += s.pts; D.dartsH.push(s); } D.last = (d.who === 'you' ? 'You: ' : 'Landlord: ') + s.txt + (s.pts ? ' (' + s.pts + ')' : ''); D.resolving--; D.t = Math.max(D.t, .5); }
 function callout(d, s) { const x = d.g.position.x, y = (d.g.position.y || BY) + .3;
   if (s.pts > 0) pop(T, s.pts >= 40 || s.bull === 2 ? s.txt.toUpperCase() + ' ' + s.pts : s.txt + ' · ' + s.pts, clamp(x, -.8, .8), clamp(y, 1.2, 2.5), BZ + .35, 1.2, 1.5, s.pts >= 40 ? '#ffe45c' : '#fff'); else pop(T, s.txt, clamp(x, -.8, .8), clamp(y, 1.2, 2.4), BZ + .35, 1.1, 1.3, '#ff8a8a');
-  if (s.bull === 2) { SND.ding(); SND.cheer(); L('pub_bull', pick(['Bullseye! Get you!', 'Right in the middle!']), { now: true }); } else if (s.pts >= 40) { SND.ding(); } else if (s.pts === 0) { if (s.txt === 'In the wall') L('pub_wall' + (Math.random() < .5 ? 0 : 1), pick(['Oi! Mind me wallpaper!', 'That one is going on your tab.']), { ifQuiet: true }); } }
+  if (s.bull === 2) { SND.ding(); SND.cheer(); L(pick(['Bullseye! Get you!', 'Right in the middle!']), { now: true }); } else if (s.pts >= 40) { SND.ding(); } else if (s.pts === 0) { if (s.txt === 'In the wall') L(pick(['Oi! Mind me wallpaper!', 'That one is going on your tab.']), { ifQuiet: true }); } }
 
 // the wedge you hit lights up for a moment
 const FLASH = [];
@@ -139,15 +143,15 @@ function clearBoard() { for (const d of [...DARTS.you, ...DARTS.him]) { d.st = '
 function afterYou() { D.ys.push(D.rY); const t3 = D.rY; const ds = D.dartsY.slice(); D.stT += ds.filter(s => s.m === 3).length; D.stB += ds.filter(s => s.bull === 2).length; D.stBest = Math.max(D.stBest, t3);
   const nt = s => s.m === 3 ? 'T' + s.n : s.m === 2 ? 'D' + s.n : s.bull ? (s.bull === 2 ? 'Bull' : '25') : String(s.pts); D.last = `Round ${D.round}: ${t3}  (${ds.map(nt).join(' ')})`;
   const key = s => s.n || (s.bull ? 'B' + s.bull : 0); if (ds.length === 3 && key(ds[0]) && ds.every(s => key(s) === key(ds[0]))) { addChips(15); toast('HAT TRICK! Three in the same spot  +15 chips', 4); SND.cheer(); } else if (t3 >= 100 && t3 < 180) { addChips(5); toast('TON! ' + t3 + '  +5 chips', 3); }
-  clearBoard(); D.turn = 'him'; D.phase = 'wait'; D.t = 1.1; D.rH = 0; D.dartsH = []; D.hn = 0; L('pub_you' + Math.floor(Math.random() * 3), t3 >= 100 ? pick(['Blimey, ' + t3 + '! Not bad at all.']) : t3 >= 45 ? pick(['Decent round, that.', 'Not bad. Not bad at all.']) : pick(['Hmm. Have you had a go before?', 'Ooh, unlucky.', 'Well, you did hit the pub.']), { now: true }); if (t3 === 180) { SND.cheer(); confetti(T.localToWorld(new THREE.Vector3(0, 2.2, BZ + .5)), 160); toast('ONE HUNDRED AND EIGHTY!', 4); } }
+  clearBoard(); D.turn = 'him'; D.phase = 'wait'; D.t = 1.1; D.rH = 0; D.dartsH = []; D.hn = 0; L(t3 >= 100 ? 'Blimey! Not bad at all.' : t3 >= 45 ? pick(['Decent round, that.', 'Not bad. Not bad at all.']) : pick(['Hmm. Have you had a go before?', 'Ooh, unlucky.', 'Well, you did hit the pub.']), { now: true }); if (t3 === 180) { SND.cheer(); confetti(T.localToWorld(new THREE.Vector3(0, 2.2, BZ + .5)), 160); toast('ONE HUNDRED AND EIGHTY!', 4); } }
 function landlordThrow() { const lead = D.you - D.him, sig = (.05 + D.round * .01) * (lead > 40 ? .78 : lead < -40 ? 1.2 : 1), tx = rnd(-.02, .02), ty = BY + rnd(-.03, .1); const dart = DARTS.him[D.hn++], from = new THREE.Vector3(.95 + rnd(-.04, .04), 1.52, .9);
   const aimx = tx + (Math.random() + Math.random() + Math.random() - 1.5) * sig * 1.6, aimy = ty + (Math.random() + Math.random() + Math.random() - 1.5) * sig * 1.6; D.resolving++; launch(dart, from, solve(from, aimx, aimy, 7.6), 'him'); }
-function afterHim() { D.hs.push(D.rH); clearBoard(); const y = D.rY, h = D.rH; L('pub_r' + Math.floor(Math.random() * 3), h > y ? pick(["Ha! That's how it's done!", 'Another pint for me, I think.']) : h < y ? pick(["Beginner's luck.", 'You are on form tonight.']) : 'All square, that round.', { now: true });
+function afterHim() { D.hs.push(D.rH); clearBoard(); const y = D.rY, h = D.rH; L(h > y ? pick(["Ha! That's how it's done!", 'Another pint for me, I think.']) : h < y ? pick(["Beginner's luck.", 'You are on form tonight.']) : 'All square, that round.', { now: true });
   D.round++; if (D.round > 5) return finish(); D.turn = 'you'; D.left = 3; D.rY = 0; D.dartsY = []; D.phase = 'throw'; refill(); }
 function finish() { D.turn = 'over'; D.phase = 'over'; D.left = 3; refill0(); const win = D.you > D.him, draw = D.you === D.him; const chips = Math.max(10, Math.floor(D.you / 3)) + (win ? 120 : 0); addChips(chips);
   if (D.you > D.best) { D.best = D.you; VRS.dartBest = D.best; saveVR(); }
   D.banner = win ? `YOU WIN ${D.you}–${D.him}!` : draw ? `A DRAW ${D.you}–${D.him}!` : `LANDLORD WINS ${D.him}–${D.you}`; D.last = `+${chips} Freak Chips · grab a dart to play again`;
-  if (win) { SND.win(); confetti(T.localToWorld(new THREE.Vector3(0, 2.2, BZ + .6)), 180); L('pub_win', pick(['Fair play. The next round is on me. Pretend, mind.', 'You beat me! Do not tell the regulars.']), { now: true }); } else { SND.lose(); L('pub_lose', pick(['Better luck next time, love.', 'Years of practice, that. Have another go.']), { now: true }); }
+  if (win) { SND.win(); confetti(T.localToWorld(new THREE.Vector3(0, 2.2, BZ + .6)), 180); L(pick(['Fair play. The next round is on me. Pretend, mind.', 'You beat me! Do not tell the regulars.']), { now: true }); } else { SND.lose(); L(pick(['Better luck next time, love.', 'Years of practice, that. Have another go.']), { now: true }); }
   toast(D.banner + ` · +${chips} chips`, 5); setTimeout(() => toast(`Best round ${D.stBest} · Trebles ${D.stT} · Bulls ${D.stB}`, 5), 1800); }
 function onThrow() { D.left--; D.resolving++; stand.forEach((s, i) => { s.visible = i < D.left; }); }
 
@@ -203,8 +207,8 @@ const hv = makeVoice({ kind: 'male', pitch: .9, rate: 1, npc: 'landlord' }); let
 const say2 = m => { msg = m; UI.dirty = true; };
 BOARDS.push(makeBoard(BG, -1.05, 1.7, .05, .5, 'THE WOOKIEE & WHISTLE', () => ({ right: 'Pretend pints', sub: TALK.hasCode() ? 'Have a natter' : 'Family code needed', subR: 'darts by the fire', msg })));
 const QUIPS = ['Welcome to the Wookiee and Whistle! What can I get you?', "Mind the dog hair. It's a pub, it comes with the place.", "Fancy a game of darts? I'll go easy on you. Probably.", 'Proper pint, that. Well, pretend proper.'];
-const lhit = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.9, .6), new THREE.MeshBasicMaterial({ visible: false })); lhit.position.set(0, .95, 0); LL.add(lhit); PICK.push(lhit); lhit.userData.click = () => { CONV.interrupt(); hv.stop(); lt = 2; say('pub_q' + Math.floor(Math.random() * 4), 'Landlord', pick(QUIPS), { now: true }); sfx('click'); };
-async function chat(text) { if (busy) return; if (qVoice(text)) return; CONV.interrupt(); busy = true; say2('You: ' + text); const r = await TALK.ask(CNAME[me()], text, 'landlord'); busy = false; if (RIG.at !== 'publandlord') return; if (r.error) { say2(r.error); return; } say2('Landlord: ' + r.reply.slice(0, 60) + (r.reply.length > 60 ? '...' : '')); lt = 2.5 + r.reply.length * .04; say('pub_ai', 'Landlord', r.reply, { now: true }); hv.speak(r.reply); }
+const lhit = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.9, .6), new THREE.MeshBasicMaterial({ visible: false })); lhit.position.set(0, .95, 0); LL.add(lhit); PICK.push(lhit); lhit.userData.click = () => { CONV.interrupt(); hv.stop(); lt = 2; L(pick(QUIPS)); sfx('click'); };
+async function chat(text) { if (busy) return; if (qVoice(text)) return; CONV.interrupt(); busy = true; say2('You: ' + text); const r = await TALK.ask(CNAME[me()], text, 'landlord'); busy = false; if (RIG.at !== 'publandlord') return; if (r.error) { say2(r.error); return; } say2('Landlord: ' + r.reply.slice(0, 60) + (r.reply.length > 60 ? '...' : '')); lt = 2.5 + r.reply.length * .04; L(r.reply); }
 const LABEL = { listening: '🎤 Listening... just talk', loading: '🎤 Getting ready...', thinking: '💭 Landlord is thinking...', wait: '💬 Landlord is talking...', paused: '🎤 Paused. Tap to talk', tap: '🎤 Tap, then just talk', off: '💬 Talk to the landlord', blocked: '🎤 Mic blocked', nomic: '🎤 No mic found', failed: '🎤 Voice not working' };
 const NOTE = { listening: "I'm listening. Just talk to the landlord.", loading: 'Getting the microphone ready...', thinking: 'Landlord is thinking...', paused: 'Paused. Tap the button to talk again.', tap: 'Tap the button once, then just talk.', blocked: 'The mic is blocked. Allow it for this site, then reload.', nomic: 'No microphone found.', failed: 'Voice is not working.' };
 const [tc, tg] = mkCanvas(1024, 200), talkT = canvasTex(tc); let talkLab = '';
@@ -215,9 +219,9 @@ talkBtn.userData.click = () => { if (!TALK.hasCode()) { say2('Type the family co
 const box2 = document.createElement('input'); box2.type = 'text'; box2.placeholder = 'Type to the landlord and press Enter'; box2.maxLength = 200; box2.autocomplete = 'off';
 Object.assign(box2.style, { position: 'fixed', left: '50%', bottom: '38px', transform: 'translateX(-50%)', width: 'min(560px,86vw)', font: '700 18px system-ui', padding: '10px 14px', borderRadius: '12px', border: '3px solid #ffd54a', background: '#12050bcc', color: '#fff', zIndex: 4, display: 'none' });
 box2.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && box2.value.trim()) { const v = box2.value.trim(); box2.value = ''; if (!TALK.hasCode()) { say2('Type the family code on the start page first, then reload.'); return; } chat(v); } }); box2.addEventListener('keyup', e => e.stopPropagation()); document.body.appendChild(box2);
-st2.onEnter = () => { hv.stop(); say2('Just talk to the landlord, touch the quiz board to start the pub quiz, or play darts.'); say('pub_hello', 'Landlord', 'Ay up me duck! Pull up a stool. Fancy the pub quiz on the board there, a game of darts, or just a natter?', { ifQuiet: true }); };
+st2.onEnter = () => { hv.stop(); say2('Just talk to the landlord, touch the quiz board to start the pub quiz, or play darts.'); L('Ay up me duck! Pull up a stool. Fancy the pub quiz on the board there, a game of darts, or just a natter?', { ifQuiet: true }); };
 st2.onLeave = () => hv.stop();
-st.onEnter = () => { say('pub_darts', 'Landlord', "Pick a dart off the stand and let's see what you've got. Best of five rounds!", { ifQuiet: true }); };
+st.onEnter = () => { L("Pick a dart off the stand and let's see what you've got. Best of five rounds!", { ifQuiet: true }); };
 
 
 // ---------------- the pub quiz (at the landlord's bar) ----------------
@@ -242,24 +246,24 @@ function drawQuiz() { const sig = [Q.state, Q.n, Q.pick, Q.right, Q.pts, Q.level
     if (Q.state === 'ask') { g.fillStyle = '#ffd54a'; g.fillRect(30, 614, 964 * Math.max(0, Q.t / 20), 14); } }
   if (Q.state === 'idle' || Q.state === 'over') { g.fillStyle = '#c4161c'; rr(g, 200, 400, 624, 100, 26); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `900 52px ${SANS}`; g.fillText(Q.state === 'over' ? 'NEXT: ' + LVNAME[Math.min(3, Q.level + 1)] + ' SET' : 'START THE QUIZ', 512, 452); }
   quizT.needsUpdate = true; }
-function qAsk() { Q.cur = LEVELS[Q.level - 1][Q.order[Q.n]]; Q.state = 'ask'; Q.t = 20; Q.pick = -1; Q.gone = -1; const t = `Question ${Q.n + 1}. ${Q.cur[0]} A, ${Q.cur[1][0]}. B, ${Q.cur[1][1]}. Or C, ${Q.cur[1][2]}?`; lt = 6; hv.speak(t); say('pub_qq', 'Landlord', t, { now: true }); }
+function qAsk() { Q.cur = LEVELS[Q.level - 1][Q.order[Q.n]]; Q.state = 'ask'; Q.t = 20; Q.pick = -1; Q.gone = -1; lt = 6; L(`${Q.cur[0]} A, ${Q.cur[1][0]}. B, ${Q.cur[1][1]}. Or C, ${Q.cur[1][2]}?`); }
 function qStart() { if (Q.state === 'ask' || Q.state === 'result') return; if (Q.state === 'over') Q.level = Math.min(3, Q.level + 1); else Q.level = 1; const bank = LEVELS[Q.level - 1], seen = seenOf(Q.level);
   let fresh = bank.map((_, i) => i).filter(i => !seen.includes(i)); if (fresh.length < 8) { seen.length = 0; fresh = bank.map((_, i) => i); } // rotate through every question before any repeats
   for (let i = fresh.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [fresh[i], fresh[j]] = [fresh[j], fresh[i]]; }
   Object.assign(Q, { order: fresh.slice(0, 8), n: 0, right: 0, pts: 0, msg: '', streak: 0, bestS: 0, ll: true, gone: -1 }); seen.push(...Q.order); saveVR(); CONV.interrupt(); qAsk(); }
 function qAnswer(i) { if (Q.state !== 'ask' || i === Q.gone) return false; Q.pick = i; Q.state = 'result'; Q.wait = 3.2; const ok = i === Q.cur[2]; if (ok) { Q.right++; Q.pts += 100 * Q.level; SND.ding(); addChips(15 * Q.level); Q.streak++; Q.bestS = Math.max(Q.bestS, Q.streak); const qb = (Q.t > 14 ? 50 : 0) + (Q.streak >= 3 ? 50 * (Q.streak - 2) : 0); if (qb) { Q.pts += qb; toast(`${Q.streak >= 3 ? Q.streak + ' IN A ROW  ' : ''}${Q.t > 14 ? 'QUICK  ' : ''}+${qb} pts`, 2.5); } if (Q.streak >= 3) addChips(5); } else { Q.streak = 0; SND.groan(); }
-  const line = ok ? pick(['Correct! Well done.', 'Spot on!', 'Right you are.']) : i < 0 ? 'Too slow! The answer was ' + Q.cur[1][Q.cur[2]] + '.' : pick(['Oh dear. The answer was ' + Q.cur[1][Q.cur[2]] + '.', 'Not quite. It was ' + Q.cur[1][Q.cur[2]] + '.']); lt = 3; hv.speak(line); say('pub_qa', 'Landlord', line, { now: true }); return true; }
+  const line = ok ? pick(['Correct! Well done.', 'Spot on!', 'Right you are.']) : i < 0 ? 'Too slow! The answer was ' + Q.cur[1][Q.cur[2]] + '.' : pick(['Oh dear. The answer was ' + Q.cur[1][Q.cur[2]] + '.', 'Not quite. It was ' + Q.cur[1][Q.cur[2]] + '.']); lt = 3; L(line); return true; }
 function qEnd() { Q.state = 'over'; const r = Q.right; if (r === 8) addChips(80 * Q.level); const bonus = r === 8 ? 400 * Q.level : 0; Q.pts += bonus; const high = Q.pts > (VRS.quizPts || 0); if (high) { VRS.quizPts = Q.pts; } saveVR();
   const nxt = Q.level < 3 ? 'Next set is harder!' : 'Hard sets keep coming. Beat your best!';
   Q.msg = (r === 8 ? `PERFECT 8 out of 8! +${80 * Q.level} chips. ` : `${r} out of 8. `) + `${Q.pts} points${high ? ' - NEW BEST!' : ''}. ${nxt}` + (Q.bestS >= 3 ? ` Best streak ${Q.bestS}.` : ''); if (r === 8) { SND.win(); confetti(BG.localToWorld(new THREE.Vector3(1.1, 2.2, .6)), 160); } else (r >= 4 ? SND.cheer : SND.lose)();
-  const line = r === 8 ? 'Eight out of eight! You should be on the telly.' : r >= 4 ? `${r} out of eight. A fine showing, that.` : `${r} out of eight. Have another go, love.`; lt = 3; hv.speak(line); say('pub_qend', 'Landlord', line, { now: true }); toast(`Quiz: ${Q.pts} points${high ? ' - new best!' : ''}`, 5); }
-function lifeline() { if (Q.state !== 'ask' || !Q.ll) return; Q.ll = false; const wrong = [0, 1, 2].filter(k => k !== Q.cur[2]); Q.gone = pick(wrong); SND.ding(); const t = 'Fifty-fifty. I have taken one wrong answer away.'; lt = 2; hv.speak(t); say('pub_5050', 'Landlord', t, { now: true }); }
+  const line = r === 8 ? 'Eight out of eight! You should be on the telly.' : r >= 4 ? `${r} out of eight. A fine showing, that.` : `${r} out of eight. Have another go, love.`; lt = 3; L(line); toast(`Quiz: ${Q.pts} points${high ? ' - new best!' : ''}`, 5); }
+function lifeline() { if (Q.state !== 'ask' || !Q.ll) return; Q.ll = false; const wrong = [0, 1, 2].filter(k => k !== Q.cur[2]); Q.gone = pick(wrong); SND.ding(); const t = 'Fifty-fifty. I have taken one wrong answer away.'; lt = 2; L(t); }
 function qClick(i) { if (Q.state === 'idle' || Q.state === 'over') { if (i === 3) { audio(); qStart(); } } else if (i === 3) lifeline(); else qAnswer(i); }
 qHits.forEach((h, i) => { h.visible = true; });
 function qVoice(text) { if (Q.state === 'idle' || Q.state === 'over') { if (/\b(start|begin|play)\b.*\bquiz\b|\bquiz\b/i.test(text)) { qStart(); return true; } return false; }
   if (Q.state !== 'ask') return true; const s = text.toLowerCase().replace(/[^a-z0-9 ]/g, ' '); let k = -1; if (/\b(a|ay|first|one)\b/.test(s)) k = 0; else if (/\b(b|bee|be|second|two)\b/.test(s)) k = 1; else if (/\b(c|see|sea|third|three)\b/.test(s)) k = 2;
   Q.cur[1].forEach((o, i) => { if (s.includes(o.toLowerCase().replace(/[^a-z0-9 ]/g, ''))) k = i; }); if (k >= 0) { say2('You: ' + text); qAnswer(k); return true; } say2("A, B or C?"); return true; }
-function quizFrame(dt) { drawQuiz(); if (Q.state === 'ask') { if (!hv.busy()) Q.t -= dt; if (Q.t <= 0) qAnswer(-1); } else if (Q.state === 'result') { Q.wait -= dt; if (Q.wait <= 0 && !hv.busy()) { Q.n++; if (Q.n >= 8) qEnd(); else qAsk(); } } }
+function quizFrame(dt) { drawQuiz(); if (Q.state === 'ask') { if (!talking()) Q.t -= dt; if (Q.t <= 0) qAnswer(-1); } else if (Q.state === 'result') { Q.wait -= dt; if (Q.wait <= 0 && !talking()) { Q.n++; if (Q.n >= 8) qEnd(); else qAsk(); } } }
 
 // ---------------- per frame ----------------
 const _p = new THREE.Vector3(); let prevM = new THREE.Vector2();

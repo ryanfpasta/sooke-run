@@ -25,12 +25,16 @@ export async function ask(who, text, npc = 'bartender') {
 }
 
 // the character's spoken voice, made by the relay (a mp3). Returns null when the relay has no voice, and the page then uses the browser's own voice.
-let noVoice = false;
+// why: the reason, shown on screen if there is no browser voice either.
+let noVoice = false; export let why = '';
 export async function speech(text, npc = 'bartender') {
   if (noVoice) return null;
   try {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: getCode(), speak: true, npc, text }), signal: AbortSignal.timeout(15000) });
-    if (!r.ok) { if (r.status === 501 || r.status === 502) noVoice = true; return null; }
-    return await r.blob();
-  } catch (e) { return null; }
+    const send = () => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: getCode(), speak: true, npc, text }), signal: AbortSignal.timeout(9000) });
+    let r = await send().catch(() => null); if (!r || r.status === 502 || r.status === 429) r = await send(); // one retry for a dropped or busy call
+    if (!r.ok) { if (r.status === 501) noVoice = true;
+      why = r.status === 501 ? 'the relay needs a Workers AI binding named AI' : r.status === 400 ? 'the relay is the old version, without voices' : r.status === 401 ? 'the family code was refused' : r.status === 502 ? 'the relay could not make the voice' : 'relay error ' + r.status;
+      return null; }
+    why = ''; return await r.blob();
+  } catch (e) { why = 'the relay did not answer'; return null; }
 }
