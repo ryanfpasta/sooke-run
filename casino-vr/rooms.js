@@ -12,6 +12,7 @@ import './cantina.js';
 import { duckDoorPic } from './duckhunt.js';
 import { pubDoorPic } from './pub.js';
 import './pool.js';
+import './jukebox.js';
 import { blasterDoorPic } from './shoot.js';
 
 const londonPic = (() => { const [c, g] = mkCanvas(512, 860); const gr = g.createLinearGradient(0, 0, 0, 860); gr.addColorStop(0, '#1b1f4a'); gr.addColorStop(1, '#ff7f9f'); g.fillStyle = gr; g.fillRect(0, 0, 512, 860);

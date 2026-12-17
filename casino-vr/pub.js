@@ -10,7 +10,7 @@ import { LEVELS } from './quizq.js';
 import { wallTex, floorTex, ceilTex, beamTex, barTex, brickTex, flagTex, signTex, boardTex, ORDER } from './pubart.js';
 
 export const AX = -300, AZ = 300;
-const A = area('pub', AX, AZ, { r: 7, floorR: 6.5, bg: '#1a0f08', fog: [14, 30], floorMat: new THREE.MeshLambertMaterial({ map: floorTex, color: '#d8c6b0' }), music: 'vo/music_sockhop.mp3', musMul: .5, noDogs: false });
+export const A = area('pub', AX, AZ, { r: 7, floorR: 6.5, bg: '#1a0f08', fog: [14, 30], floorMat: new THREE.MeshLambertMaterial({ map: floorTex, color: '#d8c6b0' }), music: 'vo/music_sockhop.mp3', musMul: .5, noDogs: false });
 const G = A.grp; if (A.floor) { const i = PICK.indexOf(A.floor); if (i >= 0) PICK.splice(i, 1); }
 export { pubDoorPic } from './pubart.js';
 
