@@ -12,7 +12,7 @@ const L1 = {
     const hp = c(12, 2); const han = E.spawnHan(hp.x, hp.z - .5); han.free = false; han.yaw = 0; han.h.play('Idle_Talking_Loop');
     E.lockDoor('2'); E.lockDoor('4', true); E.lockDoor('6');
     const p = c(11, 4, 0, -1.45);
-    E.addPanel(p.x, p.z, 0, () => { E.unlock('2'); han.free = true; han.x = hp.x; han.z = hp.z + .6; han.h.play('Pistol_Idle_Loop'); E.say('han', 'About time! I was starting to like the decor. Let\'s go, kid.', 4200); E.objective('Find the keycard in the guard room.'); E.checkpoint(c(12, 5).x, c(12, 5).z); }, 1.25);
+    E.addPanel(p.x, p.z, 0, () => { E.unlock('2'); han.free = true; han.x = hp.x; han.z = hp.z + .6; han.h.play('Pistol_Idle_Loop'); E.say('han', 'About time! I was starting to like the decor. Let\'s go, kid.', 4200); E.objective('Find the keys to family in the guard room.'); E.checkpoint(c(12, 5).x, c(12, 5).z); }, 1.25);
     E.say('han', 'Hey! Over here! Shoot that panel by my door!', 4200);
     // first contact
     const a = c(14, 5, 0, 0); E.spawn('trooper', a.x, a.z - 3, { yaw: -Math.PI / 2 }); E.spawn('trooper', a.x, a.z + 3, { yaw: -Math.PI / 2, patrol: [[a.x - 2, a.z + 3], [a.x - 8, a.z + 3]] });
@@ -99,8 +99,8 @@ const L3 = {
     for (const [i, j] of [[6.2, 1.8], [6.2, 8.2], [16.2, 1.8], [16.2, 8.2]]) { E.addPickup('health', gx(i), gz(j)); }
     E.spawn('trooper', gx(10.5), gz(2.6), { variant: 'ember', rifle: true, yaw: -Math.PI / 2 }); E.spawn('trooper', gx(10.5), gz(7.4), { variant: 'ember', rifle: true, yaw: -Math.PI / 2 });
     const boss = E.boss({ x: gx(16.4), z: gz(5), yaw: -Math.PI / 2, hp: 820, name: 'DARTH SANCHEZ', onPhase3: () => { for (const [i, j] of [[6.6, 2.4], [6.6, 7.6]]) E.spawn('trooper', gx(i), gz(j), { idle: false, variant: 'ember', rifle: true }); E.spawn('trooper', gx(8), gz(5), { idle: false, variant: 'acolyte' }); E.say('han', 'His elite guard! Ember Guard and an Acolyte!', 3600); E.spawn('drone', gx(7), gz(5), { idle: false, y: 2.5 }); },
-      deathLine: 'You have... the Force... in you. Tell my cat... I was always a softie.', onDeath: () => { E.objective(''); E.say('han', 'He is down! That is the whole movie done, kid. Not bad for a stowaway.', 6000); setTimeout(() => E.complete(), 8500); } });
-    E.addTrigger(gx(5.8), gz(5), 2.4, () => { E.lockDoor('1'); E.checkpoint(gx(6), gz(5)); E.objective('Defeat Darth Sanchez.'); boss.speak('So. The prisoner escaped, and brought a friend. How... amusing.', 4800); setTimeout(() => { boss.activate(); boss.speak('I have waited a long time for this duel.', 3800); E.hint('PARRY HIS SWING, THEN STRIKE. HE REFLECTS BOLTS WHILE GUARDING.', 6); }, 4800); setTimeout(() => E.say('han', 'Watch his blade. Block the swing and he is wide open!', 4200), 9500); });
+      deathLine: 'Stef...? Is that you?', onDeath: () => { E.objective(''); E.movie.finale(); setTimeout(() => E.complete(), 13000); } });
+    E.addTrigger(gx(5.8), gz(5), 2.4, () => { E.lockDoor('1'); E.checkpoint(gx(6), gz(5)); E.objective('Defeat Darth Sanchez.'); E.movie.bossStart(); E.say('sith', 'Right! Have you seen my latest AI project? It rules!', 4800); setTimeout(() => { boss.activate(); boss.speak('I have waited a long time for this duel.', 3800); E.hint('PARRY HIS SWING, THEN STRIKE. HE REFLECTS BOLTS WHILE GUARDING.', 6); }, 4800); setTimeout(() => E.say('han', 'Watch his blade. Block the swing and he is wide open!', 4200), 9500); });
   }
 };
 export const LEVELS = [L1, L2, L3];
