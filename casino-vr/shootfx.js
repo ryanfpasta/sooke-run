@@ -1,22 +1,25 @@
 // Effects for the shoot-up game: blaster bolts, sparks, smoke, scorch marks, light flashes and spatial sound. Everything is pooled (no allocation in the loop).
 import { THREE, audio, AC, camera, renderer, isQuiet } from './core.js';
+import { renderShot } from './blastersfx.js';
 
 const V = new THREE.Vector3(), V2 = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, -1);
 export const COL = { player: 0x58ff8a, han: 0x62b4ff, enemy: 0xff3b2e, sith: 0xff1a1a };
 
-// ---------------- bolts: instanced glowing rods, one pair of draw calls per colour ----------------
+// ---------------- bolts: instanced tapered tracers with a soft glow, one pair of draw calls per colour ----------------
 const NB = 40;
 export function makeBolts(parent) {
-  const core = new THREE.CylinderGeometry(.012, .012, 1, 6, 1, true).rotateX(Math.PI / 2), glow = new THREE.CylinderGeometry(.045, .045, 1, 8, 1, true).rotateX(Math.PI / 2);
-  const sets = {}; const all = []; const WID = { enemy: 2.6, sith: 2.6 };
-  for (const k in COL) { const c = new THREE.InstancedMesh(core, new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), NB), g = new THREE.InstancedMesh(glow, new THREE.MeshBasicMaterial({ color: COL[k], transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), NB);
+  // rotated so the head is at -z and the tail at +z; both taper toward the tail, and the glow also fades out there
+  const core = new THREE.CylinderGeometry(.002, .01, 1, 6, 1, true).rotateX(Math.PI / 2), glow = new THREE.CylinderGeometry(.008, .038, 1, 8, 4, true).rotateX(Math.PI / 2);
+  const P = glow.attributes.position, shade = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) shade.fill(Math.pow(Math.max(0, .5 - P.getZ(i)), 1.4), i * 3, i * 3 + 3); glow.setAttribute('color', new THREE.BufferAttribute(shade, 3));
+  const sets = {}; const all = []; const WID = { enemy: 1.5, sith: 1.5 };
+  for (const k in COL) { const c = new THREE.InstancedMesh(core, new THREE.MeshBasicMaterial({ color: new THREE.Color(COL[k]).lerp(new THREE.Color(0xffffff), .7), fog: false }), NB), g = new THREE.InstancedMesh(glow, new THREE.MeshBasicMaterial({ color: COL[k], vertexColors: true, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), NB);
     c.frustumCulled = g.frustumCulled = false; c.count = g.count = 0; parent.add(c, g); sets[k] = { c, g, list: [], w: WID[k] || 1 }; }
   const api = {
     list: all,
     fire(kind, from, dir, speed, dmg, opt = {}) { const s = sets[kind] || sets.enemy; if (s.list.length >= NB) return null; const b = { kind, p: from.clone(), d: dir.clone().normalize(), v: speed, dmg, life: opt.life || 2.2, len: opt.len || .9, owner: opt.owner || null, set: s, dead: false, deflectable: opt.deflectable !== false }; s.list.push(b); all.push(b); return b; },
     kill(b) { b.dead = true; },
     update(dt) { for (const k in sets) { const s = sets[k]; for (let i = s.list.length - 1; i >= 0; i--) { const b = s.list[i]; b.life -= dt; if (b.life <= 0) b.dead = true; if (b.dead) { s.list.splice(i, 1); const j = all.indexOf(b); if (j >= 0) all.splice(j, 1); } }
-        let n = 0; for (const b of s.list) { Q.setFromUnitVectors(FWD, b.d); V.copy(b.p).addScaledVector(b.d, -b.len * .5); M.compose(V, Q, V2.set(s.w, s.w, b.len)); s.c.setMatrixAt(n, M); M.compose(V, Q, V2.set(s.w * 1.3, s.w * 1.3, b.len)); s.g.setMatrixAt(n, M); n++; }
+        let n = 0; for (const b of s.list) { Q.setFromUnitVectors(FWD, b.d); V.copy(b.p).addScaledVector(b.d, -b.len * .5); M.compose(V, Q, V2.set(s.w, s.w, b.len)); s.c.setMatrixAt(n, M); M.compose(V, Q, V2.set(s.w, s.w, b.len)); s.g.setMatrixAt(n, M); n++; }
         s.c.count = s.g.count = n; s.c.instanceMatrix.needsUpdate = s.g.instanceMatrix.needsUpdate = true; } }
   };
   return api;
@@ -56,9 +59,13 @@ function out(pos) { if (!pos) return AC.destination; const p = AC.createPanner()
 function tone(dst, f, d, type = 'sine', gain = .2, when = 0, slide = 0) { const t = AC.currentTime + when, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(25, f + slide), t + d); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(dst); o.start(t); o.stop(t + d + .03); }
 let NBUF = null; function noiseBuf() { if (NBUF) return NBUF; NBUF = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const a = NBUF.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; return NBUF; }
 function noise(dst, d, gain = .2, when = 0, hp = 500, lp = 0, sweep = 0) { const t = AC.currentTime + when, s = AC.createBufferSource(); s.buffer = noiseBuf(); s.loop = true; const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; s.connect(f); let n = f; if (lp) { const l = AC.createBiquadFilter(); l.type = 'lowpass'; l.frequency.setValueAtTime(lp, t); if (sweep) l.frequency.exponentialRampToValueAtTime(Math.max(80, lp + sweep), t + d); n.connect(l); n = l; } const g = AC.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); n.connect(g); g.connect(dst); s.start(t, Math.random()); s.stop(t + d + .03); }
+// three takes of each shot, rendered once
+const KIND = { player: 'player', han: 'han' }, SHOTS = {};
+function shotSet(kind) { return SHOTS[kind] || (SHOTS[kind] = [1, 2, 3].map(seed => { const a = renderShot(kind, AC.sampleRate, seed), b = AC.createBuffer(1, a.length, AC.sampleRate); b.getChannelData(0).set(a); return b; })); }
 export const SFX = {
   ready() { audio(); return !!AC; },
-  shot(pos, kind = 'player') { if (!this.ready()) return; const d = out(pos); if (kind === 'player') { tone(d, 1500, .13, 'sawtooth', .13, 0, -1250); tone(d, 620, .16, 'square', .08, 0, -480); noise(d, .08, .1, 0, 2500, 9000); } else if (kind === 'han') { tone(d, 1100, .16, 'sawtooth', .12, 0, -850); noise(d, .1, .08, 0, 1500, 6000); } else { tone(d, 900, .2, 'sawtooth', .1, 0, -650); tone(d, 300, .22, 'square', .06, 0, -150); noise(d, .06, .07, 0, 1200, 5000); } },
+  shot(pos, kind = 'player') { if (!this.ready()) return; const d = out(pos), src = AC.createBufferSource(), g = AC.createGain(), set = shotSet(KIND[kind] || 'enemy');
+    src.buffer = set[Math.floor(Math.random() * set.length)]; src.playbackRate.value = .95 + Math.random() * .1; g.gain.value = .65; src.connect(g); g.connect(d); src.start(); },
   hit(pos) { if (!this.ready()) return; const d = out(pos); noise(d, .09, .16, 0, 1500, 6000); tone(d, 230, .08, 'square', .09, 0, -110); },
   ricochet(pos) { if (!this.ready()) return; const d = out(pos); tone(d, 2400, .22, 'sine', .07, 0, -1700); noise(d, .08, .08, 0, 3000, 9000); },
   explode(pos, big = 1) { if (!this.ready()) return; const d = out(pos); noise(d, .9 * big, .55, 0, 40, 1400, -1100); tone(d, 90, .6 * big, 'sine', .5, 0, -60); noise(d, .25, .3, 0, 1000, 8000); },

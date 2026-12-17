@@ -11,7 +11,7 @@ import './kitchen.js';
 import './cantina.js';
 import { duckDoorPic } from './duckhunt.js';
 import { pubDoorPic } from './pub.js';
-import './pool.js';
+import './whack.js';
 import './jukebox.js';
 import { blasterDoorPic } from './shoot.js';
 

@@ -2,6 +2,7 @@
 // Legend: ' ' void | '.' floor | 'S' player start | digits '1'-'9' = sliding doors (open/closed at runtime) | any other letter = floor with a marker you can look up in level.marks
 import { THREE } from './core.js';
 import * as K from './shootkit.js';
+import { addGrime } from './shootgrime.js';
 
 export const CELL = 4, WALL_IN = 1.56, HEIGHT = 5;
 export const PIECES = ['WallAstra_Straight', 'WallAstra_Straight_Window', 'WallBand_Straight', 'TopSimple_Straight', 'TopCables_Straight', 'TopPlastic_Straight', 'Platform_Metal', 'Platform_Metal2', 'Platform_DarkPlates', 'Door_Frame_A', 'Door_Frame_Square', 'Door_Metal', 'Door_Simple',
@@ -51,14 +52,15 @@ export function build(rows, opt = {}) {
   for (let j = 0; j < L.h; j++) for (let i = 0; i < L.w; i++) { const c = L.cells[j][i]; if (!c.floor) continue; const g = roomOf(i, j), x = i * CELL, z = j * CELL;
     place(g, (i + j) % 3 === 0 ? 'Platform_Metal2' : 'Platform_Metal', x, 0, z); place(g, 'Platform_Metal', x, HEIGHT, z, 0, Math.PI); // floor and ceiling
     const nb = (di, dj) => (j + dj >= 0 && j + dj < L.h && i + di >= 0 && i + di < L.w) ? L.cells[j + dj][i + di].floor : false;
-    const wallAt = (ry, k) => { place(g, (i * 7 + j * 3 + k) % 5 === 0 ? 'WallAstra_Straight_Window' : (i * 5 + j + k) % 4 === 0 ? 'WallBand_Straight' : 'WallAstra_Straight', x, 0, z, ry); place(g, ['TopSimple_Straight', 'TopCables_Straight', 'TopPlastic_Straight'][(i + j + k) % 3], x, 0, z, ry); };
+    const wallAt = (ry, k) => { const wall = place(g, (i * 7 + j * 3 + k) % 5 === 0 ? 'WallAstra_Straight_Window' : (i * 5 + j + k) % 4 === 0 ? 'WallBand_Straight' : 'WallAstra_Straight', x, 0, z, ry); place(g, ['TopSimple_Straight', 'TopCables_Straight', 'TopPlastic_Straight'][(i + j + k) % 3], x, 0, z, ry);
+      if ((i * 3 + j + k) % 7) { const logos = []; wall.traverse(o => { if (o.isMesh && /Decal/.test(o.material.name)) logos.push(o); }); for (const o of logos) o.removeFromParent(); } }; // a logo here and there, not on every panel
     if (!nb(-1, 0)) wallAt(0, 0); if (!nb(1, 0)) wallAt(Math.PI, 1); if (!nb(0, -1)) wallAt(-Math.PI / 2, 2); if (!nb(0, 1)) wallAt(Math.PI / 2, 3);
     if (c.door) { /* the door frame and leaves are placed below */ } }
   // doors: a frame across the doorway and two sliding leaves
   for (const id in L.doors) { const d = L.doors[id], x = d.i * CELL, z = d.j * CELL; const horizontal = !(L.cells[d.j][d.i - 1] && L.cells[d.j][d.i - 1].floor && L.cells[d.j][d.i + 1] && L.cells[d.j][d.i + 1].floor); // door leaves block movement along x if neighbours are east-west
     const along = (L.cells[d.j][d.i - 1] && L.cells[d.j][d.i - 1].floor) || (L.cells[d.j][d.i + 1] && L.cells[d.j][d.i + 1].floor); const ry = along ? Math.PI / 2 : 0; const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; L.root.add(g); d.group = g; void horizontal;
     const fr = K.make('Door_Frame_A'); g.add(fr); const a = K.make('Door_Metal'), b = K.make('Door_Metal'); b.rotation.y = Math.PI; g.add(a, b); d.leaves = [a, b]; d.ry = ry; }
-  for (const g of rooms.values()) { L.root.add(K.mergeStatic(g)); }
+  for (const g of rooms.values()) { const merged = K.mergeStatic(g); addGrime(merged); L.root.add(merged); }
   return L;
 }
 export function updateDoors(L, dt) { for (const id in L.doors) { const d = L.doors[id]; d.open += (d.target - d.open) * Math.min(1, dt * 4); if (Math.abs(d.target - d.open) < .005) d.open = d.target; const s = d.open * 1.9; if (d.leaves) { d.leaves[0].position.x = -s; d.leaves[1].position.x = s; } } }

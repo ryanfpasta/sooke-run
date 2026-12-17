@@ -4,6 +4,7 @@ import { THREE } from './core.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import * as K from './shootkit.js';
+import { addArmour } from './trooperarmor.js';
 
 let BASE = null, CLIPS = {}, loading = null; const DRESSED = {};
 export function loadHumans() {
@@ -17,7 +18,7 @@ export const clipNames = () => Object.keys(CLIPS);
 const zoneOf = n => /head|neck/.test(n) ? 'head' : /hand|f_|thumb/.test(n) ? 'hand' : /forearm/.test(n) ? 'forearm' : /upper_arm|shoulder/.test(n) ? 'uarm' : /spine/.test(n) ? 'torso' : /hips|root/.test(n) ? 'hips' : /thigh/.test(n) ? 'thigh' : /shin/.test(n) ? 'shin' : /foot|toe/.test(n) ? 'foot' : 'torso';
 const SCHEMES = {
   han: { head: '#d6a07a', hand: '#d6a07a', forearm: '#ece7da', uarm: '#ece7da', torso: '#1c1c20', hips: '#222a40', thigh: '#26324e', shin: '#26324e', foot: '#181310', joints: null },
-  trooper: { head: '#e8e8ea', hand: '#17171a', forearm: '#e2e2e4', uarm: '#e6e6e8', torso: '#ececee', hips: '#e0e0e2', thigh: '#e2e2e4', shin: '#e6e6e8', foot: '#e8e8ea', joints: '#141418' },
+  trooper: { head: '#1b1c20', hand: '#121316', forearm: '#1d1e22', uarm: '#1d1e22', torso: '#1f2024', hips: '#1b1c20', thigh: '#1d1e22', shin: '#1b1c20', foot: '#121214', joints: '#0e0f12' },
   sith: { head: '#0c0c10', hand: '#0a0a0c', forearm: '#101014', uarm: '#101014', torso: '#0e0e12', hips: '#0e0e12', thigh: '#0e0e12', shin: '#0c0c10', foot: '#08080a', joints: '#08080a' },
   ember: { head: '#7a1218', hand: '#2a0a0c', forearm: '#8a1a20', uarm: '#8a1a20', torso: '#9a1c24', hips: '#6a1016', thigh: '#7a1218', shin: '#8a1a20', foot: '#2a0a0c', joints: '#1a0608' },
   hunter: { head: '#2e4a36', hand: '#1a1a1a', forearm: '#3a5a44', uarm: '#3a5a44', torso: '#46684e', hips: '#2a3e30', thigh: '#34503c', shin: '#8a7a3a', foot: '#2a2418', joints: '#1a2a1e' },
@@ -32,6 +33,7 @@ function dressed(scheme) {
   root.traverse(o => { if (!o.isSkinnedMesh) return; const g = o.geometry = o.geometry.clone(), sk = o.skeleton, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = si.count, c = new Float32Array(n * 3), isJoint = /Joints/.test(o.material.name || '');
     for (let i = 0; i < n; i++) { let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; best = si.getComponent(i, k); } } const z = zoneOf(sk.bones[best].name); const cc = (isJoint && S.joints) ? new THREE.Color(S.joints) : col[z]; c[i * 3] = cc.r; c[i * 3 + 1] = cc.g; c[i * 3 + 2] = cc.b; }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); o.material = mat; o.frustumCulled = false; });
+  if (scheme === 'trooper') addArmour(root);
   return DRESSED[scheme] = root;
 }
 const bone = (root, n) => root.getObjectByName(n);
@@ -47,12 +49,7 @@ export function makeHuman(scheme, opt = {}) {
   // attachments
   const add = (b, m, p, r, s = 1) => { if (!b) return m; m.position.set(...p); m.rotation.set(...r); m.scale.setScalar(s); b.add(m); return m; };
   const mat = (c, o = {}) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, o));
-  if (scheme === 'trooper') { // helmet with a dark visor
-    const hb = H.bones.head; const helmet = new THREE.Mesh(new THREE.SphereGeometry(.125, 18, 14), mat('#f2f2f4')); helmet.scale.set(1, 1.12, 1.05); add(hb, helmet, [0, .1, .01], [0, 0, 0]);
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(.15, .045, .05), mat('#070709')); add(hb, visor, [0, .115, .105], [0, 0, 0]);
-    const chin = new THREE.Mesh(new THREE.BoxGeometry(.07, .05, .05), mat('#2a2a2e')); add(hb, chin, [0, .035, .105], [0, 0, 0]);
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(.3, .35, .12), mat('#d6d6d8')); add(H.bones.spine, pack, [0, .0, -.18], [0, 0, 0]);
-  } else if (scheme === 'sith') { // hooded helm, breath grille and a long cape
+  if (scheme === 'sith') { // hooded helm, breath grille and a long cape
     const hb = H.bones.head; const hood = mat('#3a0c14'), bone = mat('#d8d0bc'), dk = mat('#120508'); const helm = new THREE.Mesh(new THREE.SphereGeometry(.15, 20, 14), hood); helm.scale.set(1, 1.1, 1.1); add(hb, helm, [0, .11, -.01], [0, 0, 0]); // crimson hood
     const mask = new THREE.Mesh(new THREE.BoxGeometry(.17, .19, .05), bone); add(hb, mask, [0, .1, .125], [-.06, 0, 0]); // bone mask
     if (opt.photo) { // the real face on the mask: crop it from the photo onto the front of the mask
