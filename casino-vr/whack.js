@@ -1,7 +1,7 @@
-// WHACK-A-FREAK: a saber whack-a-mole in the Wookiee & Whistle, where the pool table used to be (pool.js is kept, just not loaded).
+// WHACK-A-FREAK: a lightsaber-hammer whack-a-mole in the Wookiee & Whistle, where the pool table used to be (pool.js is kept, just not loaded).
 // A slab of Sooke Potholes rock: Freak Raiders and Darth Sanchez pop up out of the pools. The ghost dogs pop up too. Do NOT bonk the dogs.
-import { THREE, rnd, pick, sfx, PICK, station, onFrame, renderer, pulse, toast, addChips, VRS, saveVR, mkCanvas, canvasTex, rr, SANS, confetti, pop, KEYS, RIG, box, tex } from './core.js';
-import { SABER, setSaber, segDist, saberColor } from './saber.js';
+import { THREE, rnd, pick, sfx, PICK, station, onFrame, renderer, pulse, toast, addChips, VRS, saveVR, mkCanvas, canvasTex, rr, SANS, confetti, pop, KEYS, RIG, box, tex, scene } from './core.js';
+import { SABER, setSaber, saberShow, saberColor } from './saber.js';
 
 const AX = -300, AZ = 300; // the pub's origin (same as pub.js)
 const st = station('whack', 'WHACK-A-FREAK (THE PUB)', AX - .1, AZ + .95, 0, 'pub', { place: 'Rooms', noSign: true }); const T = st.grp;
@@ -56,7 +56,7 @@ function draw() {
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffd54a'; g.font = `900 104px ${SANS}`; g.fillText('WHACK-A-FREAK', 512, 82);
   g.fillStyle = '#fff'; g.font = `800 76px ${SANS}`; g.fillText(G.on ? `TIME ${Math.ceil(G.left)}    SCORE ${G.score}` : G.score ? `LAST SCORE ${G.score}` : 'PRESS START', 512, 180);
   g.fillStyle = '#ffd54a'; g.font = `800 54px ${SANS}`; g.fillText(`HIGH SCORE ${Math.max(VRS.whackBest || 0, G.on ? G.score : 0)}`, 512, 250);
-  g.fillStyle = '#9fe0ff'; g.font = `600 46px ${SANS}`; g.fillText('Bonk the Raiders (1) and Darth Sanchez (3)', 512, 318); g.fillStyle = '#ff9a8a'; g.fillText("Don't bonk the dogs! (-3)", 512, 372); bt.needsUpdate = true;
+  g.fillStyle = '#9fe0ff'; g.font = `600 46px ${SANS}`; g.fillText('Hammer the Raiders (1) and Darth Sanchez (3)', 512, 318); g.fillStyle = '#ff9a8a'; g.fillText("Swing down on them. Spare the dogs! (-3)", 512, 372); bt.needsUpdate = true;
 }
 const [sc, sg] = mkCanvas(384, 128); sg.fillStyle = '#c3202c'; rr(sg, 2, 2, 380, 124, 40); sg.fill(); sg.fillStyle = '#fff'; sg.font = `900 70px ${SANS}`; sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillText('START', 192, 68);
 const startBtn = new THREE.Mesh(new THREE.PlaneGeometry(.36, .12), new THREE.MeshBasicMaterial({ map: canvasTex(sc), transparent: true })); startBtn.position.set(0, .62, .615); T.add(startBtn); startBtn.userData.click = () => start(); PICK.push(startBtn);
@@ -82,18 +82,31 @@ function bonk(h, H) {
   draw();
 }
 
-const a = new THREE.Vector3(), b = new THREE.Vector3(), lo = new THREE.Vector3(), hi = new THREE.Vector3();
+// the lightsaber hammer: a saber hilt with a glowing block for a head. Only the head counts, and only on a downward swing,
+// so a hand resting near a pool (or a dog) never scores a hit.
+const HAM = new THREE.Group(); HAM.visible = false; scene.add(HAM);
+{ const hm = c => new THREE.MeshBasicMaterial(Object.assign({ color: c }, c === '#4aff6a' ? { transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false } : {}));
+  const hilt = new THREE.Mesh(new THREE.CylinderGeometry(.018, .02, .24, 14), new THREE.MeshPhongMaterial({ color: '#b9bcc4', shininess: 120 })); hilt.position.y = -.08; HAM.add(hilt);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .36, 10), hm('#f2fbff')); shaft.position.y = .2; HAM.add(shaft);
+  const sg = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .36, 12), hm('#4aff6a')); sg.position.y = .2; HAM.add(sg);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(.24, .13, .13), new THREE.MeshBasicMaterial({ color: '#eafff0' })); head.position.y = .42; HAM.add(head);
+  const hg = new THREE.Mesh(new THREE.BoxGeometry(.28, .17, .17), hm('#4aff6a')); hg.position.y = .42; HAM.add(hg); }
+const HEAD = .42, Yax = new THREE.Vector3(0, 1, 0), prevH = new THREE.Vector3(); let hasPrev = false;
+const a = new THREE.Vector3(), b = new THREE.Vector3(), lo = new THREE.Vector3(), hi = new THREE.Vector3(), hv = new THREE.Vector3();
 let mine = false, shown = -1;
 KEYS.push(e => { if (mine && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); start(); } });
 onFrame((dt) => {
   const here = RIG.area === 'pub' && RIG.at === 'whack';
-  if (here !== mine) { mine = here; if (here) { saberColor('#4aff6a'); setSaber(true); draw(); } else { setSaber(false); if (G.on) { G.on = false; clear(); startBtn.visible = true; draw(); } } }
+  if (here !== mine) { mine = here; if (here) { saberColor('#4aff6a'); setSaber(true); saberShow(false); hasPrev = false; draw(); } else { setSaber(false); HAM.visible = false; if (G.on) { G.on = false; clear(); startBtn.visible = true; draw(); } } }
   for (const h of HOLES) h.box.position.y = h.kind ? h.top + .24 : -9; // an empty pool must not block a click on the one behind
   if (!mine) return;
   const xr = renderer.xr.isPresenting;
-  if (xr && SABER.on) { a.copy(SABER.base); b.copy(SABER.tip); T.worldToLocal(a); T.worldToLocal(b); // a real swing, not a blade resting on a pool
-    if (SABER.speed > 1) { for (const h of HOLES) { if (!h.kind) continue; lo.set(h.x, h.top + .05, h.z); hi.set(h.x, h.top + KIND[h.kind].h * h.y, h.z); if (segDist(a, b, lo, hi)[0] < .13) bonk(h, SABER.H); }
-      lo.set(-.16, .62, .62); hi.set(.16, .62, .62); if (!G.on && segDist(a, b, lo, hi)[0] < .08) start(); } }
+  if (SABER.on) { saberShow(false); HAM.visible = true; HAM.position.copy(SABER.base); HAM.quaternion.setFromUnitVectors(Yax, SABER.dir);
+    if (xr) { a.copy(SABER.base).addScaledVector(SABER.dir, HEAD); T.worldToLocal(a); // the head, in the table's space
+      if (hasPrev) { hv.copy(a).sub(prevH).divideScalar(Math.max(dt, .001)); const down = hv.y < -1.3 && hv.length() > 1.8;
+        if (down) { for (const h of HOLES) { if (!h.kind) continue; const k = KIND[h.kind]; if (Math.abs(a.x - h.x) < .17 && Math.abs(a.z - h.z) < .15 && a.y > h.top - .02 && a.y < h.top + k.h * h.y + .14) { bonk(h, SABER.H); break; } }
+          if (!G.on && Math.abs(a.x) < .2 && Math.abs(a.z - .615) < .14 && a.y > .5 && a.y < .76) start(); } }
+      prevH.copy(a); hasPrev = true; } }
   if (!G.on) return;
   G.left -= dt; if (G.left <= 0) return finish();
   if (Math.ceil(G.left) !== shown) { shown = Math.ceil(G.left); draw(); }

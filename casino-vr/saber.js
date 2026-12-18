@@ -7,6 +7,7 @@ const hilt = new THREE.Mesh(new THREE.CylinderGeometry(.018, .02, .24, 14), new 
 const core = new THREE.Mesh(new THREE.CylinderGeometry(.009, .009, SABER.len, 10), new THREE.MeshBasicMaterial({ color: '#f2fbff' })); core.position.y = .04 + SABER.len / 2; grp.add(core);
 const glow = new THREE.Mesh(new THREE.CylinderGeometry(.026, .026, SABER.len + .02, 12), new THREE.MeshBasicMaterial({ color: '#3aa8ff', transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false })); glow.position.copy(core.position); grp.add(glow);
 export function saberColor(c) { glow.material.color.set(c); }
+export function saberShow(v) { grp.visible = v; } // a game can hide the blade and draw its own tool at SABER.base / SABER.dir
 export function setSaber(on) { SABER.on = on; grp.visible = on; if (on) { HUM.start(); } else HUM.stop(); }
 // a soft hum that rises when you swing
 const HUM = { o: null, g: null, start() { try { audio(); if (!AC || this.o) return; this.o = AC.createOscillator(); this.o.type = 'sawtooth'; this.o.frequency.value = 90; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400; this.g = AC.createGain(); this.g.gain.value = .02; this.o.connect(f); f.connect(this.g); this.g.connect(AC.destination); this.o.start(); } catch (e) {} },

@@ -19,7 +19,7 @@ export function converse({ at, enabled, handle, onStatus, busy = () => false }) 
       else { mode = 'idle'; failed = s; set(s); } });
   }
   onFrame(() => {
-    const here = RIG.at === at && VOICE.supported && enabled();
+    const here = (typeof at === 'function' ? at() : RIG.at === at) && VOICE.supported && enabled();
     if (!here) { if (mode === 'listen') { VOICE.stop(); mode = 'idle'; } if (status !== 'off') { set('off'); idle = 0; paused = false; failed = null; } return; }
     if (failed) return;
     if (!granted && !started) { set('tap'); return; }
