@@ -14,6 +14,7 @@ const L1 = {
     const p = c(11, 4, 0, -1.45);
     E.addPanel(p.x, p.z, 0, () => { E.unlock('2'); han.free = true; han.x = hp.x; han.z = hp.z + .6; han.h.play('Pistol_Idle_Loop'); E.say('han', 'About time! I was starting to like the decor. Let\'s go, kid.', 4200); E.objective('Find the keys to family in the guard room.'); E.checkpoint(c(12, 5).x, c(12, 5).z); }, 1.25);
     E.say('han', 'Hey! Over here! Shoot that panel by my door!', 4200);
+    E.movie.captive('kaylee', 74, 11.1, 75.3, 10.55, 0);
     // first contact
     const a = c(14, 5, 0, 0); E.spawn('trooper', a.x, a.z - 3, { yaw: -Math.PI / 2 }); E.spawn('trooper', a.x, a.z + 3, { yaw: -Math.PI / 2, patrol: [[a.x - 2, a.z + 3], [a.x - 8, a.z + 3]] });
     E.addPickup('rifle', c(10, 6).x, c(10, 6).z + .2); E.addPickup('health', c(14, 3).x, c(14, 3).z); E.addBarrel(c(14, 6).x, c(14, 6).z + 1.1); E.addBarrel(c(10, 3).x, c(10, 3).z - 1);
@@ -46,6 +47,7 @@ const L2 = {
   setup(E) {
     const c = E.cell, gx = i => i * 4, gz = j => j * 4;
     E.say('han', 'Armoury. Grab that lightsaber off the rack, kid. You will want it.', 4500);
+    E.movie.captive('dylan', 34, 7.1, 35.4, 6.55, 0); E.movie.captive('ry4n', 46, 32.9, 47.4, 33.45, Math.PI);
     E.addPickup('saber', gx(3), gz(5)); E.addPickup('health', gx(1.6), gz(4.3)); E.addPickup('ammo', gx(1.6), gz(5.8)); E.lockDoor('2'); E.lockDoor('3');
     E.hook((ev, e) => { if (ev === 'pickup' && e.kind === 'saber') E.objective('Cross the hangar. Shoot the 3 power couplings on the far wall.'); });
     E.addTrigger(gx(5.5), gz(5), 3, () => { E.checkpoint(gx(5.4), gz(5)); E.say('han', 'Swing it at their bolts and they go right back at them. Tab or B swaps weapons.', 5200); });
@@ -92,6 +94,7 @@ const L3 = {
   rows() { return grid(20, 10).rect(1, 5, 3, 5).set(1, 5, 'S').set(4, 5, '1').rect(5, 1, 17, 9).rows(); },
   setup(E) {
     const gx = i => i * 4, gz = j => j * 4; decorThrone(E);
+    E.movie.captive('leanne', 28, 3.1, 29.4, 2.55, 0);
     E.say('han', 'This is it. The throne room. Keep that saber handy, kid.', 4500);
     E.addPickup('health', gx(2), gz(5)); E.addPickup('ammo', gx(3), gz(5.4));
     for (const [i, j] of [[8, 2.2], [8, 7.8], [11, 2.2], [11, 7.8], [14, 2.2], [14, 7.8]]) E.addTarget('Column_Round', gx(i), gz(j), 0, { hx: .5, hz: .5, h: 5, r: .55, hp: 0, cover: true });
