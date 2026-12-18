@@ -9,12 +9,16 @@ export const getCode = () => { try { return localStorage.getItem(KEY) || ''; } c
 export const setCode = v => { try { localStorage.setItem(KEY, v.trim()); } catch (e) {} };
 export const hasCode = () => !!getCode();
 const histories = {};
+const KIDS = ['Cayden', 'Quin', 'Kaylee', 'Kane'];
+// the landlord is a proper cheeky British publican for the grown-ups (never for the children)
+const STYLE = '[Game note] The players here are adults and this pub banter is not kid friendly. Be properly cheeky, like a true British publican: take the mickey, roast the customer, sarcasm, and mild to moderate swearing (bloody, bollocks, git, sod off). Stay warm underneath. Still only one or two short sentences.';
+const withStyle = (who, npc, h) => npc !== 'landlord' || KIDS.includes(who) ? h.slice(-11) : [{ role: 'user', content: STYLE }, { role: 'assistant', content: 'Right you are, guv. Cheeky it is.' }, ...h.slice(-9)];
 export async function ask(who, text, npc = 'bartender') {
   const history = histories[npc] || (histories[npc] = []);
   history.push({ role: 'user', content: text });
   const fail = error => { history.pop(); return { error }; };
   try {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: getCode(), who, npc, messages: history.slice(-11) }), signal: AbortSignal.timeout(20000) });
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: getCode(), who, npc, messages: withStyle(who, npc, history) }), signal: AbortSignal.timeout(20000) });
     const d = await r.json();
     if (!r.ok) return fail(d.error === 'code' ? 'That family code is not right.' : (npc === 'han' ? 'Han is busy. Try again in a moment.' : 'The bartender is busy. Try again in a moment.'));
     const tag = d.reply.match(/\[\[\s*pour:\s*([^|\]]+)\|\s*([^\]]+)\]\]/i);

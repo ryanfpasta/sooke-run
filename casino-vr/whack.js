@@ -87,11 +87,11 @@ function bonk(h, H) {
 const HAM = new THREE.Group(); HAM.visible = false; scene.add(HAM);
 { const hm = c => new THREE.MeshBasicMaterial(Object.assign({ color: c }, c === '#4aff6a' ? { transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false } : {}));
   const hilt = new THREE.Mesh(new THREE.CylinderGeometry(.018, .02, .24, 14), new THREE.MeshPhongMaterial({ color: '#b9bcc4', shininess: 120 })); hilt.position.y = -.08; HAM.add(hilt);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .36, 10), hm('#f2fbff')); shaft.position.y = .2; HAM.add(shaft);
-  const sg = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .36, 12), hm('#4aff6a')); sg.position.y = .2; HAM.add(sg);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(.24, .13, .13), new THREE.MeshBasicMaterial({ color: '#eafff0' })); head.position.y = .42; HAM.add(head);
-  const hg = new THREE.Mesh(new THREE.BoxGeometry(.28, .17, .17), hm('#4aff6a')); hg.position.y = .42; HAM.add(hg); }
-const HEAD = .42, Yax = new THREE.Vector3(0, 1, 0), prevH = new THREE.Vector3(); let hasPrev = false;
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .72, 10), hm('#f2fbff')); shaft.position.y = .38; HAM.add(shaft);
+  const sg = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .72, 12), hm('#4aff6a')); sg.position.y = .38; HAM.add(sg);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(.24, .13, .13), new THREE.MeshBasicMaterial({ color: '#eafff0' })); head.position.y = .78; HAM.add(head);
+  const hg = new THREE.Mesh(new THREE.BoxGeometry(.28, .17, .17), hm('#4aff6a')); hg.position.y = .78; HAM.add(hg); }
+const HEAD = .78, Yax = new THREE.Vector3(0, 1, 0), prevH = new THREE.Vector3(); let hasPrev = false;
 const a = new THREE.Vector3(), b = new THREE.Vector3(), lo = new THREE.Vector3(), hi = new THREE.Vector3(), hv = new THREE.Vector3();
 let mine = false, shown = -1;
 KEYS.push(e => { if (mine && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); start(); } });
@@ -101,11 +101,10 @@ onFrame((dt) => {
   for (const h of HOLES) h.box.position.y = h.kind ? h.top + .24 : -9; // an empty pool must not block a click on the one behind
   if (!mine) return;
   const xr = renderer.xr.isPresenting;
-  if (SABER.on) { saberShow(false); HAM.visible = true; HAM.position.copy(SABER.base); HAM.quaternion.setFromUnitVectors(Yax, SABER.dir);
+  if (SABER.on) { saberShow(false); HAM.visible = G.on; // the hammer only appears once you press Start (use the button: click, or point and pull the trigger) HAM.position.copy(SABER.base); HAM.quaternion.setFromUnitVectors(Yax, SABER.dir);
     if (xr) { a.copy(SABER.base).addScaledVector(SABER.dir, HEAD); T.worldToLocal(a); // the head, in the table's space
       if (hasPrev) { hv.copy(a).sub(prevH).divideScalar(Math.max(dt, .001)); const down = hv.y < -1.3 && hv.length() > 1.8;
-        if (down) { for (const h of HOLES) { if (!h.kind) continue; const k = KIND[h.kind]; if (Math.abs(a.x - h.x) < .17 && Math.abs(a.z - h.z) < .15 && a.y > h.top - .02 && a.y < h.top + k.h * h.y + .14) { bonk(h, SABER.H); break; } }
-          if (!G.on && Math.abs(a.x) < .2 && Math.abs(a.z - .615) < .14 && a.y > .5 && a.y < .76) start(); } }
+        if (down) { for (const h of HOLES) { if (!h.kind) continue; const k = KIND[h.kind]; if (Math.abs(a.x - h.x) < .17 && Math.abs(a.z - h.z) < .15 && a.y > h.top - .02 && a.y < h.top + k.h * h.y + .14) { bonk(h, SABER.H); break; } } } }
       prevH.copy(a); hasPrev = true; } }
   if (!G.on) return;
   G.left -= dt; if (G.left <= 0) return finish();

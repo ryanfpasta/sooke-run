@@ -246,7 +246,7 @@ export const COMFORT = { seated: (() => { try { return localStorage.getItem('pdV
 const FRAME = [], FRAMEH = FRAME; let calT = 0, calMax = 0;
 let adjToast = 0;
 // manual height: positive lowers the room (you stand taller in it), negative raises it. Right thumbstick up/down, or the Comfort menu.
-export function adjustHeight(d, quiet) { COMFORT.adj = clamp(COMFORT.adj + d, -.6, 1); try { localStorage.setItem('pdVRAdj', String(COMFORT.adj)); } catch (e) {} applyRig(); const now = performance.now(); if (!quiet && now - adjToast > 700) { adjToast = now; toast('Height ' + (COMFORT.adj > 0 ? 'lowered the room ' : COMFORT.adj < 0 ? 'raised the room ' : 'back to normal ') + (COMFORT.adj ? Math.abs(Math.round(COMFORT.adj * 100)) + ' cm' : ''), 1.5); } }
+export function adjustHeight(d, quiet) { COMFORT.adj = clamp(COMFORT.adj + d, -.6, 1); try { localStorage.setItem('pdVRAdj', String(COMFORT.adj)); localStorage.setItem('pdVRAdjUsed', '1'); } catch (e) {} applyRig(); const now = performance.now(); if (!quiet && now - adjToast > 700) { adjToast = now; toast('Height ' + (COMFORT.adj > 0 ? 'lowered the room ' : COMFORT.adj < 0 ? 'raised the room ' : 'back to normal ') + (COMFORT.adj ? Math.abs(Math.round(COMFORT.adj * 100)) + ' cm' : ''), 1.5); } }
 export function resetHeight() { COMFORT.adj = 0; try { localStorage.setItem('pdVRAdj', '0'); } catch (e) {} applyRig(); toast('Height reset to automatic', 2.5); }
 export function calibrateHeight() { calT = 3; calMax = 0; }
 export function toggleSeated() { COMFORT.seated = !COMFORT.seated; try { localStorage.setItem('pdVRSeated', COMFORT.seated ? '1' : '0'); } catch (e) {} applyRig(); toast(COMFORT.seated ? 'Seated mode ON: view raised to standing height' : 'Seated mode OFF', 3); sfx('click'); }
@@ -257,7 +257,9 @@ export function playerFwdW() { const cam = renderer.xr.isPresenting ? renderer.x
 export function goStation(name, quiet) { const st = STATIONS[name]; if (!st) return; const p = new THREE.Vector3(0, 0, 1.15).applyAxisAngle(new THREE.Vector3(0, 1, 0), st.yaw).add(st.grp.position);
   const head = headLocal(); const c = Math.cos(st.yaw), s = Math.sin(st.yaw);
   const prev = STATIONS[RIG.at]; if (prev && prev !== st && prev.onLeave) prev.onLeave();
-  RIG.yaw = st.yaw; RIG.x = p.x; RIG.z = p.z; RIG.at = name; setArea(st.area); applyRig(); if (!renderer.xr.isPresenting) fitDesk(); if (!quiet) sfx('whoosh'); if (st.onEnter) st.onEnter(); UI.dirty = true; if (renderer.xr.isPresenting) calibrateHeight(); NAV.forEach(f => f(name)); }
+  RIG.yaw = st.yaw; RIG.x = p.x; RIG.z = p.z; RIG.at = name; setArea(st.area); applyRig(); if (!renderer.xr.isPresenting) fitDesk(); if (!quiet) sfx('whoosh'); if (st.onEnter) st.onEnter(); UI.dirty = true; if (renderer.xr.isPresenting) { calibrateHeight(); heightHint(); } NAV.forEach(f => f(name)); }
+let hintN = 0; // new players are told how to fix the height, for their first few stops, until they have used the control once
+function heightHint() { try { if (localStorage.getItem('pdVRAdjUsed') || hintN >= 3) return; } catch (e) {} hintN++; setTimeout(() => toast('View too high or too low?  Push the RIGHT thumbstick up or down until it feels right.', 7), 4500); }
 export const NAV = [];
 export const calibrate = () => calibrateHeight();
 FRAMEH.push(dt => { if (!renderer.xr.isPresenting) { calT = 0; return; } if (calT <= 0) return; const y = headLocal().y; calMax = Math.max(calMax, y); calT -= dt;

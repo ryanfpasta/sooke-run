@@ -54,8 +54,8 @@ const bulbs = []; for (let i = 0; i < 17; i++) { const b = new THREE.Mesh(new TH
 door(G, '◀ CASINO', 'neon', 0, 5.6, Math.PI, () => goStation('back_duckhunt'), { glow: '#ffd54a' });
 
 // ---------------- score panel (on the counter) ----------------
-const D = { on: false, ph: 'idle', t: 0, round: 1, score: 0, hits: 0, tally: [], wave: 0, per: 1, shots: 3, need: 6, ducks: [], banner: '', best: VRS.duckBest || 0, lastFire: -9, startedAt: -9, waveHits: 0, speedMul: 1, flash: 0, combo: 0,
-  mirror: false, peers: {}, lastPeer: -9, shots0: 3, slow: 0, sid: 0, goldHr: false, flock: false, waveWho: {}, benT: -1, idc: 0, snapT: 0, lastSnap: 0, streak: 0, bestStreak: 0, sShots: 0, sHits: 0 };
+const D = { on: false, ph: 'idle', t: 0, round: 1, score: 0, hits: 0, tally: [], wave: 0, per: 1, shots: 4, need: 6, ducks: [], banner: '', best: VRS.duckBest || 0, lastFire: -9, startedAt: -9, waveHits: 0, speedMul: 1, flash: 0, combo: 0,
+  mirror: false, peers: {}, lastPeer: -9, shots0: 4, slow: 0, sid: 0, goldHr: false, flock: false, waveWho: {}, benT: -1, idc: 0, snapT: 0, lastSnap: 0, streak: 0, bestStreak: 0, sShots: 0, sHits: 0 };
 // ---- co-op helpers: popups go to everyone, the host owns the ducks, guests mirror them ----
 function P(txt, x, y, z, a, b, col) { pop(T, txt, x, y, z, a, b, col); if (NET.on && NET.host && !D.mirror) send({ t: 'dk_pop', a: [txt, x, y, z, a, b, col] }); }
 const peerCount = () => Object.keys(D.peers).length;
@@ -65,7 +65,7 @@ const [hc, hg] = mkCanvas(1536, 384), hudT = canvasTex(hc);
 const hud = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9 * 384 / 1536), new THREE.MeshBasicMaterial({ map: hudT })); hud.position.set(0, 1.05, .08); hud.rotation.x = -1.08; T.add(hud);
 let hudSig = '';
 function drawHUD() {
-  const sig = [D.score, D.round, D.shots, D.tally.join(''), D.on, D.ph, D.best, D.banner, D.streak].join('|'); if (sig === hudSig) return; hudSig = sig; const g = hg, W = 1536, H = 384;
+  const sig = [D.score, D.round, D.shots, D.shots0, D.tally.join(''), D.on, D.ph, D.best, D.banner, D.streak].join('|'); if (sig === hudSig) return; hudSig = sig; const g = hg, W = 1536, H = 384;
   g.clearRect(0, 0, W, H); g.fillStyle = '#17090d'; rr(g, 0, 0, W, H, 40); g.fill(); g.lineWidth = 10; g.strokeStyle = '#d9a93e'; rr(g, 8, 8, W - 16, H - 16, 34); g.stroke();
   g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#ffd54a'; g.font = `900 44px ${SANS}`; g.fillText('SCORE', 50, 66); g.fillStyle = '#fff'; g.font = `900 112px ${SANS}`; g.fillText(String(D.score).padStart(6, '0'), 46, 168);
   g.fillStyle = '#ffd54a'; g.font = `800 38px ${SANS}`; g.fillText('BEST ' + String(D.best).padStart(6, '0'), 50, 252); g.fillStyle = '#ffe9a8'; g.font = `800 36px ${SANS}`; g.fillText(D.on ? 'ROUND ' + D.round : 'SOOKE FAIR', 50, 318);
@@ -74,7 +74,7 @@ function drawHUD() {
     g.font = '36px system-ui'; g.textAlign = 'center'; g.fillStyle = '#000'; g.fillText('🦆', x, 154); }
   g.textAlign = 'center'; g.fillStyle = '#ffe9a8'; g.font = `800 34px ${SANS}`; g.fillText(D.on ? `HIT ${D.need} OF 10 TO ADVANCE` : 'POINT. PULL THE TRIGGER. 3 SHOTS A WAVE.', 1060, 250);
   // shots
-  g.textAlign = 'left'; g.fillStyle = '#ffd54a'; g.font = `900 44px ${SANS}`; g.fillText('SHOTS', 1250, 66); for (let i = 0; i < 3; i++) { g.beginPath(); g.roundRect ? g.roundRect(1250 + i * 78, 104, 54, 120, 12) : g.rect(1250 + i * 78, 104, 54, 120); g.fillStyle = i < D.shots ? '#ffcf3a' : '#3a2a1a'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#d9a93e'; g.stroke(); }
+  g.textAlign = 'left'; g.fillStyle = '#ffd54a'; g.font = `900 44px ${SANS}`; g.fillText('SHOTS LEFT', 1250, 66); { const n = Math.max(D.shots0, D.shots, 4), w = Math.min(54, (250 - (n - 1) * 8) / n), step = w + 8; g.fillStyle = D.shots > 0 ? '#ffd54a' : '#ff6a5a'; g.font = `900 84px ${SANS}`; g.textAlign = 'right'; g.fillText(String(D.shots), 1500, 70); g.textAlign = 'left'; for (let i = 0; i < n; i++) { g.beginPath(); g.roundRect ? g.roundRect(1250 + i * step, 104, w, 120, 12) : g.rect(1250 + i * step, 104, w, 120); g.fillStyle = i < D.shots ? '#ffcf3a' : '#3a2a1a'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#d9a93e'; g.stroke(); } }
   g.fillStyle = '#fff'; g.font = `700 30px ${SANS}`; g.textAlign = 'center'; g.fillText(D.on ? (D.ph === 'over' ? 'GAME OVER' : '') : 'PRESS START', 1342, 316);
   if (D.on && D.streak >= 2) { g.fillStyle = '#ff9a3a'; g.font = `900 42px ${SANS}`; g.fillText('STREAK ' + D.streak + (streakMul() > 1 ? '  x' + streakMul() : ''), 1060, 312); }
   hudT.needsUpdate = true; }
@@ -117,10 +117,11 @@ const BAL = { on: false, t: 0, x: 0, y: 5, dir: 1, m: new THREE.Group() };
   const env = new THREE.Mesh(new THREE.SphereGeometry(.95, 22, 16), new THREE.MeshBasicMaterial({ map: canvasTex(bc2) })); env.scale.y = 1.18; env.position.y = 0;
   const basket = new THREE.Mesh(new THREE.BoxGeometry(.36, .26, .36), new THREE.MeshLambertMaterial({ color: '#8a5a2b' })); basket.position.y = -1.6;
   for (const sx of [-1, 1]) { const rope = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .8, 5), new THREE.MeshBasicMaterial({ color: '#3a2a14' })); rope.position.set(sx * .14, -1.2, 0); rope.rotation.z = sx * .22; BAL.m.add(rope); }
-  const star = new THREE.Mesh(new THREE.CircleGeometry(.22, 5), new THREE.MeshBasicMaterial({ color: '#ffd23a', side: THREE.DoubleSide })); star.position.set(0, .1, .96);
+  const [bc3, bg3] = mkCanvas(128, 128); [[64, '#d8202f'], [50, '#ffffff'], [36, '#d8202f'], [22, '#ffffff'], [10, '#ffd23a']].forEach(([r, c]) => { bg3.fillStyle = c; bg3.beginPath(); bg3.arc(64, 64, r, 0, 7); bg3.fill(); }); // a bullseye to aim at
+  const star = new THREE.Mesh(new THREE.CircleGeometry(.5, 40), new THREE.MeshBasicMaterial({ map: canvasTex(bc3), transparent: true, side: THREE.DoubleSide })); star.position.set(0, .1, .97);
   BAL.m.add(env, basket, star); BAL.m.visible = false; T.add(BAL.m); }
 function balloonStart() { if (BAL.on) return; BAL.on = true; BAL.t = 0; BAL.dir = Math.random() < .5 ? 1 : -1; BAL.x = -BAL.dir * 9; BAL.y = rnd(4.3, 5.4); BAL.m.visible = true; BAL.m.position.set(BAL.x, BAL.y, -8.8); P('BONUS BALLOON!', 0, 4.6, -7, 3.2, 1.5, '#ffb3d9'); SND.gold(); }
-function balloonPop() { if (!BAL.on) return; const p = BAL.m.position.clone(); BAL.on = false; BAL.m.visible = false; D.score += 2000; addChips(40); SND.gold(); SND.clear(); confetti(T.localToWorld(p.clone()), 110); P('BALLOON!  +2000  ·  +40 chips', p.x, p.y + 1.2, p.z + 1.4, 3.4, 1.5, '#ffb3d9'); for (const H of HANDS) pulse(H, .8, 120); drawHUD(); }
+function balloonPop(bull) { if (!BAL.on) return; const p = BAL.m.position.clone(); BAL.on = false; BAL.m.visible = false; D.score += bull ? 5000 : 2000; addChips(bull ? 80 : 40); SND.gold(); SND.clear(); confetti(T.localToWorld(p.clone()), 110); P(bull ? 'BULLSEYE!  +5000  ·  +80 chips' : 'BALLOON!  +2000  ·  +40 chips', p.x, p.y + 1.2, p.z + 1.4, 3.4, 1.5, '#ffb3d9'); for (const H of HANDS) pulse(H, .8, 120); drawHUD(); }
 
 // ---------------- ducks, feathers, Garry ----------------
 const PTS = { mallard: 500, redhead: 800, blue: 1000, pearly: 1200, punk: 900, robin: 1500, gold: 3000 };
@@ -157,7 +158,7 @@ const gun = new THREE.Group(); GUN.add(gun); // gun: the visible model; GUN: whe
   for (const sx of [-.011, .011]) { const sr = new THREE.Mesh(new THREE.BoxGeometry(.006, .014, .008), black); sr.position.set(sx, .064, -.02); gun.add(sr); }
   const trig = new THREE.Mesh(new THREE.BoxGeometry(.008, .028, .01), steel); trig.position.set(0, -.012, -.01); trig.rotation.x = .3; trig.name = 'trig'; gun.add(trig); gun.userData.trig = trig;
   const guard = new THREE.Mesh(new THREE.TorusGeometry(.018, .003, 6, 14, Math.PI), black); guard.rotation.set(0, Math.PI / 2, 0); guard.position.set(0, -.012, -.02); gun.add(guard);
-  gun.userData.leds = [-.012, 0, .012].map((z, i) => { const l = new THREE.Mesh(new THREE.BoxGeometry(.006, .006, .008), new THREE.MeshBasicMaterial({ color: '#ffd23a' })); l.position.set(.021, .034, -.1 + z * 1.6); gun.add(l); return l; });
+  gun.userData.leds = [-.018, -.006, .006, .018].map((z, i) => { const l = new THREE.Mesh(new THREE.BoxGeometry(.006, .006, .008), new THREE.MeshBasicMaterial({ color: '#ffd23a' })); l.position.set(.021, .034, -.1 + z * 1.6); gun.add(l); return l; });
   const fl = new THREE.Group(); fl.position.set(0, .024, -.31); fl.visible = false; fl.scale.setScalar(1.5); gun.add(fl); gun.userData.flash = fl;
   const fmat = new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   for (let i = 0; i < 2; i++) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.2, .2), fmat); p.rotation.z = i * Math.PI / 2 + .4; fl.add(p); }
@@ -193,9 +194,9 @@ function bang(hh, playing) {
   if (hh) { kick(hh, true); if (twoHand) for (const o of HANDS) if (o !== hh) kick(o, false); }
   const [o, d] = rayFor(); let best = null, bt = 1e9, bestMiss = 1; const r0 = renderer.xr.isPresenting ? .55 : .5;
   if (playing) for (const dk of D.ducks) { if (dk.state !== 'fly' && dk.state !== 'away') continue; dk.m.getWorldPosition(_v); if (dk.m.position.y < 1.35) continue; _v2.subVectors(_v, o); const t = _v2.dot(d); if (t < 0) continue; const miss = _v2.addScaledVector(d, -t).length(); if (miss < r0 && t < bt) { bt = t; best = dk; bestMiss = miss; } }
-  let balHit = false; if (playing && BAL.on) { BAL.m.getWorldPosition(_v); _v2.subVectors(_v, o); const t = _v2.dot(d); if (t > 0 && t < bt && _v2.addScaledVector(d, -t).length() < 1.05) { balHit = true; best = null; bt = t; } }
+  let balHit = false, balBull = false; if (playing && BAL.on) { BAL.m.getWorldPosition(_v); _v2.subVectors(_v, o); const t = _v2.dot(d); if (t > 0 && t < bt && _v2.addScaledVector(d, -t).length() < 1.0) { balHit = true; best = null; bt = t; BAL.m.localToWorld(_v.set(0, .1, .97)); _v2.subVectors(_v, o); balBull = _v2.addScaledVector(d, -_v2.dot(d)).length() < .3; } } // anywhere on the balloon pops it; the bullseye pays more
   const far = bt < 1e8 ? bt : 22; _v.copy(o).addScaledVector(d, far); tracer.userData.to = _v.clone(); sparkAt(_v, !!best);
-  if (balHit) balloonPop(); else if (best) { D.sHits++; if (D.mirror) send({ t: 'dk_hit', id: best.id }); else hitDuck(best, 'me', { bull: bestMiss < r0 * .4, clutch: playing && D.shots === 0 && !D.flock }); }
+  if (balHit) balloonPop(balBull); else if (best) { D.sHits++; if (D.mirror) send({ t: 'dk_hit', id: best.id }); else hitDuck(best, 'me', { bull: bestMiss < r0 * .4, clutch: playing && D.shots === 0 && !D.flock }); }
   else if (playing && !D.mirror && D.streak > 0) { if (D.streak >= 4) P('STREAK LOST', 0, 3.4, -7, 2.6, 1.3, '#ff8a8a'); D.streak = 0; drawHUD(); } }
 // gunsmoke and a flash of light on a flat screen
 const SMOKE = []; { const [sc, sg] = mkCanvas(64, 64), gr = sg.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(235,235,235,.85)'); gr.addColorStop(1, 'rgba(235,235,235,0)'); sg.fillStyle = gr; sg.fillRect(0, 0, 64, 64); const st2 = canvasTex(sc);
@@ -221,8 +222,8 @@ function hideDucks() { for (const dk of D.ducks) dk.m.visible = false; D.ducks =
 function spawnWave() { hideDucks(); D.waveHits = 0; D.waveWho = {}; D.sid++; D.goldHr = false; D.flock = false; D.slow = 0; D.benT = -1; D.ph = 'fly'; D.t = 0; D.startedAt = performance.now() / 1000; SND.rack(); if (!D.mirror && D.round >= 2 && Math.random() < .17) balloonStart(); gun.userData.leds.forEach(l => l.material.color.set('#ffd23a'));
   const n = D.per, base = 3.0 + Math.min(D.round, 12) * .22, picked = [];
   { const roll = Math.random(); if (D.round >= 2 && roll < .13) D.benT = rnd(1.2, 2.2); else if (D.round >= 3 && roll < .25) D.goldHr = true; else if (D.round >= 3 && D.wave >= 1 && roll < .35) D.flock = true; }
-  const extra = D.flock ? 3 : 0; D.shots0 = D.flock ? 6 : 3; D.shots = D.shots0; for (const k in D.peers) D.peers[k] = D.shots0;
-  if (D.goldHr) P('GOLDEN HOUR!  DOUBLE POINTS', 0, 4.2, -7, 3.6, 1.8, '#ffd54a'); if (D.flock) P('DUCK FLOCK!  +3 SHOTS', 0, 4.2, -7, 3.6, 1.8, '#9affb5');
+  const extra = D.flock ? 3 : 0; D.shots0 = D.flock ? 8 : 4; D.shots = D.shots0; for (const k in D.peers) D.peers[k] = D.shots0;
+  if (D.goldHr) P('GOLDEN HOUR!  DOUBLE POINTS', 0, 4.2, -7, 3.6, 1.8, '#ffd54a'); if (D.flock) P('DUCK FLOCK!  +4 SHOTS', 0, 4.2, -7, 3.6, 1.8, '#9affb5');
   for (let i = 0; i < n + extra; i++) { const gold = Math.random() < .08 + D.round * .01, robin = !gold && D.round >= 2 && Math.random() < .12, pearly = !gold && !robin && D.round >= 3 && Math.random() < .1, punk = !gold && !robin && !pearly && D.round >= 5 && Math.random() < .1, kind = gold ? 'gold' : robin ? 'robin' : pearly ? 'pearly' : punk ? 'punk' : D.round < 2 ? 'mallard' : pick(D.round < 5 ? ['mallard', 'mallard', 'redhead'] : D.round < 8 ? ['mallard', 'redhead', 'redhead'] : ['mallard', 'redhead', 'blue']);
     const slot = POOL[kind].find(x => !x.m.visible && !picked.includes(x)) || makeDuck(kind); picked.push(slot); if (!POOL[kind].includes(slot)) POOL[kind].push(slot);
     const x0 = rnd(-4, 4) + (i ? (i % 2 ? 2 : -2) : 0), ang = (rnd(.9, 1.2)) * (Math.random() < .5 ? 1 : -1) * 1 + (Math.random() < .5 ? 0 : 0);
@@ -247,7 +248,7 @@ function gameOver() { if (NET.on && NET.host) send({ t: 'dk_over', s: D.score })
 function fireworks() { for (let i = 0; i < 5; i++) setTimeout(() => { if (RIG.area !== 'duckhunt') return; confetti(T.localToWorld(new THREE.Vector3(rnd(-6, 6), rnd(5, 8), rnd(-9, -6))), 60); tone(rnd(300, 700), .25, 'sawtooth', .05, 0, -200); noise(.4, .18, 0, 300, 2500); }, 250 + i * 380); }
 const GM = {}; // guest side: the host's ducks by id
 function releaseMirror() { for (const id in GM) { GM[id].m.visible = false; GM[id].busy = false; delete GM[id]; } D.ducks = []; }
-function enterMirror() { if (D.mirror) return; hideDucks(); Object.assign(D, { on: true, mirror: true, round: 1, score: 0, sid: -1, shots: 3, lastSnap: performance.now() }); drawBtn(false); send({ t: 'dk_hello' }); }
+function enterMirror() { if (D.mirror) return; hideDucks(); Object.assign(D, { on: true, mirror: true, round: 1, score: 0, sid: -1, shots: 4, lastSnap: performance.now() }); drawBtn(false); send({ t: 'dk_hello' }); }
 function endMirror() { releaseMirror(); D.mirror = false; D.on = false; drawBtn(false); }
 function mirrorApply(m) {
   D.lastSnap = performance.now(); const prev = D.ph; D.round = m.r; D.wave = m.w; D.score = m.sc; D.hits = m.h; D.tally = m.ty.split('').map(Number); D.banner = m.bn; D.need = m.nd; D.per = m.pr; D.goldHr = !!m.gh;
@@ -308,7 +309,7 @@ onFrame((dt, t) => {
   if (dog.ph !== 'hidden') { dog.t += dt; const y = dog.ph === 'up' ? Math.min(.52, -1.0 + dog.t * 4.2) : dog.ph === 'stay' ? .52 : .52 - Math.min(1.6, dog.t * 4.2);
     if (dog.ph === 'up' && dog.t > .38) { dog.ph = 'stay'; dog.t = 0; } else if (dog.ph === 'stay' && dog.t > 1.5) { dog.ph = 'down'; dog.t = 0; } else if (dog.ph === 'down' && y < -1.0) { dog.ph = 'hidden'; PUPS.forEach(p => { p.s.grp.visible = false; }); }
     PUPS.forEach((p, k) => { if (!p.on) return; const s2 = p.s; s2.grp.position.y = dog.ph === 'stay' ? .52 + (dog.laugh ? Math.abs(Math.sin(t * 20 + k * 1.7)) * .05 : 0) : y; s2.tilt = dog.laugh ? Math.sin(t * 34 + k) * .12 : Math.sin(t * 9 + k) * .05; s2.mesh.rotation.z = s2.tilt; s2.mesh.position.y = s2.h / 2; }); }
-  if (BAL.on) { BAL.t += dt; BAL.x += BAL.dir * 1.7 * dt; BAL.m.position.set(BAL.x, BAL.y + Math.sin(BAL.t * 1.3) * .25, -8.8); BAL.m.rotation.z = Math.sin(BAL.t * 1.1) * .06; if (Math.abs(BAL.x) > 9.5) { BAL.on = false; BAL.m.visible = false; } }
+  if (BAL.on) { BAL.t += dt; BAL.x += BAL.dir * 1.3 * dt; BAL.m.position.set(BAL.x, BAL.y + Math.sin(BAL.t * 1.3) * .12, -8.8); BAL.m.rotation.z = Math.sin(BAL.t * 1.1) * .06; if (Math.abs(BAL.x) > 9.5) { BAL.on = false; BAL.m.visible = false; } }
   // feathers
   for (const f of FEATH) if (f.life > 0) { f.life -= dt; f.v.y -= dt * 2.8; f.v.x *= .98; f.m.position.addScaledVector(f.v, dt); f.m.rotation.x += f.spin * dt; f.m.rotation.z += f.spin * dt * .6; f.m.material.opacity = clamp(f.life * 1.4, 0, 1); if (f.life <= 0) f.m.visible = false; }
   // state machine
