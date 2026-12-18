@@ -12,7 +12,8 @@ const histories = {};
 const KIDS = ['Cayden', 'Quin', 'Kaylee', 'Kane'];
 // the landlord is a proper cheeky British publican for the grown-ups (never for the children)
 const STYLE = '[Game note] The players here are adults and this pub banter is not kid friendly. Be properly cheeky, like a true British publican: take the mickey, roast the customer, sarcasm, and mild to moderate swearing (bloody, bollocks, git, sod off). Stay warm underneath. Still only one or two short sentences.';
-const withStyle = (who, npc, h) => npc !== 'landlord' || KIDS.includes(who) ? h.slice(-11) : [{ role: 'user', content: STYLE }, { role: 'assistant', content: 'Right you are, guv. Cheeky it is.' }, ...h.slice(-9)];
+const BOT_STYLE = '[Game note] The players here are adults and this bar banter is not kid friendly. You are a cheeky, sarcastic robot bartender with a dirty sense of humour: take the mickey, roast the customer, innuendo, dry sarcasm, and mild to moderate swearing (bloody, bollocks, git, sod off). Stay a lovable robot underneath. Still only one or two short sentences.';
+const withStyle = (who, npc, h) => (npc !== 'landlord' && npc !== 'bartender') || KIDS.includes(who) ? h.slice(-11) : [{ role: 'user', content: npc === 'landlord' ? STYLE : BOT_STYLE }, { role: 'assistant', content: npc === 'landlord' ? 'Right you are, guv. Cheeky it is.' : 'Beep boop. Filthy and sarcastic it is.' }, ...h.slice(-9)];
 export async function ask(who, text, npc = 'bartender') {
   const history = histories[npc] || (histories[npc] = []);
   history.push({ role: 'user', content: text });
