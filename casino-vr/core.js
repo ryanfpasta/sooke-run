@@ -248,9 +248,10 @@ let adjToast = 0;
 // manual height: positive lowers the room (you stand taller in it), negative raises it. Right thumbstick up/down, or the Comfort menu.
 export function adjustHeight(d, quiet) { COMFORT.adj = clamp(COMFORT.adj + d, -.6, 1); try { localStorage.setItem('pdVRAdj', String(COMFORT.adj)); localStorage.setItem('pdVRAdjUsed', '1'); } catch (e) {} applyRig(); const now = performance.now(); if (!quiet && now - adjToast > 700) { adjToast = now; toast('Height ' + (COMFORT.adj > 0 ? 'lowered the room ' : COMFORT.adj < 0 ? 'raised the room ' : 'back to normal ') + (COMFORT.adj ? Math.abs(Math.round(COMFORT.adj * 100)) + ' cm' : ''), 1.5); } }
 export function resetHeight() { COMFORT.adj = 0; try { localStorage.setItem('pdVRAdj', '0'); } catch (e) {} applyRig(); toast('Height reset to automatic', 2.5); }
-export function calibrateHeight() { calT = 3; calMax = 0; }
+let calDone = false, calS = [];
+export function calibrateHeight(force) { if (calDone && !force) return; calT = 3; calMax = 0; calS = []; } // measured once per visit (so crouching or sitting at some later table can't throw the height off); recenter re-measures
 export function toggleSeated() { COMFORT.seated = !COMFORT.seated; try { localStorage.setItem('pdVRSeated', COMFORT.seated ? '1' : '0'); } catch (e) {} applyRig(); toast(COMFORT.seated ? 'Seated mode ON: view raised to standing height' : 'Seated mode OFF', 3); sfx('click'); }
-export function recenter() { const n = RIG.area === 'casino' ? nearestStation() : RIG.at; if (n && STATIONS[n]) goStation(n, true); toast('Recentered: facing ' + ((STATIONS[n] && STATIONS[n].label) || 'the table'), 2.5); }
+export function recenter() { const n = RIG.area === 'casino' ? nearestStation() : RIG.at; if (n && STATIONS[n]) goStation(n, true); if (renderer.xr.isPresenting) calibrateHeight(true); toast('Recentered: facing ' + ((STATIONS[n] && STATIONS[n].label) || 'the table'), 2.5); }
 // where you are, in casino (WORLD) coordinates
 export function playerW() { return WORLD.worldToLocal(camW.clone()); }
 export function playerFwdW() { const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; const f = new THREE.Vector3(); cam.getWorldDirection(f); f.y = 0; f.normalize(); const a = RIG.yaw; return new THREE.Vector3(Math.cos(a) * f.x + Math.sin(a) * f.z, 0, -Math.sin(a) * f.x + Math.cos(a) * f.z).normalize(); }
@@ -261,9 +262,10 @@ export function goStation(name, quiet) { const st = STATIONS[name]; if (!st) ret
 let hintN = 0; // new players are told how to fix the height, for their first few stops, until they have used the control once
 function heightHint() { try { if (localStorage.getItem('pdVRAdjUsed') || hintN >= 3) return; } catch (e) {} hintN++; setTimeout(() => toast('View too high or too low?  Push the RIGHT thumbstick up or down until it feels right.', 7), 4500); }
 export const NAV = [];
-export const calibrate = () => calibrateHeight();
-FRAMEH.push(dt => { if (!renderer.xr.isPresenting) { calT = 0; return; } if (calT <= 0) return; const y = headLocal().y; calMax = Math.max(calMax, y); calT -= dt;
-  if (calT <= 0 && calMax > .3) { const a = calMax >= 1.6 && calMax <= 1.85 ? 0 : clamp(Math.round((1.7 - calMax) * 20) / 20, -.3, .75); if (Math.abs(a - COMFORT.auto) >= .04) { COMFORT.auto = a; applyRig(); if (a !== 0 && !COMFORT.seated) toast('Room ' + (a > 0 ? 'lowered ' : 'raised ') + Math.abs(Math.round(a * 100)) + ' cm to suit your height. Push the right stick up or down to fine-tune, or press recenter to re-measure.', 5); } } });
+export const calibrate = () => calibrateHeight(true);
+FRAMEH.push(dt => { if (!renderer.xr.isPresenting) { calT = 0; return; } if (calT <= 0) return; const y = headLocal().y; calS.push(y); calT -= dt;
+  if (calT <= 0) { calS.sort((p, q) => p - q); calMax = calS.length ? calS[Math.floor((calS.length - 1) * .85)] : 0; } // the 85th percentile of 3 s of head heights: standing height, ignoring one stretch up or a lean down
+  if (calT <= 0 && calMax > 1.1) { calDone = true; const a = calMax >= 1.6 && calMax <= 1.85 ? 0 : clamp(Math.round((1.7 - calMax) * 20) / 20, -.3, .75); if (Math.abs(a - COMFORT.auto) >= .04) { COMFORT.auto = a; applyRig(); if (a !== 0 && !COMFORT.seated) toast('Room ' + (a > 0 ? 'lowered ' : 'raised ') + Math.abs(Math.round(a * 100)) + ' cm to suit your height. Push the right stick up or down to fine-tune, or press recenter to re-measure.', 5); } } });
 function headLocal() { const v = new THREE.Vector3(); if (renderer.xr.isPresenting) renderer.xr.getCamera().getWorldPosition(v); else v.copy(camera.position); return v; }
 export function nearestStation() { let best = null, bd = 1e9; const hp = WORLD.worldToLocal(headLocal()); for (const k in STATIONS) { if (STATIONS[k].area !== RIG.area || STATIONS[k].noNear) continue; const d = STATIONS[k].grp.position.distanceTo(new THREE.Vector3(hp.x, 0, hp.z)); if (d < bd) { bd = d; best = k; } } return best; }
 export function teleportTo(pW) { if (RIG.lock) return; // pW in WORLD coords: put your head there
