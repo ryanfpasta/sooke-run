@@ -32,6 +32,16 @@ export const EASY = [
   ['Which spy has the number 007?', ['James Bond', 'Austin Powers', 'Johnny English'], 0],
   ['"Ay up me duck" is a friendly greeting from which part of England?', ['The East Midlands', 'Cornwall', 'Yorkshire'], 0],
   ['Robin Hood is said to have lived in Sherwood Forest, near which English city?', ['Nottingham', 'Norwich', 'Newcastle'], 0],
+  ['How many days are in a leap year?', ['364', '365', '366'], 2],
+  ['What is the largest planet in our solar system?', ['Saturn', 'Jupiter', 'Neptune'], 1],
+  ['What is the capital of Canada?', ['Toronto', 'Ottawa', 'Vancouver'], 1],
+  ['Which ocean lies off the west coast of British Columbia?', ['The Atlantic', 'The Pacific', 'The Arctic'], 1],
+  ['How many legs does a spider have?', ['Six', 'Eight', 'Ten'], 1],
+  ['Which fruit is the main ingredient in guacamole?', ['Avocado', 'Lime', 'Banana'], 0],
+  ['What colour do you get by mixing blue and yellow?', ['Purple', 'Orange', 'Green'], 2],
+  ['In which sport do you score a touchdown?', ['Baseball', 'American football', 'Cricket'], 1],
+  ['What is the Canadian one-dollar coin nicknamed?', ['The Toonie', 'The Loonie', 'The Beaver'], 1],
+  ['Which animal is known as the King of the Jungle?', ['The tiger', 'The lion', 'The gorilla'], 1],
 ];
 
 export const MEDIUM = [
@@ -57,6 +67,21 @@ export const MEDIUM = [
   ['A Scotch egg is wrapped in what?', ['Sausage meat', 'Bacon', 'Pastry only'], 0],
   ['Bubble and squeak is made mostly from leftover what?', ['Potato and cabbage', 'Rice and peas', 'Pasta and cheese'], 0],
   ['Who wrote Pride and Prejudice?', ['Jane Austen', 'Emily Bronte', 'George Eliot'], 0],
+  ['What is the largest mammal on Earth?', ['The elephant', 'The blue whale', 'The giraffe'], 1],
+  ['Which Canadian city hosted the 2010 Winter Olympics?', ['Calgary', 'Vancouver', 'Montreal'], 1],
+  ['Which band sang Bohemian Rhapsody?', ['Genesis', 'Queen', 'Wings'], 1],
+  ['What is the hardest natural substance?', ['Quartz', 'Steel', 'Diamond'], 2],
+  ['What is the capital of Australia?', ['Sydney', 'Canberra', 'Melbourne'], 1],
+  ['How many sides does a hexagon have?', ['Five', 'Six', 'Eight'], 1],
+  ['Which Canadian province is Sooke in?', ['Alberta', 'British Columbia', 'Ontario'], 1],
+  ['Which sport uses the terms birdie and eagle?', ['Golf', 'Tennis', 'Archery'], 0],
+  ['What is the national animal of Canada?', ['The moose', 'The beaver', 'The Canada goose'], 1],
+  ['Which trophy goes to the NHL champions?', ['The Grey Cup', 'The Stanley Cup', 'The Vanier Cup'], 1],
+  ['Who directed the film Jaws?', ['George Lucas', 'Steven Spielberg', 'Martin Scorsese'], 1],
+  ['Which country gave the world sushi?', ['China', 'Korea', 'Japan'], 2],
+  ['Which painter made The Starry Night?', ['Monet', 'Van Gogh', 'C\u00e9zanne'], 1],
+  ['How many strings does a standard guitar have?', ['Four', 'Six', 'Eight'], 1],
+  ['What part of the cell is called its powerhouse?', ['The nucleus', 'The mitochondria', 'The ribosome'], 1],
 ];
 export const HARD = [
   ['Which 1066 battle saw William the Conqueror defeat King Harold?', ['Hastings', 'Bosworth', 'Agincourt'], 0],
@@ -114,5 +139,28 @@ export const HARD = [
   ['What is a group of owls called?', ['A parliament', 'A murder', 'A mischief'], 0],
   ['What is the chemical symbol for gold?', ['Ag', 'Au', 'Go'], 1],
   ['How many bones are there in the adult human body?', ['198', '206', '212'], 1],
+  ['What is the capital of British Columbia?', ['Vancouver', 'Victoria', 'Kelowna'], 1],
+  ['In which year did humans first land on the Moon?', ['1965', '1969', '1972'], 1],
+  ['Roughly how fast does light travel?', ['3,000 km per second', '30,000 km per second', '300,000 km per second'], 2],
+  ['What is the smallest prime number?', ['1', '2', '3'], 1],
+  ['Which gas makes up most of Earth\'s atmosphere?', ['Oxygen', 'Nitrogen', 'Carbon dioxide'], 1],
+  ['What is the capital of New Zealand?', ['Auckland', 'Wellington', 'Christchurch'], 1],
+  ['In which year did Canada become a country?', ['1776', '1867', '1905'], 1],
+  ['Which Canadian author wrote The Handmaid\'s Tale?', ['Alice Munro', 'Margaret Atwood', 'Carol Shields'], 1],
+  ['What is the largest hot desert in the world?', ['The Gobi', 'The Sahara', 'The Kalahari'], 1],
+  ['How many hearts does an octopus have?', ['One', 'Three', 'Eight'], 1],
+  ['Which composer kept writing music after going deaf, including a famous Ninth Symphony?', ['Mozart', 'Beethoven', 'Brahms'], 1],
+  ['The Sooke Potholes were carved by which river?', ['The Goldstream', 'The Sooke River', 'The Cowichan'], 1],
+  ['Which language has the most native speakers in the world?', ['English', 'Spanish', 'Mandarin Chinese'], 2],
+  ['Which famous painter cut off part of his own ear?', ['Pablo Picasso', 'Vincent van Gogh', 'Salvador Dal\u00ed'], 1],
 ];
 export const LEVELS = [EASY, MEDIUM, HARD];
+// A rough topic for each question so a quiz can mix them (no more than two of one kind in a set of eight)
+export const qcat = t => /star wars|jedi|sith|darth|lightsaber|ewok|wookiee|chewbacca|han solo|skywalker|c-3po|jabba|yoda|mace windu|ackbar|coruscant|endor|kessel|boba/i.test(t) ? 'sw'
+  : /\bdarts?\b|bullseye|oche|checkout|dartboard/i.test(t) ? 'darts'
+  : /canad|sooke|british columbia|loonie|nhl|stanley|beaver|vancouver|victoria/i.test(t) ? 'canada'
+  : /planet|element|chemical|gas |cell|moon|light travel|prime|bones|octopus|mammal|diamond|penicillin|spider|legs|leap year|hexagon|colour do you get|atmosphere|desert|hearts/i.test(t) ? 'science'
+  : /\b1\d{3}\b|king |queen|battle|armada|fire of london|prime minister|wall |titanic|nelson|pilgrim|magna|confederation|country\?|became a country/i.test(t) ? 'history'
+  : /pie|cake|fish and chips|roast|sausage|pud|pint|pimm|drink|tea\b|milk|snack|fruit|guacamole|sushi|toad|cheese|pork|green side/i.test(t) ? 'food'
+  : /painted|painter|novel|poet|wrote|author|composer|symphony|band|beatle|sang|film|directed|guitar|suite|bront|wheel/i.test(t) ? 'arts'
+  : /cricket|rugby|football|golf|tennis|touchdown|hockey|trophy|olympic|sport/i.test(t) ? 'sport' : 'brit';
