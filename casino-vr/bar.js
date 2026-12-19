@@ -4,6 +4,7 @@ import { THREE, rnd, pick, hOf, me, say, sfx, PICK, GRABS, station, onFrame, ren
 import { makeBoard, BOARDS } from './craps.js';
 import { PEOPLE } from './life.js';
 import { send, onNet } from './net.js';
+import { standee, playClip } from './core.js';
 import * as VOICE from './voice.js';
 import * as TALK from './talk.js';
 import { makeVoice } from './tts.js';
@@ -48,6 +49,11 @@ for (const y of [.9, 1.35, 1.8]) box(T, 2.1, .03, .18, MAT.gold, 0, y, -.88);
   const body = new THREE.CylinderGeometry(.045, .045, 1, 12), neck = new THREE.CylinderGeometry(.016, .022, .09, 8);
   [.915, 1.365].forEach((y, row) => { for (let i = 0; i < 14; i++) { const m = cols[(i * 5 + row * 2) % cols.length], h = .2 + (i * 7 % 5) * .022, x = -.91 + i * .14;
     const b = new THREE.Mesh(body, m); b.scale.y = h; b.position.set(x, y + h / 2, -.87); T.add(b); const n = new THREE.Mesh(neck, m); n.position.set(x, y + h + .045, -.87); T.add(n); } }); }
+
+// ---- Shark on the counter: click him for the bark (Ryan's own "Shark Bark" recording) ----
+const SHARK = standee(T, 'shark', .75, -.85, .25, { y: TOP + .02 }); let sharkHop = 0;
+const shit = new THREE.Mesh(new THREE.BoxGeometry(.4, .75, .3), new THREE.MeshBasicMaterial({ visible: false })); shit.position.set(-.85, TOP + .4, .25); shit.userData.invisiblePick = true; T.add(shit); PICK.push(shit); shit.userData.click = () => { playClip('shark_bark', 1); sharkHop = .5; toast('Shark:  M ũ!', 2); };
+onFrame(dt => { if (sharkHop > 0) { sharkHop -= dt; SHARK.grp.position.y = TOP + .02 + Math.abs(Math.sin(sharkHop * 12)) * .1; } else SHARK.grp.position.y = TOP + .02; });
 
 // ---- Bartender Bot ----
 const white = new THREE.MeshPhongMaterial({ color: '#e9edf3', shininess: 90 }), metal = new THREE.MeshPhongMaterial({ color: '#b9c2cf', shininess: 140, specular: '#ffffff' });
