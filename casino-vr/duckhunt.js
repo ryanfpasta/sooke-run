@@ -121,6 +121,10 @@ const BAL = { on: false, t: 0, x: 0, y: 5, dir: 1, m: new THREE.Group() };
   const star = new THREE.Mesh(new THREE.CircleGeometry(.5, 40), new THREE.MeshBasicMaterial({ map: canvasTex(bc3), transparent: true, side: THREE.DoubleSide })); star.position.set(0, .1, .97);
   BAL.m.add(env, basket, star); BAL.m.visible = false; T.add(BAL.m); }
 function balloonStart() { if (BAL.on) return; BAL.on = true; BAL.t = 0; BAL.dir = Math.random() < .5 ? 1 : -1; BAL.x = -BAL.dir * 9; BAL.y = rnd(4.3, 5.4); BAL.m.visible = true; BAL.m.position.set(BAL.x, BAL.y, -8.8); P('BONUS BALLOON!', 0, 4.6, -7, 3.2, 1.5, '#ffb3d9'); SND.gold(); }
+// Shark pops up behind the wall now and then and goes "M u" (Ryan's own Shark Bark recording). Shoot him for a bonus.
+const SHK = { s: standee(T, 'shark', 1.5, 0, -3.35, { face: false }), ph: 'hidden', t: 0, wait: -1 }; SHK.s.grp.visible = false; SHK.s.alive = false;
+function sharkUp() { if (SHK.ph !== 'hidden') return; SHK.s.grp.position.x = rnd(-3.2, 3.2) * (Math.random() < .5 ? 1 : -1) * .9; SHK.s.grp.position.y = -1.6; SHK.s.grp.visible = true; SHK.ph = 'up'; SHK.t = 0; playClip('shark_bark', .9); }
+function sharkShot() { if (SHK.ph === 'hidden' || SHK.ph === 'down') return; SHK.ph = 'down'; SHK.t = 0; D.score += 500; addChips(10); SND.gold(); playClip('shark_bark', 1); P('M ũ!  +500', SHK.s.grp.position.x, 1.8, -3, 2.6, 1.3, '#9ad8ff'); }
 function balloonPop(bull) { if (!BAL.on) return; const p = BAL.m.position.clone(); BAL.on = false; BAL.m.visible = false; D.score += bull ? 5000 : 2000; addChips(bull ? 80 : 40); SND.gold(); SND.clear(); confetti(T.localToWorld(p.clone()), 110); P(bull ? 'BULLSEYE!  +5000  ·  +80 chips' : 'BALLOON!  +2000  ·  +40 chips', p.x, p.y + 1.2, p.z + 1.4, 3.4, 1.5, '#ffb3d9'); for (const H of HANDS) pulse(H, .8, 120); drawHUD(); }
 
 // ---------------- ducks, feathers, Garry ----------------
@@ -194,9 +198,10 @@ function bang(hh, playing) {
   if (hh) { kick(hh, true); if (twoHand) for (const o of HANDS) if (o !== hh) kick(o, false); }
   const [o, d] = rayFor(); let best = null, bt = 1e9, bestMiss = 1; const r0 = renderer.xr.isPresenting ? .55 : .5;
   if (playing) for (const dk of D.ducks) { if (dk.state !== 'fly' && dk.state !== 'away') continue; dk.m.getWorldPosition(_v); if (dk.m.position.y < 1.35) continue; _v2.subVectors(_v, o); const t = _v2.dot(d); if (t < 0) continue; const miss = _v2.addScaledVector(d, -t).length(); if (miss < r0 && t < bt) { bt = t; best = dk; bestMiss = miss; } }
+  let shkHit = false; if (playing && (SHK.ph === 'up' || SHK.ph === 'stay')) { SHK.s.grp.getWorldPosition(_v); _v.y += SHK.s.grp.parent.getWorldScale(_v2).y * .7; _v2.subVectors(_v, o); const t = _v2.dot(d); if (t > 0 && t < bt && _v2.addScaledVector(d, -t).length() < .6) { shkHit = true; best = null; bt = t; } }
   let balHit = false, balBull = false; if (playing && BAL.on) { BAL.m.getWorldPosition(_v); _v2.subVectors(_v, o); const t = _v2.dot(d); if (t > 0 && t < bt && _v2.addScaledVector(d, -t).length() < 1.0) { balHit = true; best = null; bt = t; BAL.m.localToWorld(_v.set(0, .1, .97)); _v2.subVectors(_v, o); balBull = _v2.addScaledVector(d, -_v2.dot(d)).length() < .3; } } // anywhere on the balloon pops it; the bullseye pays more
   const far = bt < 1e8 ? bt : 22; _v.copy(o).addScaledVector(d, far); tracer.userData.to = _v.clone(); sparkAt(_v, !!best);
-  if (balHit) balloonPop(balBull); else if (best) { D.sHits++; if (D.mirror) send({ t: 'dk_hit', id: best.id }); else hitDuck(best, 'me', { bull: bestMiss < r0 * .4, clutch: playing && D.shots === 0 && !D.flock }); }
+  if (shkHit) sharkShot(); else if (balHit) balloonPop(balBull); else if (best) { D.sHits++; if (D.mirror) send({ t: 'dk_hit', id: best.id }); else hitDuck(best, 'me', { bull: bestMiss < r0 * .4, clutch: playing && D.shots === 0 && !D.flock }); }
   else if (playing && !D.mirror && D.streak > 0) { if (D.streak >= 4) P('STREAK LOST', 0, 3.4, -7, 2.6, 1.3, '#ff8a8a'); D.streak = 0; drawHUD(); } }
 // gunsmoke and a flash of light on a flat screen
 const SMOKE = []; { const [sc, sg] = mkCanvas(64, 64), gr = sg.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(235,235,235,.85)'); gr.addColorStop(1, 'rgba(235,235,235,0)'); sg.fillStyle = gr; sg.fillRect(0, 0, 64, 64); const st2 = canvasTex(sc);
@@ -218,11 +223,11 @@ function perWave() { return D.round >= 5 ? 2 : 1; }
 function startGame() { audio(); if (NET.on && NET.host) send({ t: 'dk_start' }); Object.assign(D, { on: true, mirror: false, waveWho: {}, goldHr: false, slow: 0, round: 1, score: 0, streak: 0, bestStreak: 0, sShots: 0, sHits: 0, startedAt: performance.now() / 1000 }); sfx('click'); startRound(); say('duck_start', 'Garry', pick(["Ay up me duck! Let's go, the ducks are out!", "Ay up! Ducks are out, me duck!"]), { now: true }); UI.dirty = true; drawBtn(false); }
 function startRound() { D.tally = Array(10).fill(0); D.wave = 0; D.hits = 0; D.per = Math.max(perWave(), peerCount() ? 2 : 1); D.need = Math.min(8, 5 + Math.floor((D.round + 1) / 2)); D.speedMul = Math.min(1.7, 1 + (D.round - 1) * .06); D.ph = 'banner'; D.t = 2.4; D.banner = 'ROUND ' + D.round; hideDucks();
   P('ROUND ' + D.round, 0, 4.2, -7, 3.6, 2.2, '#ffe45c'); SND.rack(); drawHUD(); }
-function hideDucks() { for (const dk of D.ducks) dk.m.visible = false; D.ducks = []; BAL.on = false; BAL.m.visible = false; }
+function hideDucks() { SHK.ph = 'hidden'; SHK.s.grp.visible = false; SHK.wait = -1; for (const dk of D.ducks) dk.m.visible = false; D.ducks = []; BAL.on = false; BAL.m.visible = false; }
 function spawnWave() { hideDucks(); D.waveHits = 0; D.waveWho = {}; D.sid++; D.goldHr = false; D.flock = false; D.slow = 0; D.benT = -1; D.ph = 'fly'; D.t = 0; D.startedAt = performance.now() / 1000; SND.rack(); if (!D.mirror && D.round >= 2 && Math.random() < .17) balloonStart(); gun.userData.leds.forEach(l => l.material.color.set('#ffd23a'));
   const n = D.per, base = 3.0 + Math.min(D.round, 12) * .22, picked = [];
   { const roll = Math.random(); if (D.round >= 2 && roll < .13) D.benT = rnd(1.2, 2.2); else if (D.round >= 3 && roll < .25) D.goldHr = true; else if (D.round >= 3 && D.wave >= 1 && roll < .35) D.flock = true; }
-  const extra = D.flock ? 3 : 0; D.shots0 = D.flock ? 8 : 4; D.shots = D.shots0; for (const k in D.peers) D.peers[k] = D.shots0;
+  const extra = D.flock ? 3 : 0; D.shots0 = D.flock ? 8 : 4; SHK.wait = !D.mirror && Math.random() < .4 ? rnd(1.5, 4) : -1; D.shots = D.shots0; for (const k in D.peers) D.peers[k] = D.shots0;
   if (D.goldHr) P('GOLDEN HOUR!  DOUBLE POINTS', 0, 4.2, -7, 3.6, 1.8, '#ffd54a'); if (D.flock) P('DUCK FLOCK!  +4 SHOTS', 0, 4.2, -7, 3.6, 1.8, '#9affb5');
   for (let i = 0; i < n + extra; i++) { const gold = Math.random() < .08 + D.round * .01, robin = !gold && D.round >= 2 && Math.random() < .12, pearly = !gold && !robin && D.round >= 3 && Math.random() < .1, punk = !gold && !robin && !pearly && D.round >= 5 && Math.random() < .1, kind = gold ? 'gold' : robin ? 'robin' : pearly ? 'pearly' : punk ? 'punk' : D.round < 2 ? 'mallard' : pick(D.round < 5 ? ['mallard', 'mallard', 'redhead'] : D.round < 8 ? ['mallard', 'redhead', 'redhead'] : ['mallard', 'redhead', 'blue']);
     const slot = POOL[kind].find(x => !x.m.visible && !picked.includes(x)) || makeDuck(kind); picked.push(slot); if (!POOL[kind].includes(slot)) POOL[kind].push(slot);
@@ -309,6 +314,8 @@ onFrame((dt, t) => {
   if (dog.ph !== 'hidden') { dog.t += dt; const y = dog.ph === 'up' ? Math.min(.52, -1.0 + dog.t * 4.2) : dog.ph === 'stay' ? .52 : .52 - Math.min(1.6, dog.t * 4.2);
     if (dog.ph === 'up' && dog.t > .38) { dog.ph = 'stay'; dog.t = 0; } else if (dog.ph === 'stay' && dog.t > 1.5) { dog.ph = 'down'; dog.t = 0; } else if (dog.ph === 'down' && y < -1.0) { dog.ph = 'hidden'; PUPS.forEach(p => { p.s.grp.visible = false; }); }
     PUPS.forEach((p, k) => { if (!p.on) return; const s2 = p.s; s2.grp.position.y = dog.ph === 'stay' ? .52 + (dog.laugh ? Math.abs(Math.sin(t * 20 + k * 1.7)) * .05 : 0) : y; s2.tilt = dog.laugh ? Math.sin(t * 34 + k) * .12 : Math.sin(t * 9 + k) * .05; s2.mesh.rotation.z = s2.tilt; s2.mesh.position.y = s2.h / 2; }); }
+  if (D.on && D.ph === 'fly' && SHK.wait > 0) { SHK.wait -= dt; if (SHK.wait <= 0) sharkUp(); }
+  if (SHK.ph !== 'hidden') { SHK.t += dt; const g = SHK.s.grp; if (SHK.ph === 'up') { g.position.y = Math.min(.1, -1.6 + SHK.t * 5); if (g.position.y >= .1) { SHK.ph = 'stay'; SHK.t = 0; } } else if (SHK.ph === 'stay') { g.position.y = .1 + Math.sin(SHK.t * 9) * .03; SHK.s.mesh.rotation.z = Math.sin(SHK.t * 7) * .08; if (SHK.t > 2.6) { SHK.ph = 'down'; SHK.t = 0; } } else { g.position.y -= dt * 4.5; if (g.position.y < -1.7) { SHK.ph = 'hidden'; g.visible = false; } } }
   if (BAL.on) { BAL.t += dt; BAL.x += BAL.dir * 1.3 * dt; BAL.m.position.set(BAL.x, BAL.y + Math.sin(BAL.t * 1.3) * .12, -8.8); BAL.m.rotation.z = Math.sin(BAL.t * 1.1) * .06; if (Math.abs(BAL.x) > 9.5) { BAL.on = false; BAL.m.visible = false; } }
   // feathers
   for (const f of FEATH) if (f.life > 0) { f.life -= dt; f.v.y -= dt * 2.8; f.v.x *= .98; f.m.position.addScaledVector(f.v, dt); f.m.rotation.x += f.spin * dt; f.m.rotation.z += f.spin * dt * .6; f.m.material.opacity = clamp(f.life * 1.4, 0, 1); if (f.life <= 0) f.m.visible = false; }
@@ -355,4 +362,4 @@ onFrame((dt, t) => {
 });
 KEYS.push(() => {}); void WORLD; void UI;
 // the NOTES say what this is; keep a handle for testing
-if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { DUCK: { BAL, balloonStart, balloonPop, D, GM, NET, mirrorApply, spawnWave, endWave, fireworks, dogPop, startGame, fire: pull, mouse, dog, hitDuck, SND, GUN, aim } });
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { DUCK: { SHK, sharkUp, BAL, balloonStart, balloonPop, D, GM, NET, mirrorApply, spawnWave, endWave, fireworks, dogPop, startGame, fire: pull, mouse, dog, hitDuck, SND, GUN, aim } });

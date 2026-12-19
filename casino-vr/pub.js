@@ -8,6 +8,7 @@ import { makeVoice } from './tts.js';
 import { converse } from './converse.js';
 import { LEVELS, qcat } from './quizq.js';
 import { CLIPS } from './pubclips.js';
+import { playClip, standee } from './core.js';
 import { wallTex, floorTex, ceilTex, beamTex, barTex, brickTex, flagTex, signTex, boardTex, ORDER } from './pubart.js';
 
 export const AX = -300, AZ = 300;
@@ -207,6 +208,10 @@ const hv = makeVoice({ kind: 'male', pitch: .9, rate: 1, npc: 'landlord' }); let
 const say2 = m => { msg = m; UI.dirty = true; };
 BOARDS.push(makeBoard(BG, -1.05, 1.7, .05, .5, 'THE WOOKIEE & WHISTLE', () => ({ right: 'Pretend pints', sub: TALK.hasCode() ? 'Have a natter' : 'Family code needed', subR: 'darts by the fire', msg })));
 const QUIPS = ['Welcome to the Wookiee and Whistle! What can I get you?', "Mind the dog hair. It's a pub, it comes with the place.", "Fancy a game of darts? I'll go easy on you. Probably.", 'Proper pint, that. Well, pretend proper.', "Oi oi! Look what the cat dragged in. What'll it be, then?", "Don't just stand there gawping like a lemon. Say something!", "Your round, is it? No? Typical.", 'Blimey, look at the state of you. Pull up a stool.'];
+// Shark stands next to the landlord; click him for the bark (Ryan's own "Shark Bark" recording)
+const SHARK = standee(BG, 'shark', 1.0, -.5, -.2, { y: 1.04 }); let sharkHop = 0;
+const shit = new THREE.Mesh(new THREE.BoxGeometry(.6, 1.0, .4), new THREE.MeshBasicMaterial({ visible: false })); shit.position.set(-.5, 1.54, -.2); BG.add(shit); PICK.push(shit); shit.userData.click = () => { playClip('shark_bark', 1); sharkHop = .5; toast('Shark:  M ũ!', 2); };
+onFrame(dt => { if (sharkHop > 0) { sharkHop -= dt; SHARK.grp.position.y = 1.04 + Math.abs(Math.sin(sharkHop * 12)) * .12; } else SHARK.grp.position.y = 1.04; });
 const lhit = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.9, .6), new THREE.MeshBasicMaterial({ visible: false })); lhit.position.set(0, .95, 0); LL.add(lhit); PICK.push(lhit); lhit.userData.click = () => { CONV.interrupt(); hv.stop(); lt = 2; L(pick(QUIPS)); sfx('click'); };
 async function chat(text) { if (busy) return; if (RIG.at === 'publandlord' && qVoice(text)) return; CONV.interrupt(); busy = true; say2('You: ' + text); const r = await TALK.ask(CNAME[me()], text, 'landlord'); busy = false; if (RIG.area !== 'pub') return; if (r.error) { say2(r.error); return; } say2('Landlord: ' + r.reply.slice(0, 60) + (r.reply.length > 60 ? '...' : '')); lt = 2.5 + r.reply.length * .04; L(r.reply); }
 const LABEL = { listening: '🎤 Listening... just talk', loading: '🎤 Getting ready...', thinking: '💭 Landlord is thinking...', wait: '💬 Landlord is talking...', paused: '🎤 Paused. Tap to talk', tap: '🎤 Tap, then just talk', off: '💬 Talk to the landlord', blocked: '🎤 Mic blocked', nomic: '🎤 No mic found', failed: '🎤 Voice not working' };
