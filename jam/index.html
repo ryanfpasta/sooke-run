@@ -714,7 +714,7 @@ $('fsBtn').onclick = () => { if (DESKTOP && DESKTOP.fullscreen) return DESKTOP.f
 $('goBtn').onclick = () => startSong();
 $('sookeBtn').onclick = () => { if (DESKTOP && DESKTOP.openGame) DESKTOP.openGame('sooke'); else location.href = '../sooke/'; };
 $('casinoBtn').onclick = () => { if (DESKTOP && DESKTOP.openGame) DESKTOP.openGame('casino'); else location.href = '../casino/'; };
-{ $('quitApp').hidden = false; $('quitApp').textContent = '⌂ Arcade menu'; $('quitApp').onclick = () => DESKTOP && DESKTOP.openGame ? DESKTOP.openGame('arcade') : (location.href = '../'); }
+{ $('quitApp').hidden = false; $('quitApp').textContent = '⌂ Universe menu'; $('quitApp').onclick = () => DESKTOP && DESKTOP.openGame ? DESKTOP.openGame('arcade') : (location.href = '../'); }
 // web copy: go full screen on the first click or key press (browsers only allow it after one)
 if (!DESKTOP) { let fsTried = false; const goFs = () => { if (fsTried) return; fsTried = true; const el = document.documentElement; try { if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {}); } catch (e) {} };
   addEventListener('pointerdown', goFs, { capture: true }); addEventListener('keydown', goFs, { capture: true }); }

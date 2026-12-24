@@ -217,7 +217,7 @@ export function chipButton(parent, d, x, y, z, sel, onPick) { return railButton(
 const BOARD = makeBoard(T, 1.0, 1.5, -1.4, -.2, 'FREAKINATOR CRAPS', () => ({ right: CR.point ? 'Point: ' + CR.point : 'Point: OFF', rightCol: CR.point ? '#fff' : '#ffb3b3', sub: `Streak ${CR.streak % 3}/3 · Run ${CR.run} (best ${SAVE.runBest || 0}) · ${CR.hist.slice(-6).join(' ') || 'no rolls yet'}`, subR: `On the table: ${onTable()}`,
   msg: DICE.state === 'remote' ? 'Someone else is shooting. Watch the dice!' : CR.take ? 'Take back: point at a bet to take chips off' : CR.msg || (CR.phase === 'come' ? 'Come-out roll: bet the Pass Line, then grab the dice and throw!' : `Point is ${CR.point}. Roll a ${CR.point} before a 7!`) }));
 const RY2 = RY + .045, RZ = HZ + RAILW / 2 + .005;
-railButton(T, .2, -1.22, RY2, RZ, btnText('◀ Arcade'), () => { leaveAll(); });
+railButton(T, .2, -1.22, RY2, RZ, btnText('◀ Universe'), () => { leaveAll(); });
 railButton(T, .3, -.92, RY2, RZ, btnText(() => SAVE.chips.toLocaleString(), 'Freak Chips', '#fff'), () => {});
 DEN.forEach((d, i) => chipButton(T, d, -.66 + i * .11, RY2, RZ, () => CR.denom, v => { CR.denom = v; }));
 railButton(T, .22, .3, RY2, RZ, btnText('ROLL', 'for me'), () => autoRoll());

@@ -1,4 +1,4 @@
-# Phantom Disturbance Arcade
+# Phantom Disturbance Universe
 
 The landing page (`www.phantomdisturbance.com/`) holds all three family games:
 
@@ -7,7 +7,7 @@ The landing page (`www.phantomdisturbance.com/`) holds all three family games:
 - **Casino Freakinator**: `/casino/`
 - **Casino Freakinator VR**: `/casino-vr/` (WebXR, Meta Quest browser or any screen)
 
-Each game has a ⌂ Arcade button back to the landing page.
+Each game has a ⌂ Universe button back to the landing page.
 
 # The Sooke Run
 
