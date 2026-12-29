@@ -69,7 +69,7 @@ crew.forEach(s => s.face = false);
 // ---- buttons ----
 const st = station('falcon', 'FALCON RIDE', AX, AZ, 0, 'falcon', { place: 'Rooms', noSign: true }); st.grp.visible = false;
 const btnGrp = new THREE.Group(); CP.add(btnGrp);
-const Q = { on: false, t: 0, u: 0, wave: 0, score: 0, shields: 100, bomb: 1, left: 0, next: 0, pause: 0, boss: null, shots: 0, hits: 0, party: 0, end: 0, cool: 0, msg: 'Press START QUEST', flash: 0, side: 0, shake: 0, alarm: 0, combo: 0, comboT: 0, mult: 1, rapid: 0, wsh: 0, wh: 0, told: 0, downs: 0, maxCombo: 0, squads: 0, perfect: 0, waveHurt: false, lastSq: 0, seen: {} };
+const Q = { on: false, t: 0, u: 0, wave: 0, score: 0, shields: 100, drive: 60, vol: 0, drives: 0, left: 0, next: 0, pause: 0, boss: null, shots: 0, hits: 0, party: 0, end: 0, cool: 0, msg: 'Press START QUEST', flash: 0, side: 0, shake: 0, alarm: 0, combo: 0, comboT: 0, mult: 1, rapid: 0, wsh: 0, wh: 0, told: 0, downs: 0, maxCombo: 0, squads: 0, perfect: 0, waveHurt: false, lastSq: 0, seen: {} };
 const HIT = { t: 0, kill: 0 };
 const EYE = new THREE.Vector3(0, 1.45, .3);
 // three levels: ROOKIE is the old gentle dog-fight; PILOT and ACE shoot back harder, dodge, and give less aim help
@@ -77,7 +77,7 @@ const LV = [{ name: 'ROOKIE', hp: 1, bolt: 6, bspd: 36, dodge: 0, assist: 1, spd
   { name: 'PILOT', hp: 1.4, bolt: 7, bspd: 44, dodge: .6, assist: .65, spd: 1.12, n: 1.2, heal: 10, bheal: 16, bossHp: 1.2, shots: [[-54, -34, -22], [-62, -46, -32, -20]] },
   { name: 'ACE', hp: 2, bolt: 11, bspd: 56, dodge: 1.2, assist: .35, spd: 1.3, n: 1.6, heal: 5, bheal: 8, bossHp: 1.6, shots: [[-62, -46, -30], [-68, -56, -44, -32, -20]] }];
 const lvl = () => LV[clamp(VRS.falconLvl === undefined ? 1 : VRS.falconLvl, 0, 2)];
-railButton(btnGrp, .44, -.55, .92, -.6, btnText(() => !Q.on ? 'START' : Q.bomb ? 'BOMB' : 'FIRE!', () => !Q.on ? 'begin the quest' : Q.bomb ? 'Party Bomb: 1 left' : 'bomb used'), () => Q.on ? bomb() : start(), .55);
+railButton(btnGrp, .44, -.55, .92, -.6, btnText(() => !Q.on ? 'START' : Q.party > 0 ? 'PARTY!' : Q.drive >= 100 ? 'ENGAGE!' : Math.floor(Q.drive) + '%', () => !Q.on ? 'begin the quest' : Q.party > 0 ? 'Party Drive on' : Q.drive >= 100 ? 'PARTY DRIVE' : 'Party Drive charging'), () => Q.on ? engage() : start(), .55);
 railButton(btnGrp, .3, 0, .92, -.6, btnText(() => lvl().name, 'difficulty'), () => { if (!Q.on) { VRS.falconLvl = ((VRS.falconLvl === undefined ? 1 : VRS.falconLvl) + 1) % 3; saveVR(); Q.msg = 'Difficulty: ' + lvl().name; BTNS.forEach(redraw); sfx('click'); } }, .55);
 railButton(btnGrp, .3, .55, .92, -.6, btnText('EXIT', 'to casino'), () => goStation('back_falcon'), .55);
 
@@ -167,17 +167,19 @@ function engineOff() { if (!eng) return; try { eng.g.gain.setTargetAtTime(0, AC.
 function beep() { if (!audio()) return; const t = AC.currentTime, o = AC.createOscillator(), v = AC.createGain(); o.type = 'square'; o.frequency.value = 880; v.gain.setValueAtTime(.035, t); v.gain.exponentialRampToValueAtTime(.001, t + .12); o.connect(v); v.connect(AC.destination); o.start(t); o.stop(t + .14); }
 
 // ---- score display and the radar on the dash ----
-const [hudC, hudG] = mkCanvas(1024, 200), hudT = canvasTex(hudC);
-const HUD = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0 * 200 / 1024), new THREE.MeshBasicMaterial({ map: hudT, transparent: true, depthTest: false })); HUD.position.set(0, 2.08, -1.05); HUD.rotation.x = .3; HUD.renderOrder = 15; CP.add(HUD);
+const [hudC, hudG] = mkCanvas(1024, 250), hudT = canvasTex(hudC);
+const HUD = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0 * 250 / 1024), new THREE.MeshBasicMaterial({ map: hudT, transparent: true, depthTest: false })); HUD.position.set(0, 2.08, -1.05); HUD.rotation.x = .3; HUD.renderOrder = 15; CP.add(HUD);
 let hudSig = '';
-function drawHud() { const sig = [Q.score, Q.wave, Math.round(Q.shields), Q.msg, VRS.falconBest || 0, Q.boss ? Math.ceil(Q.boss.hp) : '', Q.mult, Q.rapid > 0 ? 1 : 0].join('|'); if (sig === hudSig) return; hudSig = sig; const g = hudG;
-  g.clearRect(0, 0, 1024, 200); g.fillStyle = 'rgba(8,10,20,.62)'; rr(g, 2, 2, 1020, 196, 30); g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(255,213,74,.85)'; rr(g, 5, 5, 1014, 190, 26); g.stroke(); g.textBaseline = 'middle';
+function drawHud() { const sig = [Q.score, Q.wave, Math.round(Q.shields), Q.msg, VRS.falconBest || 0, Q.boss ? Math.ceil(Q.boss.hp) : '', Q.mult, Q.rapid > 0 ? 1 : 0, Math.floor(Q.drive / 2), Math.ceil(Q.party), Q.drive >= 100 ? Math.floor(performance.now() / 250) % 2 : 0].join('|'); if (sig === hudSig) return; hudSig = sig; const g = hudG;
+  g.clearRect(0, 0, 1024, 250); g.fillStyle = 'rgba(8,10,20,.62)'; rr(g, 2, 2, 1020, 246, 30); g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(255,213,74,.85)'; rr(g, 5, 5, 1014, 240, 26); g.stroke(); g.textBaseline = 'middle';
   g.textAlign = 'left'; g.fillStyle = '#ffd54a'; g.font = `900 76px ${SANS}`; g.fillText('SCORE ' + Q.score.toLocaleString(), 34, 66);
   if (Q.mult > 1) { g.textAlign = 'left'; g.fillStyle = '#ff7a3a'; g.font = `900 64px ${SANS}`; g.fillText('x' + Q.mult, 640, 66); } if (Q.rapid > 0) { g.textAlign = 'left'; g.fillStyle = '#ffe27a'; g.font = `800 26px ${SANS}`; g.fillText('RAPID FIRE', 760, 90); }
   g.textAlign = 'right'; g.font = `800 36px ${SANS}`; g.fillStyle = '#fff'; g.fillText(Q.wave > 3 ? 'MOTHERSHIP' : Q.wave ? `WAVE ${Q.wave} of 3` : 'FALCON QUEST', 990, 46); g.fillStyle = '#9fd6ff'; g.font = `700 28px ${SANS}`; g.fillText('Best ' + (VRS.falconBest || 0).toLocaleString(), 990, 90);
   g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `800 28px ${SANS}`; g.fillText('SHIELDS', 34, 130); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(176, 114, 300, 32); g.fillStyle = Q.shields > 50 ? '#3ddc6a' : Q.shields > 25 ? '#ffb340' : '#ff4040'; g.fillRect(176, 114, 3 * Q.shields, 32);
   if (Q.boss) { g.fillStyle = '#fff'; g.fillText('BOSS', 510, 130); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(600, 114, 390, 32); g.fillStyle = '#ff3d9a'; g.fillRect(600, 114, 390 * Math.max(0, Q.boss.hp) / Q.boss.max, 32); }
-  g.textAlign = 'center'; g.fillStyle = '#ffe9a8'; g.font = `700 30px ${SANS}`; g.fillText(Q.msg, 512, 173); hudT.needsUpdate = true; }
+  { const on = Q.party > 0, full = Q.drive >= 100, blink = full && Math.floor(performance.now() / 250) % 2, k = on ? Q.party / DRIVE_T : Q.drive / 100; g.textAlign = 'left'; g.fillStyle = '#ff9ff0'; g.font = `800 28px ${SANS}`; g.fillText('PARTY DRIVE', 34, 178); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(240, 162, 750, 32); g.fillStyle = on ? '#ff5fe0' : full ? (blink ? '#ffffff' : '#ffd54a') : '#b04ad0'; g.fillRect(240, 162, 750 * clamp(k, 0, 1), 32);
+    if (full || on) { g.textAlign = 'center'; g.fillStyle = '#1a0620'; g.font = `900 28px ${SANS}`; g.fillText(on ? 'PARTY!  DOUBLE POINTS' : 'READY!  Grip / A / B to engage', 615, 179); } }
+  g.textAlign = 'center'; g.fillStyle = '#ffe9a8'; g.font = `700 30px ${SANS}`; g.fillText(Q.msg, 512, 223); hudT.needsUpdate = true; }
 let dashAt = 0;
 function drawDash(t, party) { if (t - dashAt < .066) return; dashAt = t; const g = dashC[1]; g.fillStyle = '#10141c'; g.fillRect(0, 0, 1024, 256);
   // radar: a forward fan; you at the bottom, raiders as dots, their shots as small red ones
@@ -189,15 +191,15 @@ function drawDash(t, party) { if (t - dashAt < .066) return; dashAt = t; const g
   g.fillStyle = '#7dff9a'; g.beginPath(); g.moveTo(rx + rw / 2, ry + rh - 12); g.lineTo(rx + rw / 2 - 7, ry + rh); g.lineTo(rx + rw / 2 + 7, ry + rh); g.fill();
   // panel lights and the name
   for (let i = 0; i < 24; i++) { const on = Math.sin(t * (2 + i % 5) + i) > 0, col = party ? `hsl(${(i * 37 + t * 300) % 360},90%,60%)` : on ? ['#ff4040', '#40ff70', '#ffd54a', '#7fd3ff'][i % 4] : '#2c313c'; g.fillStyle = col; g.fillRect(360 + (i % 12) * 52, 40 + Math.floor(i / 12) * 58, 34, 34); }
-  g.fillStyle = Q.shields > 25 || Math.floor(t * 4) % 2 ? '#7fd3ff' : '#ff4040'; g.font = `800 40px ${SANS}`; g.textAlign = 'center'; g.fillText(party ? '★ PARTY BOMB ★' : 'FREAKINATOR GUNSHIP', 690, 206);
-  g.fillStyle = Q.bomb ? '#ffd54a' : '#444'; g.beginPath(); g.arc(960, 80, 36, 0, 7); g.fill(); g.fillStyle = '#10141c'; g.font = `900 22px ${SANS}`; g.fillText('BOMB', 960, 82); dashT.needsUpdate = true; }
+  g.fillStyle = Q.shields > 25 || Math.floor(t * 4) % 2 ? '#7fd3ff' : '#ff4040'; g.font = `800 40px ${SANS}`; g.textAlign = 'center'; g.fillText(party ? '★ PARTY DRIVE ★' : 'FREAKINATOR GUNSHIP', 690, 206);
+  g.fillStyle = Q.drive >= 100 || party ? '#ffd54a' : '#444'; g.beginPath(); g.arc(960, 80, 36, 0, 7); g.fill(); g.fillStyle = '#10141c'; g.font = `900 20px ${SANS}`; g.fillText('PARTY', 960, 82); dashT.needsUpdate = true; }
 const BANNER = textPlane(CP, 2.2, .42, `900 130px ${SANS}`, '#7ff0ff', '#10103a'); BANNER.position.set(0, 1.78, -2.1); BANNER.material.depthTest = false; BANNER.renderOrder = 16; let bannerT = 0;
 function banner(s, d = 2.5) { BANNER.userData.draw(s); BANNER.visible = true; bannerT = d; }
 
 // ---- the quest ----
-const WAVES = [{ n: 12, every: 1.3, speed: 12, ace: .12, name: 'RAIDERS!' }, { n: 15, every: 1.15, speed: 13.5, ace: .25, name: 'WAVE 2' }, { n: 18, every: 1.0, speed: 15, ace: .4, name: 'WAVE 3' }];
+const WAVES = [{ n: 16, every: 1.05, speed: 12, ace: .12, name: 'RAIDERS!' }, { n: 21, every: .95, speed: 13.5, ace: .25, name: 'WAVE 2' }, { n: 26, every: .85, speed: 15, ace: .4, name: 'WAVE 3' }];
 function clearShips() { for (const o of PICKS) SHIPS.remove(o.m); PICKS.length = 0; for (const e of EN) SHIPS.remove(e.g); EN.length = 0; for (const b of BOLTS) SHIPS.remove(b.m); BOLTS.length = 0; Q.boss = null; for (const k in SQ) delete SQ[k]; }
-function start() { if (Q.on) return; if (Q.end > 0) { CP.position.set(0, 0, 0); CP.rotation.y = 0; } clearShips(); Object.assign(Q, { on: true, t: 0, u: 0, wave: 0, score: 0, shields: 100, bomb: 1, left: 0, next: 0, pause: 4, shots: 0, hits: 0, party: 0, end: 0, shake: 0, combo: 0, comboT: 0, mult: 1, rapid: 0, wsh: 0, wh: 0, told: 0, downs: 0, maxCombo: 0, squads: 0, perfect: 0, waveHurt: false, lastSq: 0, seen: {}, msg: 'Aim and hold fire. Shoot their pink shots down too!' });
+function start() { if (Q.on) return; Q.party = 0; driveEnd(); if (Q.end > 0) { CP.position.set(0, 0, 0); CP.rotation.y = 0; } clearShips(); Object.assign(Q, { on: true, t: 0, u: 0, wave: 0, score: 0, shields: 100, drive: 60, vol: 0, drives: 0, left: 0, next: 0, pause: 4, shots: 0, hits: 0, party: 0, end: 0, shake: 0, combo: 0, comboT: 0, mult: 1, rapid: 0, wsh: 0, wh: 0, told: 0, downs: 0, maxCombo: 0, squads: 0, perfect: 0, waveHurt: false, lastSq: 0, seen: {}, msg: 'Hold fire! Kills charge the PARTY DRIVE.' });
   say('falcon_board', 'Stef', 'Everybody in! Next stop, Sooke!', { now: true }); say('q_dylan_start', 'Dylan', "Raiders dead ahead! Grab the gun and blast 'em!"); sfx('whoosh'); engineOn(); BTNS.forEach(redraw); }
 function nextWave() { Q.wave++; if (Q.wave <= 3) { const w = WAVES[Q.wave - 1]; Q.left = Math.round(w.n * lvl().n); Q.next = 0; Q.wsh = 0; Q.wh = 0; Q.waveHurt = false; banner(w.name); if (Q.wave > 1) { Q.shields = Math.min(100, Q.shields + lvl().heal); say('q_stef_wave', 'Stef', 'More of them! Keep shooting!'); } }
   else { Q.boss = addShip('boss', 14); Q.shields = Math.min(100, Q.shields + lvl().bheal); Q.msg = 'Shoot the glowing pink core!'; banner('THE MOTHERSHIP!', 3); say('q_dylan_boss', 'Dylan', "Uh oh. That's the mothership. Give it everything!", { now: true }); } }
@@ -208,35 +210,47 @@ function finish(won) { Q.on = false; const bonus = won ? Math.round(Q.shields) *
   Q.msg = `${won ? 'Quest complete!' : 'Shields gone.'} +${chips} chips · RANK ${rank}${best ? ' · NEW BEST!' : ''}`; banner(won ? 'SOOKE IS SAVED!' : 'TRY AGAIN!', 6);
   if (won) { say('q_stef_win', 'Stef', 'You did it! Sooke is saved!', { now: true }); confetti(CP.localToWorld(new THREE.Vector3(0, 2, -1.5)), 250); pulseAll(.9, 500); sfx('big'); }
   else say('q_dylan_lose', 'Dylan', 'Shields are gone! Limping home. Want another go?', { now: true }); BTNS.forEach(redraw); }
-function bomb() { if (!Q.on || !Q.bomb) return; Q.bomb = 0; Q.party = 3; say('s_party_drive', 'Dylan', 'Engage Party Drive!', { now: true }); sfx('big'); pulseAll(1, 500); streaks.visible = true; Q.shake = .06;
-  for (const e of EN.slice()) if (!e.dying) damage(e, e.boss ? 8 : 9); for (const b of BOLTS) { sparkAt(b.m.position, 5, '#ff8080'); SHIPS.remove(b.m); } BOLTS.length = 0; BTNS.forEach(redraw); }
+// PARTY DRIVE: kills charge it. Engaged, both cannons lock on to the five nearest raiders at once, their shots are swatted down,
+// you cannot be hurt, points double, and a fresh swarm flies in so there is plenty to hit.
+const DRIVE_T = 9, DRIVE_HITS = 5;
+function charge(n) { if (!Q.on || Q.party > 0 || Q.drive >= 100) return; Q.drive = Math.min(100, Q.drive + n); if (Q.drive >= 100) { banner('PARTY DRIVE READY!', 2); toast('Party Drive ready: squeeze the grip, press A or B, or hit ENGAGE', 4); sfx('ding'); pulseAll(.7, 250); } BTNS.forEach(redraw); }
+function engage() { if (!Q.on || Q.party > 0) return; if (Q.drive < 100) { sfx('back'); toast('Party Drive is ' + Math.floor(Q.drive) + '% charged. Keep shooting!', 1.6); return; }
+  Q.drive = 0; Q.party = DRIVE_T; Q.vol = 0; Q.drives++; say('s_party_drive', 'Dylan', 'Engage Party Drive!', { now: true }); sfx('big'); pulseAll(1, 500); streaks.visible = true; Q.shake = .06; banner('PARTY DRIVE!', 2);
+  for (const b of BOLTS) { sparkAt(b.m.position, 5, '#ff8080'); SHIPS.remove(b.m); } BOLTS.length = 0;
+  const sp = (Q.wave >= 1 && Q.wave <= 3 ? WAVES[Q.wave - 1].speed : 13) * lvl().spd * .8; addSquad('scout', 5, sp); addSquad('scout', 4, sp * .85); BTNS.forEach(redraw); }
+function volley() { const list = EN.filter(e => !e.dying && e.g.position.z > -115).sort((p, q) => q.g.position.z - p.g.position.z).slice(0, DRIVE_HITS); Q.side ^= 1;
+  list.forEach((e, i) => { const end = e.boss ? CP.worldToLocal(e.g.userData.core.getWorldPosition(new THREE.Vector3())) : e.g.position.clone(); const L = LAS[lasI++ % LAS.length], s = (Q.side + i) & 1; L.a.copy(CANNON[s]); L.b.copy(end); L.t = 0; L.m.visible = true; L.m.children[1].material.color.setHSL(Math.random(), 1, .6); CG[s].recoil = 1; CG[s].flash = 1; damage(e, e.boss ? .45 : 1.1); });
+  if (list.length) { zapSound(rnd(1300, 2300), .045); pulseAll(.25, 25); } for (const o of PICKS.slice()) grab(o); }
+function driveTick(dt) { if (!Q.on || Q.party <= 0) return; Q.vol -= dt; if (Q.vol <= 0) { Q.vol = .14; volley(); }
+  for (const b of BOLTS.slice()) if (b.t > .45) shootDown(b); }
+function driveEnd() { streaks.visible = false; for (const L of LAS) L.m.children[1].material.color.set('#3dff55'); BTNS.forEach(redraw); }
 const wpos = e => e.boss ? e.g.userData.core.getWorldPosition(new THREE.Vector3()) : e.g.getWorldPosition(new THREE.Vector3());
 function damage(e, n) { if (e.dying) return; e.hp -= n; e.flash = 1; const local = CP.worldToLocal(wpos(e));
-  if (e.boss) Q.score += 25 * Math.min(n, e.hp + n); if (e.hp > 0) { sparkAt(local, e.boss ? 10 : 7, '#ffd890'); if (e.boss && Math.random() < .3) boom(local.clone().add(_w.set(rnd(-3, 3), rnd(-2, 2), rnd(-1, 1))), 2); return; }
-  Q.combo++; Q.maxCombo = Math.max(Q.maxCombo, Q.combo); Q.comboT = 4.5; Q.mult = Math.min(5, 1 + Math.floor(Q.combo / 3)); const pts = (e.boss ? 5000 : e.kind === 'bomber' ? 600 : e.kind === 'ace' ? 400 : 150) * Q.mult; Q.score += pts; if (!e.boss && Math.random() < (e.kind === 'bomber' ? .7 : e.kind === 'ace' ? .35 : .1)) dropOrb(local); pop(CP, '+' + pts + (Q.mult > 1 ? '  x' + Q.mult : ''), local.x, local.y + 1.5, local.z, e.boss ? 8 : 4, 1, '#ffd54a'); pulseAll(.5, 60); HIT.kill = .35;
+  if (e.boss) { Q.score += Math.round(25 * Math.min(n, e.hp + n)); charge(n * 2.2); } if (e.hp > 0) { sparkAt(local, e.boss ? 10 : 7, '#ffd890'); if (e.boss && Math.random() < .3) boom(local.clone().add(_w.set(rnd(-3, 3), rnd(-2, 2), rnd(-1, 1))), 2); return; }
+  Q.combo++; Q.maxCombo = Math.max(Q.maxCombo, Q.combo); Q.comboT = 4.5; Q.mult = Math.min(5, 1 + Math.floor(Q.combo / 3)); const pts = (e.boss ? 5000 : e.kind === 'bomber' ? 600 : e.kind === 'ace' ? 400 : 150) * Q.mult * (Q.party > 0 ? 2 : 1); Q.score += pts; charge(e.kind === 'bomber' ? 18 : e.kind === 'ace' ? 13 : 9); if (!e.boss && Math.random() < (e.kind === 'bomber' ? .7 : e.kind === 'ace' ? .35 : .1)) dropOrb(local); pop(CP, '+' + pts + (Q.mult > 1 ? '  x' + Q.mult : ''), local.x, local.y + 1.5, local.z, e.boss ? 8 : 4, 1, '#ffd54a'); pulseAll(.5, 60); HIT.kill = .35;
   if (!e.boss && Math.random() < .09 && me() !== 'kane') say('q_kane_shot', 'Kane', 'Nice shot!', { ifQuiet: true });
   e.dying = e.boss ? 2.6 : .5; e.boomT = 0; e.peel = null; if (e.boss) Q.boss = null;
   if (e.squad && SQ[e.squad] !== undefined) { SQ[e.squad]--; if (SQ[e.squad] <= 0) { delete SQ[e.squad]; const bp = 300 * Q.mult; Q.score += bp; Q.squads++; pop(CP, 'SQUADRON DOWN! +' + bp, local.x, local.y + 3, local.z, 5, 1, '#7ff0ff'); dropOrb(local); sfx('big'); } } }
-function hurt(n) { Q.waveHurt = true; Q.combo = 0; Q.mult = 1; Q.shields = Math.max(0, Q.shields - n); Q.flash = 1; Q.shake = Math.max(Q.shake, .05); sfx('slap'); pulseAll(.9, 150); if (Q.shields <= 50 && Q.shields + n > 50 && me() !== 'kaylee') say('q_kaylee_hit', 'Kaylee', "We're getting hit!", { ifQuiet: true }); if (Q.shields <= 0) finish(false); }
+function hurt(n) { if (Q.party > 0) return; Q.waveHurt = true; Q.combo = 0; Q.mult = 1; Q.shields = Math.max(0, Q.shields - n); Q.flash = 1; Q.shake = Math.max(Q.shake, .05); sfx('slap'); pulseAll(.9, 150); if (Q.shields <= 50 && Q.shields + n > 50 && me() !== 'kaylee') say('q_kaylee_hit', 'Kaylee', "We're getting hit!", { ifQuiet: true }); if (Q.shields <= 0) finish(false); }
 
 // ---- aiming ----
 const AIM = { o: new THREE.Vector3(), d: new THREE.Vector3(0, 0, -1), yaw: 0, pitch: .06, H: null, mouse: false, down: false };
 const mray = new THREE.Raycaster(), mv = new THREE.Vector2(), keys = {}; const cvs = document.querySelector('canvas');
 function mouseAim(e) { const r = cvs.getBoundingClientRect(); mv.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); AIM.mouse = true; }
 addEventListener('pointermove', e => { if (RIG.area === 'falcon' && e.target.tagName === 'CANVAS') mouseAim(e); });
-addEventListener('pointerdown', e => { if (RIG.area !== 'falcon' || e.target.tagName !== 'CANVAS' || renderer.xr.isPresenting) return; mouseAim(e); mray.setFromCamera(mv, camera); const h = pick3(mray.ray.origin, mray.ray.direction); if (!(h && h.object.userData.click)) { AIM.down = true; toLocal(mray.ray.origin, mray.ray.direction); fire(); } });
+addEventListener('pointerdown', e => { if (RIG.area !== 'falcon' || e.target.tagName !== 'CANVAS' || renderer.xr.isPresenting) return; if (e.button === 2) return; mouseAim(e); mray.setFromCamera(mv, camera); const h = pick3(mray.ray.origin, mray.ray.direction); if (!(h && h.object.userData.click)) { AIM.down = true; toLocal(mray.ray.origin, mray.ray.direction); fire(); } });
 addEventListener('pointerup', () => AIM.down = false);
 addEventListener('keydown', e => { if (RIG.area === 'falcon') keys[e.code] = true; }); addEventListener('keyup', e => keys[e.code] = false);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 function toLocal(o, d) { CP.updateMatrixWorld(true); AIM.o.copy(o); CP.worldToLocal(AIM.o); AIM.d.copy(o).add(d); CP.worldToLocal(AIM.d).sub(AIM.o).normalize(); }
 function updateAim(dt) { let trigger = false;
   if (renderer.xr.isPresenting) { // the controller that pulled the trigger last does the aiming (right hand to start)
-    const list = HANDS.filter(H => H.src); for (const H of list) { const gp = H.src.gamepad, on = H.isHand ? H.pinch : !!(gp && gp.buttons[0] && gp.buttons[0].pressed); if (on) { if (!AIM.H || !AIM.H.on) AIM.H = H; } H.on = on; }
+    const list = HANDS.filter(H => H.src); for (const H of list) { const gp = H.src.gamepad, on = H.isHand ? H.pinch : !!(gp && gp.buttons[0] && gp.buttons[0].pressed); if (on) { if (!AIM.H || !AIM.H.on) AIM.H = H; } H.on = on; if (gp && gp.buttons[1] && gp.buttons[1].pressed && Q.on && Q.party <= 0 && Q.drive >= 100) engage(); }
     const H = AIM.H && AIM.H.src ? AIM.H : list.find(h => h.src.handedness === 'right') || list[0]; if (H) { const [o, d] = handRay(H); toLocal(o, d); const h = pick3(o, d); trigger = !!H.on && !(h && h.object.userData.click); AIM.H = H; } }
   else { const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [], gp = pads[0];
     let ax = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), ay = (keys.ArrowUp || keys.KeyW ? 1 : 0) - (keys.ArrowDown || keys.KeyS ? 1 : 0);
     if (gp) { if (Math.abs(gp.axes[0]) > .15) ax += gp.axes[0]; if (Math.abs(gp.axes[1]) > .15) ay -= gp.axes[1]; const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed); if (b(0) || b(7)) trigger = true;
-      if ((b(9) || b(3)) && !AIM.padStart) Q.on ? bomb() : start(); AIM.padStart = b(9) || b(3); if (b(0) && !Q.on && Q.end <= 4 && !AIM.padA) start(); AIM.padA = b(0); }
+      if ((b(9) || b(3)) && !AIM.padStart) Q.on ? engage() : start(); AIM.padStart = b(9) || b(3); if (b(0) && !Q.on && Q.end <= 4 && !AIM.padA) start(); AIM.padA = b(0); }
     if (ax || ay) AIM.mouse = false;
     if (AIM.mouse) { mray.setFromCamera(mv, camera); toLocal(mray.ray.origin, mray.ray.direction); }
     else { AIM.yaw = clamp(AIM.yaw + ax * dt * .9, -.6, .6); AIM.pitch = clamp(AIM.pitch + ay * dt * .7, -.12, .42); AIM.o.copy(EYE); AIM.d.set(Math.sin(AIM.yaw), Math.sin(AIM.pitch), -Math.cos(AIM.yaw)).normalize(); }
@@ -255,7 +269,7 @@ function grab(o) { const i = PICKS.indexOf(o); if (i < 0) return; PICKS.splice(i
 function pickOrb() { let best = null, bd = 1e9; for (const o of PICKS) { _b.subVectors(o.m.position, AIM.o); const along = _b.dot(AIM.d); if (along < 3) continue; const off = _b.addScaledVector(AIM.d, -along).length(); if (off < 1.8 + along * .03 && along < bd) { bd = along; best = o; } } return best; }
 // their shots can be shot down too
 function pickBolt() { let best = null, bd = 1e9; for (const b of BOLTS) { _b.subVectors(b.m.position, AIM.o); const along = _b.dot(AIM.d); if (along < 3) continue; const off = _b.addScaledVector(AIM.d, -along).length(); if (off < 1.7 + along * .04 && along < bd) { bd = along; best = b; } } pickBolt.d = bd; return best; }
-function shootDown(b) { Q.downs++; Q.combo++; Q.maxCombo = Math.max(Q.maxCombo, Q.combo); Q.comboT = 4.5; Q.mult = Math.min(5, 1 + Math.floor(Q.combo / 3)); const i = BOLTS.indexOf(b); if (i < 0) return; BOLTS.splice(i, 1); SHIPS.remove(b.m); sparkAt(b.m.position, 12, '#ff9ac0'); flashAt(b.m.position, 4, '#ff6aa8'); Q.score += 10 * Q.mult; tickSound(); HIT.t = .15; boomSound(.6); }
+function shootDown(b) { Q.downs++; Q.combo++; Q.maxCombo = Math.max(Q.maxCombo, Q.combo); Q.comboT = 4.5; Q.mult = Math.min(5, 1 + Math.floor(Q.combo / 3)); const i = BOLTS.indexOf(b); if (i < 0) return; BOLTS.splice(i, 1); SHIPS.remove(b.m); sparkAt(b.m.position, 12, '#ff9ac0'); flashAt(b.m.position, 4, '#ff6aa8'); Q.score += 10 * Q.mult; charge(3); tickSound(); HIT.t = .15; boomSound(.6); }
 function fire() { if (!Q.on || Q.cool > 0) return; Q.cool = Q.rapid > 0 ? .065 : .11; Q.side ^= 1; let [e, dist] = target(), bolt = pickBolt(), orb = null; if (bolt && e && pickBolt.d > dist) bolt = null; if (bolt) { e = null; dist = pickBolt.d; } else if (!e) orb = pickOrb(); const end = AIM.o.clone().addScaledVector(AIM.d, e || bolt ? dist : 70); if (bolt) end.copy(bolt.m.position); else if (orb) end.copy(orb.m.position);
   const L = LAS[lasI++ % LAS.length]; if (bolt) Q.wh++; Q.wsh++; L.a.copy(CANNON[Q.side]); L.b.copy(end); L.t = 0; L.m.visible = true; CG[Q.side].recoil = 1; CG[Q.side].flash = 1;
   Q.shots++; zapSound(); if (AIM.H) pulse(AIM.H, .3, 20); if (e) { Q.hits++; Q.wh++; HIT.t = .12; tickSound(); damage(e, .55); } else if (bolt) shootDown(bolt); else if (orb) grab(orb); }
@@ -281,7 +295,7 @@ onFrame((dt, t) => {
   if (!Q.on && Q.end > 0) { Q.end -= dt; if (Q.end <= 0) { CP.position.set(0, 0, 0); CP.rotation.y = 0; Q.msg = 'Press START to fly again'; say('falcon_land', 'Dylan', 'Bringing her back to the casino. Hold on to your ducks!'); } }
   sky.position.set(CP.position.x, 0, CP.position.z); Q.shake = Math.max(0, Q.shake - dt * .12);
   sit(dt);
-  const trigger = updateAim(dt); Q.cool = Math.max(0, Q.cool - dt); if (trigger) fire();
+  const trigger = updateAim(dt); Q.cool = Math.max(0, Q.cool - dt); if (trigger) fire(); driveTick(dt);
   const [on, dist] = target(); aimed = on; const bl = Q.on ? pickBolt() : null, lock = !!on || !!bl, rd = Math.min(bl && (!on || pickBolt.d < dist) ? pickBolt.d : dist, 30); RET.position.copy(AIM.o).addScaledVector(AIM.d, rd); RET.scale.setScalar(rd * (lock ? .07 : .045)); RET.quaternion.setFromUnitVectors(_a.set(0, 0, 1), _b.copy(AIM.d).negate()); RET.material.map = RETT[lock ? 1 : 0]; RET.visible = Q.on;
   HIT.t = Math.max(0, HIT.t - dt); HIT.kill = Math.max(0, HIT.kill - dt); HITM.visible = HIT.t > 0 || HIT.kill > 0; if (HITM.visible) { HITM.position.copy(RET.position); HITM.scale.setScalar(rd * (HIT.kill > 0 ? .1 : .075)); HITM.quaternion.copy(RET.quaternion); HITM.material.color.set(HIT.kill > 0 ? '#ff5a4a' : '#ffffff'); HITM.material.opacity = clamp((HIT.t + HIT.kill) * 7, 0, 1); }
   STICK.rotation.set(clamp(AIM.d.y, -.4, .4), clamp(-AIM.d.x, -.5, .5), clamp(-AIM.d.x * .6, -.35, .35));
@@ -289,7 +303,7 @@ onFrame((dt, t) => {
   if (Q.on) {
     Q.t += dt; if (Q.comboT > 0) { Q.comboT -= dt; if (Q.comboT <= 0) { Q.combo = 0; Q.mult = 1; } } if (Q.rapid > 0) Q.rapid -= dt;
     if (Q.pause > 0) { Q.pause -= dt; if (Q.pause <= 0) nextWave(); }
-    else if (Q.wave <= 3) { const w = WAVES[Q.wave - 1]; if (Q.left > 0) { Q.next -= dt; if (Q.next <= 0) { Q.next = w.every * rnd(.7, 1.3) / (1 + (lvl().n - 1) * .6); if (Q.left >= 4 && Q.t - Q.lastSq > 9 && Math.random() < .22) { const n = Math.min(Q.left, Math.random() < .5 ? 4 : 3); Q.left -= n; Q.lastSq = Q.t; addSquad(Math.random() < .3 ? 'ace' : 'scout', n, w.speed * lvl().spd); Q.next += 2.2; } else { Q.left--; const bomber = Q.wave >= 2 && Math.random() < (Q.wave === 2 ? .04 : .1); addShip(bomber ? 'bomber' : Math.random() < Math.min(.8, w.ace * (lvl().n)) ? 'ace' : 'scout', w.speed * lvl().spd * rnd(.85, 1.15) * (bomber ? .6 : 1)); } } } else if (!EN.length && !BOLTS.length) { Q.pause = 2.6; const acc = Q.wsh ? Q.wh / Q.wsh : 0, bonus = Math.round(acc * 400 * Q.wave); Q.score += bonus; const perf = Q.waveHurt ? 0 : 300 * Q.wave; Q.score += perf; if (perf) Q.perfect++; Q.msg = `Wave clear! Accuracy ${Math.round(acc * 100)}%  +${bonus}${perf ? '  PERFECT +' + perf : ''}`; banner(perf ? 'PERFECT WAVE!' : 'WAVE CLEAR!', 2); sfx('big'); } }
+    else if (Q.wave <= 3) { const w = WAVES[Q.wave - 1]; if (Q.left > 0) { Q.next -= dt; if (Q.next <= 0) { Q.next = w.every * rnd(.7, 1.3) / (1 + (lvl().n - 1) * .6); if (Q.left >= 4 && Q.t - Q.lastSq > 9 && Math.random() < .34) { const n = Math.min(Q.left, Math.random() < .5 ? 5 : 4); Q.left -= n; Q.lastSq = Q.t; addSquad(Math.random() < .3 ? 'ace' : 'scout', n, w.speed * lvl().spd); Q.next += 2.2; } else { Q.left--; const bomber = Q.wave >= 2 && Math.random() < (Q.wave === 2 ? .04 : .1); addShip(bomber ? 'bomber' : Math.random() < Math.min(.8, w.ace * (lvl().n)) ? 'ace' : 'scout', w.speed * lvl().spd * rnd(.85, 1.15) * (bomber ? .6 : 1)); } } } else if (!EN.length && !BOLTS.length) { Q.pause = 2.6; const acc = Q.wsh ? Q.wh / Q.wsh : 0, bonus = Math.round(acc * 400 * Q.wave); Q.score += bonus; const perf = Q.waveHurt ? 0 : 300 * Q.wave; Q.score += perf; if (perf) Q.perfect++; Q.msg = `Wave clear! Accuracy ${Math.round(acc * 100)}%  +${bonus}${perf ? '  PERFECT +' + perf : ''}`; banner(perf ? 'PERFECT WAVE!' : 'WAVE CLEAR!', 2); sfx('big'); } }
     if (Q.shields < 25 && Q.shields > 0) { Q.alarm -= dt; if (Q.alarm <= 0) { Q.alarm = .9; beep(); } }
     if (eng) { const pb = Q.party > 0 ? 40 : 0; eng.g.gain.setTargetAtTime(.045 + (pb ? .01 : 0), AC.currentTime, .3); eng.o1.frequency.setTargetAtTime(52 + pb + Math.sin(t * .7) * 2, AC.currentTime, .3); eng.o2.frequency.setTargetAtTime(53.6 + pb, AC.currentTime, .3); }
   }
@@ -321,7 +335,8 @@ onFrame((dt, t) => {
   FX.sparks.update(dt); FX.smoke.update(dt);
   Q.flash = Math.max(0, Q.flash - dt * 2.2); hurtM.material.opacity = Q.flash; hurtM.visible = Q.flash > 0;
   if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) BANNER.visible = false; }
-  if (Q.party > 0) { Q.party -= dt; if (Q.party <= 0) streaks.visible = false; }
+  if (Q.party > 0) { Q.party -= dt; if (Q.party <= 0) { Q.party = 0; driveEnd(); } }
+  if (Q.on && Q.drive >= 100 && Math.floor(t * 4) !== Math.floor((t - dt) * 4)) hudSig = '';
   if (streaks.visible) { for (let i = 0; i < SN; i++) { const s = SZ[i]; s.z += dt * 90; if (s.z > 0) { s.z = rnd(-60, -30); s.x = rnd(-8, 8); s.y = rnd(-5, 7); } sp.set([s.x, s.y, s.z, s.x, s.y, s.z - 3], i * 6); } sGeo.attributes.position.needsUpdate = true; }
   drawHud();
   crew.forEach((s, i) => s.liftY = Q.party > 0 || Q.end > 0 ? Math.abs(Math.sin(t * 10 + i)) * .06 : Q.on ? Math.sin(t * 3 + i) * .01 : 0);
@@ -331,8 +346,9 @@ const boltOrb = () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new TH
 function shoot(e, n) { const m = boltOrb(); SHIPS.add(m); const a = e.boss ? CP.worldToLocal(e.g.userData.core.getWorldPosition(new THREE.Vector3())) : e.g.position.clone(); const b = new THREE.Vector3(rnd(-.8, .8), rnd(1.1, 1.9), -1.4); m.position.copy(a); if (!Q.told) { Q.told = 1; Q.msg = 'Shoot their pink shots to destroy them!'; } BOLTS.push({ m, a, b, t: 0, d: a.distanceTo(b) / lvl().bspd, n: lvl().bolt * (e.kind === 'bomber' ? 1.25 : 1) }); zapSound(520, .035, 'triangle'); }
 let far0 = 0;
 A.onEnter = () => { RIG.lock = true; CP.position.set(0, 0, 0); CP.rotation.y = 0; seatOff.ok = false; seatOff.t = 0; Q.msg = 'Press START to begin the quest'; if (camera.far < 800) { far0 = camera.far; camera.far = 800; camera.updateProjectionMatrix(); } };
-A.onExit = () => { RIG.y = 0; Q.on = false; Q.end = 0; clearShips(); streaks.visible = false; BANNER.visible = false; engineOff(); if (far0) { camera.far = far0; far0 = 0; camera.updateProjectionMatrix(); } BTNS.forEach(redraw); };
-KEYS.push(e => { if (RIG.area !== 'falcon') return; if (e.code === 'Enter') { e.preventDefault(); Q.on ? bomb() : start(); } else if (e.code === 'Space') { e.preventDefault(); if (!Q.on) start(); } else if (e.code === 'KeyB') bomb(); });
-BUTTONS.push(k => { if (RIG.area === 'falcon' && k === 'a') Q.on ? bomb() : start(); });
+A.onExit = () => { RIG.y = 0; Q.on = false; Q.end = 0; Q.party = 0; driveEnd(); clearShips(); streaks.visible = false; BANNER.visible = false; engineOff(); if (far0) { camera.far = far0; far0 = 0; camera.updateProjectionMatrix(); } BTNS.forEach(redraw); };
+KEYS.push(e => { if (RIG.area !== 'falcon') return; if (e.code === 'Enter') { e.preventDefault(); Q.on ? engage() : start(); } else if (e.code === 'Space') { e.preventDefault(); if (!Q.on) start(); } else if (e.code === 'KeyB') engage(); });
+cvs.addEventListener('contextmenu', e => { if (RIG.area === 'falcon') { e.preventDefault(); engage(); } });
+BUTTONS.push(k => { if (RIG.area !== 'falcon') return; if (k === 'a') Q.on ? engage() : start(); else if (k === 'b') engage(); });
 st.desk = [new THREE.Vector3(0, 1.45, .6), new THREE.Vector3(0, 1.45, -3)];
-if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { FQ: { Q, SQ, addSquad, EN, BOLTS, PICKS, addShip, dropOrb, pickBolt, AIM, start, bomb, fire, finish, camera, autoAim() { const e = EN.find(x => !x.dying && x.g.position.z > -70); if (!e) return false; const c = wpos(e); CP.worldToLocal(c); AIM.mouse = false; AIM.yaw = Math.atan2(c.x - EYE.x, -(c.z - EYE.z)); AIM.pitch = Math.asin((c.y - EYE.y) / c.distanceTo(EYE)); AIM.o.copy(EYE); AIM.d.subVectors(c, EYE).normalize(); return e; } } });
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { FQ: { Q, SQ, addSquad, EN, BOLTS, PICKS, addShip, dropOrb, pickBolt, AIM, start, engage, charge, fire, finish, camera, autoAim() { const e = EN.find(x => !x.dying && x.g.position.z > -70); if (!e) return false; const c = wpos(e); CP.worldToLocal(c); AIM.mouse = false; AIM.yaw = Math.atan2(c.x - EYE.x, -(c.z - EYE.z)); AIM.pitch = Math.asin((c.y - EYE.y) / c.distanceTo(EYE)); AIM.o.copy(EYE); AIM.d.subVectors(c, EYE).normalize(); return e; } } });

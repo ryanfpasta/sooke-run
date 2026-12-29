@@ -86,7 +86,7 @@ for (const [kind, col, x, z, fx, fz, standing] of CROWD) { const f = alien(kind,
   const hb = new THREE.Mesh(new THREE.BoxGeometry(.6, 1.3, .6), new THREE.MeshBasicMaterial({ visible: false })); hb.position.set(0, .65, 0); hb.userData.invisiblePick = true; f.g.add(hb); PICK.push(hb);
   const fig = { g: f.g, head: f.head, body: f.body, ph: Math.random() * 7, base: f.g.rotation.y, kind }; FIGS.push(fig);
   const id = FIGS.length - 1, who = NAMES[id % NAMES.length]; fig.name = who[0];
-  hb.userData.click = () => { chirp(kind); const n = (fig.n = (fig.n || 0) + 1) - 1; say('cant_a' + id + '_' + (n % 4), who[0], who[1 + n % 4], { now: true }); fig.perk = 1; meet(id, who[0]);
+  hb.userData.click = () => { chirp(kind); const n = (fig.n = (fig.n || 0) + 1) - 1, k = who[0] === 'Mox the Grey' && n % 4 === 3 ? 1 : n % 4; say('cant_a' + id + '_' + k, who[0], who[1 + k], { now: true }); // (k skips Mox's line about the closed speeder track) fig.perk = 1; meet(id, who[0]);
     if (Math.random() < .14) { addChips(10); toast(who[0] + ' slips you a tip  +10 chips', 3); } }; }
 // the band in the corner
 const stage = new THREE.Group(); stage.position.set(4.4, 0, -4.2); G.add(stage); cyl(stage, 1.2, 1.2, .2, M('#3a2616'), 0, .1, 0, 24);
