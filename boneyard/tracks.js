@@ -74,15 +74,34 @@ export function build(scene, id) {
     else if (kind === 'village') { item = 'pizza'; boxAt(g, 11, 3.6, 5, lam('#f4ead8'), 0, 1.8, 0); for (let k = 0; k < 11; k++) { const a = boxAt(g, 1, .14, 1.4, lam(k % 2 ? '#ffffff' : '#c8352a'), -5 + k, 2.75, 3.1); a.rotation.x = .35; }
       boxAt(g, 6, 1.6, .08, lam('#bfe0f0', { emissive: '#405060' }), -1.4, 1.4, 2.54); boxAt(g, 1.4, 2.3, .1, lam('#c8352a'), 3.6, 1.15, 2.55); signBoard('VILLAGE PIZZA', 'FRESH CHIPS', '#1f5a3a', '#fff3d6', 8, 2, 0, 4.7, 2.3, g);
       const slice = add(new THREE.CylinderGeometry(1.6, 1.6, .3, 3), lam('#f2c04a', { emissive: '#503000' }), 4.6, 6.3, 1, g); slice.rotation.x = Math.PI / 2; for (const [x, y] of [[4.3, 6.6], [4.9, 6.2], [4.5, 5.9]]) add(new THREE.SphereGeometry(.22, 8, 6), lam('#b0281c'), x, y, 1.2, g); }
-    if (kind === 'castle' || kind === 'buffys') { // Barry the Burnout: long coat, hat pulled low, something under his arm
-      const p = at(i + 5, sgn * 9), who = new THREE.Group(); who.position.set(p.x, 0, p.z); faceRoad(who, i, sgn); group.add(who); clear.push({ x: p.x, z: p.z, r: 3 });
-      add(new THREE.CylinderGeometry(.32, .62, 1.6, 10), lam('#4a4030'), 0, .8, 0, who); add(new THREE.SphereGeometry(.3, 12, 10), lam('#e0b090'), 0, 1.82, 0, who);
-      add(new THREE.CylinderGeometry(.55, .55, .07, 14), lam('#15130f'), 0, 2.02, 0, who); add(new THREE.CylinderGeometry(.3, .34, .34, 12), lam('#15130f'), 0, 2.2, 0, who);
-      for (const x of [-.12, .12]) add(new THREE.BoxGeometry(.14, .07, .05), lam('#050505'), x, 1.85, .28, who);
-      boxAt(who, .4, .3, .25, lam('#c8b890'), .5, 1.1, .2); signBoard('PSST...', '', '#15130f', '#8fe07a', 2.6, .72, 0, 2.95, 0, who); }
+    if (kind === 'castle' || kind === 'buffys') barry(i, sgn);
     const want = at(i, sgn * 8), icon = new THREE.Group(); icon.position.set(want.x, 1.6, want.z); group.add(icon);
     if (item === 'beer') { boxAt(icon, 1.1, .75, .75, lam('#d8a020', { emissive: '#604000' }), 0, 0, 0); signBoard('BEER', '', '#7a1f18', '#fff', 1, .25, 0, 0, .39, icon); } else { boxAt(icon, 1.2, .25, 1.2, lam('#e8d8b0', { emissive: '#504020' }), 0, 0, 0); boxAt(icon, .5, .6, .3, lam('#c8352a'), 0, .5, 0); }
     T.STOPS.push({ x: want.x, z: want.z, i, item, kind, icon, building: c });
+  }
+  // Barry the Burnout: skinny, hunched and washed out, greasy hair under a saggy toque, ratty hoodie
+  function barry(i, sgn) {
+    const p = at(i + 5, sgn * 9), who = new THREE.Group(); who.position.set(p.x, 0, p.z); faceRoad(who, i, sgn); group.add(who); clear.push({ x: p.x, z: p.z, r: 3 });
+    const skin = lam('#c4bca4'), hoodie = lam('#57584a'), jeans = lam('#33404e'), hair = lam('#4a3a24'), shade = lam('#6a4a58'), stubble = lam('#6e6a5a'), dark = lam('#141210'), red = lam('#c04038');
+    const limb = (m, r, a, b, g) => { const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b), l = add(new THREE.CylinderGeometry(r, r, from.distanceTo(to), 7), m, 0, 0, 0, g); l.position.copy(from).lerp(to, .5); l.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize()); };
+    const ball = (m, r, x, y, z, g = who) => add(new THREE.SphereGeometry(r, 10, 8), m, x, y, z, g);
+    for (const x of [-1, 1]) { limb(jeans, .11, [x * .24, .08, .05], [x * .15, .55, .14], who); limb(jeans, .12, [x * .15, .55, .14], [x * .13, .95, -.04], who); boxAt(who, .24, .14, .42, dark, x * .25, .07, .13); }
+    boxAt(who, .13, .09, .03, skin, -.14, .56, .26); // hole in the knee
+    limb(hoodie, .25, [0, .9, -.05], [0, 1.55, .14], who); ball(hoodie, .29, 0, 1.5, .06);
+    boxAt(who, .15, .13, .04, lam('#8a5a30'), .1, 1.22, .3); boxAt(who, .11, .15, .04, lam('#3a3a34'), -.12, 1.42, .34); // patches
+    // one arm hangs, the other scratches at his neck
+    limb(hoodie, .09, [-.27, 1.5, .1], [-.42, 1.08, .12], who); limb(skin, .055, [-.42, 1.08, .12], [-.4, .72, .22], who); ball(skin, .08, -.4, .7, .23);
+    limb(hoodie, .09, [.27, 1.5, .1], [.5, 1.2, .3], who); limb(skin, .055, [.5, 1.2, .3], [.2, 1.62, .42], who); ball(skin, .08, .2, 1.63, .41);
+    const head = new THREE.Group(); head.position.set(0, 1.86, .3); head.rotation.set(.16, 0, -.2); who.add(head);
+    ball(skin, .25, 0, 0, 0, head).scale.set(.92, 1.14, .92);
+    for (const x of [-.095, .095]) { ball(shade, .078, x, .035, .195, head).scale.z = .5; ball(lam('#e8c8b8'), .045, x, .04, .232, head); ball(red, .022, x, .035, .275, head); boxAt(head, .13, .035, .05, skin, x, .082, .25); }
+    ball(skin, .045, .01, -.04, .24, head); boxAt(head, .15, .035, .03, dark, .01, -.135, .21).rotation.z = .18;
+    for (let k = 0; k < 34; k++) { const a = k * 2.4; boxAt(head, .014, .014, .014, stubble, Math.sin(a) * .13 * ((k % 5) / 4), -.17 - (k % 3) * .025, .2 - (k % 3) * .015); }
+    for (let k = 0; k < 17; k++) { const a = .95 + k / 16 * (Math.PI * 2 - 1.9), len = .3 + (k * 7 % 5) * .07, s = boxAt(head, .035, len, .035, hair, Math.sin(a) * .25, .11 - len / 2, Math.cos(a) * .24); s.rotation.z = ((k % 3) - 1) * .16; }
+    for (const [x, len] of [[-.15, .17], [.06, .11], [.13, .21]]) boxAt(head, .028, len, .02, hair, x, .2 - len / 2, .235).rotation.z = x * -1.5;
+    const toque = lam('#7a3a2a'); add(new THREE.SphereGeometry(.265, 14, 8, 0, Math.PI * 2, 0, 1.25), toque, 0, .08, 0, head); const flop = add(new THREE.ConeGeometry(.15, .36, 9), toque, -.08, .36, -.12, head); flop.rotation.set(-.8, 0, .5);
+    boxAt(who, .3, .24, .2, lam('#c8b890'), -.42, .72, .34); // the goods
+    signBoard('PSST...', '', '#15130f', '#8fe07a', 2.6, .72, 0, 2.95, 0, who);
   }
   function bigStore(frac, sgn, name, bg, fg) { const i = Math.floor(frac * N), c = at(i, sgn * (26 + wide)), g = new THREE.Group(); g.position.set(c.x, 0, c.z); faceRoad(g, i, sgn); group.add(g); clear.push({ x: c.x, z: c.z, r: 18 });
     boxAt(g, 24, 8, 10, lam('#c9c6bd'), 0, 4, 0); boxAt(g, 24.2, 1.6, 10.2, lam(bg), 0, 7.4, 0); signBoard(name, '', bg, fg, 14, 3.5, 0, 6.4, 5.15, g); boxAt(g, 5, 3, .2, lam('#8fb8cc', { emissive: '#304858' }), 0, 1.5, 5.05);

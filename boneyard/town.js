@@ -1,0 +1,291 @@
+// Boneyard Town: an open map. Everyone gets a shopping list for the party, finds the places on the map,
+// picks the things up and hauls them back to the bonfire, while the RCMP patrol the roads.
+import * as THREE from 'three';
+import { ART, lam, add, canvas, standee, fitted } from './tracks.js';
+import { RIDES, ride, keys, read, rumble, dropMesh } from './rides.js';
+import { ROADS, SEA, PLACES, BOUND, at } from './area.js';
+import { KIDS, FINE, ESCAPE, PAINTS, WEAPONS, career, level, saveCareer, pay } from './extras.js';
+const CAST = ['stef', 'dylan', 'ross', 'joe', 'leanne', 'ryan', 'kaylee', 'kane', 'cayden', 'quin', 'jamie', 'imogen', 'tawni', 'danni'];
+const NAME = c => c[0].toUpperCase() + c.slice(1);
+const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), $ = s => document.querySelector(s), basic = c => new THREE.MeshBasicMaterial({ color: c });
+const HALF = 5.5;
+
+// ---------------- the map, from area.js ----------------
+const P = {}; for (const id in PLACES) P[id] = { ...PLACES[id], ...at(PLACES[id].p) };
+const EDGES = ROADS.map(r => { const curve = new THREE.CatmullRomCurve3(r.pts.map(p => { const q = at(p); return new THREE.Vector3(q.x, 0, q.z); }), false, 'centripetal'), n = Math.ceil(curve.getLength() / 3);
+  return { a: r.a, b: r.b, gravel: r.gravel, pts: curve.getSpacedPoints(n).map(v => ({ x: v.x, z: v.z })) }; });
+const SHORES = SEA.map(poly => poly.map(at));
+const inWater = (x, z) => SHORES.some(poly => { let inside = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) inside = !inside; } return inside; });
+// everything near a spot is looked up in squares, so a big map stays quick
+const CELL = 40, grid = () => ({ m: new Map(), add(o) { const k = Math.floor(o.x / CELL) + ',' + Math.floor(o.z / CELL); (this.m.get(k) || this.m.set(k, []).get(k)).push(o); },
+  near(x, z, f) { const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = this.m.get((cx + i) + ',' + (cz + j)); if (l) for (const o of l) f(o); } } });
+const RG = grid(); for (const e of EDGES) for (const p of e.pts) RG.add({ x: p.x, z: p.z, gravel: e.gravel });
+const nearRoad = (x, z) => { let d = 1e9, gravel = 0; RG.near(x, z, p => { const q = (p.x - x) ** 2 + (p.z - z) ** 2; if (q < d) { d = q; gravel = p.gravel; } }); return { d: Math.sqrt(d), gravel }; };
+const roadDist = (x, z) => nearRoad(x, z).d;
+
+// what you might be sent for, and where it is sold. The further from the bonfire, the more it pays.
+const ITEMS = [
+  { id: 'beer', name: 'Beer', kid: 'Pop', at: ['castle', 'buffys'] },
+  { id: 'pizza', name: 'Pizza and chips', at: ['village'] },
+  { id: 'plugs', name: 'Spark plugs', at: ['banners'] },
+  { id: 'pallets', name: 'Pallets to burn', at: ['barn'] },
+  { id: 'ice', name: 'Cups and ice', at: ['megamart'] },
+  { id: 'wood', name: 'Surf-beach driftwood', at: ['jordan'] },
+  { id: 'fireworks', name: 'Fireworks', at: ['victoria'] },
+  { id: 'dogs', name: 'Hot dogs', at: ['malahat'] },
+  { id: 'corn', name: 'Corn to roast', at: ['millbay'] },
+  { id: 'sweaters', name: 'Warm sweaters', at: ['duncan'] },
+];
+for (const it of ITEMS) it.pay = 40 + Math.round(Math.hypot(P[it.at[0]].x - P.boneyard.x, P[it.at[0]].z - P.boneyard.z) / 100) * 10;
+const itemName = (it, c) => KIDS.includes(c.c) && it.kid ? it.kid : it.name;
+
+// ---------------- sound ----------------
+let AC = null;
+function unlock() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); }
+addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
+function blip(f, d = .15, type = 'triangle', g = .12) { if (!AC || AC.state !== 'running') return; const o = AC.createOscillator(), v = AC.createGain(); o.type = type; o.frequency.value = f; v.gain.setValueAtTime(g, AC.currentTime); v.gain.exponentialRampToValueAtTime(.001, AC.currentTime + d); o.connect(v); v.connect(AC.destination); o.start(); o.stop(AC.currentTime + d); }
+
+// ---------------- the world ----------------
+const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#c8b49a'); scene.fog = new THREE.Fog('#c8b49a', 90, 290);
+scene.add(new THREE.HemisphereLight('#ffe8c8', '#5a4632', 2.2)); const sun = new THREE.DirectionalLight('#ffc27a', 1.4); sun.position.set(-8, 6, 3); scene.add(sun);
+const speckle = (base, cols, n) => (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.beginPath(); g.arc(rnd(0, w), rnd(0, h), rnd(1, 5), 0, 7); g.fill(); } };
+const flat = (geo, mat, x, y, z) => { const m = add(geo, mat, x, y, z, scene); m.rotation.x = -Math.PI / 2; return m; };
+const grass = canvas(512, 512, speckle('#55663c', ['#48592f', '#647446', '#6e5a3c', '#3f522a'], 2600)); grass.repeat.set(260, 260);
+flat(new THREE.PlaneGeometry(4200, 4200), lam('#ffffff', { map: grass }), 0, -.05, 0);
+const water = lam('#3a7290', { side: THREE.DoubleSide, emissive: '#0c2636' });
+for (const poly of SHORES) flat(new THREE.ShapeGeometry(new THREE.Shape(poly.map(p => new THREE.Vector2(p.x, -p.z)))), water, 0, -.02, 0);
+const gravel = lam('#ffffff', { map: canvas(256, 256, speckle('#a8998a', ['#8f8174', '#c2b5a4', '#7a6e62'], 1400)), side: THREE.DoubleSide });
+const paved = lam('#ffffff', { map: canvas(256, 256, (g, w, h) => { speckle('#4a4c52', ['#404248', '#55575e', '#3a3c42'], 1500)(g, w, h); g.fillStyle = '#f2c230'; g.fillRect(w / 2 - 4, 0, 8, h * .55); }), side: THREE.DoubleSide });
+EDGES.forEach((e, n) => { const pos = [], uv = [], idx = [], y = .01 + n * .0015; let run = 0;
+  e.pts.forEach((p, i) => { const a = e.pts[Math.max(0, i - 1)], b = e.pts[Math.min(e.pts.length - 1, i + 1)], d = Math.hypot(b.x - a.x, b.z - a.z), sx = -(b.z - a.z) / d * HALF, sz = (b.x - a.x) / d * HALF; if (i) run += Math.hypot(p.x - a.x, p.z - a.z);
+    pos.push(p.x - sx, y, p.z - sz, p.x + sx, y, p.z + sz); uv.push(0, run / 9, 1, run / 9); if (i < e.pts.length - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); add(g, e.gravel ? gravel : paved, 0, 0, 0, scene);
+  for (const p of [e.pts[0], e.pts[e.pts.length - 1]]) flat(new THREE.CircleGeometry(HALF + .4, 20), lam(e.gravel ? '#a09282' : '#484a50'), p.x, y - .001, p.z); });
+
+// ---------------- the places ----------------
+const SOLID = grid(), FLAMES = [], RINGS = [], WAVES = [], SURFERS = [];
+const box = (g, w, h, d, m, x, y, z) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, g);
+function sign(g, text, bg, fg, w, x, y, z) { const t = canvas(1024, 256, c => { c.fillStyle = bg; c.fillRect(0, 0, 1024, 256); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 120px system-ui,sans-serif'; c.fillText(text, 512, 132, 980); }); return add(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }), x, y, z, g); }
+function fire(x, z, k) { const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(k); scene.add(g); for (let n = 0; n < 4; n++) box(g, 2.2, .18, 1.6, lam('#a8824e'), 0, .12 + n * .28, 0).rotation.y = n * .7;
+  for (let n = 0; n < 5; n++) { const f = add(new THREE.ConeGeometry(.5 - n * .05, 2, 7), basic(['#ff5a10', '#ffa020', '#ffd850'][n % 3]), rnd(-.5, .5), 2, rnd(-.5, .5), g); f.userData.ph = rnd(0, 6); FLAMES.push(f); } }
+// a building goes on whichever side of the pull-in is clear of road and water
+function lot(p) { let best = null; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = p.x + Math.cos(a) * 22, z = p.z + Math.sin(a) * 22; let room = Math.min(roadDist(x, z), 30); for (const d of [-9, 9]) room = Math.min(room, roadDist(x + d, z), roadDist(x, z + d)); if (inWater(x, z)) room -= 40; if (!best || room > best.room) best = { room, x, z }; } return best; }
+function person(who, x, z, h = 1.8, y = 0) { const holder = new THREE.Group(); holder.position.set(x, y, z); scene.add(holder); const m = standee(who, h, holder); m.userData.face = holder; RINGS.push(m); return holder; }
+for (const id in P) { const p = P[id], l = lot(p), ux = (l.x - p.x) / 22, uz = (l.z - p.z) / 22, g = new THREE.Group(); p.lot = l;
+  g.position.set(l.x, 0, l.z); g.rotation.y = Math.atan2(-ux, -uz); scene.add(g); if (id !== 'boneyard' && id !== 'jordan') SOLID.add({ x: l.x, z: l.z, r: 8 });
+  flat(new THREE.CircleGeometry(8, 24), lam(id === 'jordan' ? '#cdbb90' : '#8a7a66'), p.x + ux * 6, .02, p.z + uz * 6);
+  if (id === 'boneyard') { fire(p.x + ux * 15, p.z + uz * 15, 1.5); for (const [n, who] of ['ross', 'leanne', 'joe', 'kane', 'danni', 'jamie'].entries()) { const a = n / 6 * Math.PI * 2; person(who, p.x + ux * 15 + Math.cos(a) * 4.5, p.z + uz * 15 + Math.sin(a) * 4.5); } sign(g, 'THE BONEYARD', '#2a2018', '#ff9a3a', 11, 0, 5, 0); for (const x of [-5, 5]) box(g, .4, 6, .4, lam('#5a3b24'), x, 3, -.1); }
+  else if (id === 'jordan') { sign(g, 'JORDAN RIVER', '#0c4a5a', '#ffffff', 11, 0, 5, 0); for (const x of [-5, 5]) box(g, .4, 6, .4, lam('#5a3b24'), x, 3, -.1);
+    // surf vans with boards on the roof, and boards stuck in the sand
+    const bright = ['#e8c020', '#e0503a', '#2aa0c8', '#e8e8e8', '#7ac040'].map(c => lam(c));
+    for (let k = 0; k < 3; k++) { const x = (k - 1) * 6.5; box(g, 2.4, 1.9, 4.4, bright[k + 1], x, 1.4, 1); box(g, 2.45, .6, 1.4, lam('#9fc4d8'), x, 1.9, 2.6); box(g, .7, .16, 3.6, bright[k], x - .5, 2.5, .8); box(g, .7, .16, 3.4, bright[(k + 2) % 5], x + .5, 2.5, 1); for (const z of [-.6, 2.6]) for (const sx of [-1.2, 1.2]) box(g, .3, .8, .8, lam('#161616'), x + sx, .45, z); }
+    for (let k = 0; k < 7; k++) { const b = add(new THREE.SphereGeometry(1, 10, 8), bright[k % 5], -10 + k * 3.3, 1.4, 6, g); b.scale.set(.42, 1.7, .1); b.rotation.z = rnd(-.2, .2); }
+    // the big surf: rollers coming in, with people riding them
+    for (let row = 0; row < 4; row++) for (let n = -3; n <= 3; n++) { const w = new THREE.Group(); scene.add(w); add(new THREE.CylinderGeometry(1.5, 1.5, 11, 10), lam('#2f8f9a', { emissive: '#0c3038' }), 0, 0, 0, w).rotation.z = Math.PI / 2; add(new THREE.CylinderGeometry(.42, .42, 10, 8), lam('#f4fbff', { emissive: '#788890' }), 0, 1.3, -.45, w).rotation.z = Math.PI / 2; WAVES.push({ m: w, x: p.x + n * 13 + rnd(-3, 3), row, ph: row / 4 + rnd(0, .08) }); }
+    let shore = p.z + 6; while (!inWater(p.x, shore) && shore < p.z + 90) shore += 2; p.shore = shore;
+    for (const [k, who] of ['dylan', 'kaylee', 'ryan', 'tawni'].entries()) { const holder = person(who, p.x - 15 + k * 10, shore + 9, 2.8); const b = add(new THREE.SphereGeometry(1, 10, 8), bright[k], 0, 0, 0, holder); b.scale.set(.55, .1, 1.6); SURFERS.push({ holder, z: shore + 11 + k * 2, ph: k * 1.7 }); } }
+  else if (id === 'castle') { const stone = lam('#9a968c'); box(g, 10, 5, 6, stone, 0, 2.5, 0); for (const x of [-6, 6]) { add(new THREE.CylinderGeometry(1.7, 1.9, 8, 12), stone, x, 4, 0, g); add(new THREE.ConeGeometry(2.1, 2.4, 12), lam('#4a3a30'), x, 9.2, 0, g); } sign(g, 'THE CASTLE', '#2a2018', '#ffd54a', 8, 0, 3.8, 3.05); }
+  else if (id === 'victoria') { const stone = lam('#b8b0a0'), copper = lam('#4a9a82'); box(g, 20, 7, 7, stone, 0, 3.5, 0); for (const x of [-9, 0, 9]) add(new THREE.SphereGeometry(x ? 2.4 : 4, 14, 10, 0, 7, 0, 1.6), copper, x, 7, 0, g); sign(g, 'VICTORIA', '#2a2a30', '#ffe6a0', 9, 0, 4.4, 3.55); }
+  else if (id === 'malahat') { box(g, 14, .4, 6, lam('#8a8578'), 0, .2, 0); for (let x = -7; x <= 7; x += 1.4) box(g, .15, 1.1, .15, lam('#d8d8d8'), x, .9, -2.9); box(g, 14, .12, .15, lam('#d8d8d8'), 0, 1.45, -2.9); sign(g, 'MALAHAT SUMMIT', '#1f5a3a', '#ffffff', 11, 0, 4.4, 1); box(g, 3, 2.2, 2, lam('#c8352a'), -4, 1.5, 1.6); sign(g, 'HOT DOGS', '#ffd54a', '#7a1f18', 3, -4, 3, 2.65); }
+  else { const look = { buffys: ['#e8dcc0', "BUFFY'S PUB", '#7a1f18'], village: ['#f4ead8', 'VILLAGE PIZZA', '#1f5a3a'], banners: ['#8a8578', "BANNER'S AUTO SHOP", '#101c3a'], megamart: ['#c9c6bd', 'MEGA MART', '#1a4a90'], barn: ['#c9c6bd', 'BUILDER BARN', '#c06a10'], millbay: ['#e8e0d0', 'MILL BAY MARKET', '#4a2a6a'], duncan: ['#d8c8b0', 'DUNCAN', '#7a2a4a'] }[id], big = id === 'megamart' || id === 'barn' ? 1.5 : 1;
+    box(g, 11 * big, 4.5 * big, 6, lam(look[0]), 0, 2.25 * big, 0); box(g, 11.4 * big, .5, 6.4, lam(look[2]), 0, 4.6 * big, 0); box(g, 1.8, 2.4, .1, lam('#2a2018'), -3.4, 1.2, 3.05); sign(g, look[1], look[2], '#fff3d6', 9 * big, 0, 3.4 * big, 3.1); }
+  // the yellow marker you drive into
+  p.ring = add(new THREE.TorusGeometry(3.4, .3, 8, 32), basic('#ffd54a'), p.x, .4, p.z, scene); p.ring.rotation.x = Math.PI / 2;
+}
+
+// ---------------- the country: forest, towns, hills, slash ----------------
+{ const TOWNS = [[P.village, 110], [P.megamart, 130], [P.barn, 110], [P.victoria, 170], [P.duncan, 110], [P.millbay, 60]];
+  const town = (x, z) => TOWNS.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r), places = Object.values(P);
+  const taken = (x, z) => inWater(x, z) || places.some(p => Math.hypot(x - p.x, z - p.z) < 16 || Math.hypot(x - p.lot.x, z - p.lot.z) < 18);
+  const spot = (near, far) => { const e = pick(EDGES), p = pick(e.pts), a = rnd(0, 7), d = rnd(near, far); return [p.x + Math.cos(a) * d, p.z + Math.sin(a) * d]; };
+  const trees = [], stumps = [], homes = [], hills = [], B = P.boneyard;
+  for (let n = 0; n < 60000 && trees.length < 9000; n++) { const [x, z] = spot(9, 110); if (roadDist(x, z) < 9 || taken(x, z) || (town(x, z) && Math.random() < .93)) continue; if (Math.hypot(x - B.x, z - B.z) < 130) { if (stumps.length < 700) stumps.push([x, z]); } else trees.push([x, z]); }
+  for (let n = 0; n < 6000 && homes.length < 420; n++) { const [p, r] = pick(TOWNS), a = rnd(0, 7), d = rnd(10, r), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (roadDist(x, z) < 13 || taken(x, z) || homes.some(h => Math.hypot(h[0] - x, h[1] - z) < 11)) continue; homes.push([x, z]); }
+  for (let n = 0; n < 3000 && hills.length < 130; n++) { const [x, z] = spot(90, 170); if (roadDist(x, z) < 75 || inWater(x, z) || inWater(x + 50, z) || inWater(x - 50, z) || inWater(x, z + 50) || inWater(x, z - 50) || town(x, z)) continue; hills.push([x, z]); }
+  const scatter = (geo, mat, list, y, lo, hi, tint) => { const m = new THREE.InstancedMesh(geo, mat, list.length), o = new THREE.Object3D(); list.forEach(([x, z], n) => { const k = rnd(lo, hi); o.position.set(x, y * k, z); o.rotation.y = rnd(0, 6.3); o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(n, o.matrix); if (tint) m.setColorAt(n, new THREE.Color(pick(tint))); }); m.frustumCulled = false; scene.add(m); };
+  scatter(new THREE.ConeGeometry(2.2, 9, 7), lam('#24422c'), trees, 4.5, .6, 1.35); scatter(new THREE.CylinderGeometry(.6, .75, .9, 8), lam('#a8804e'), stumps, .45, .6, 1.3);
+  scatter(new THREE.BoxGeometry(5, 3.4, 6), lam('#ffffff'), homes, 1.7, .8, 1.2, ['#d8cfc0', '#8aa0b8', '#c89078', '#9a5a48', '#7a8a6a', '#e8dcc0']);
+  scatter(new THREE.ConeGeometry(48, 34, 9), lam('#2c4a34'), hills, 16, .7, 1.4);
+  for (const [x, z] of trees) SOLID.add({ x, z, r: .7, tree: true }); for (const [x, z] of homes) SOLID.add({ x, z, r: 3, tree: true });
+  for (let k = 0; k < 8; k++) { const [x, z] = spot(10, 15); if (roadDist(x, z) > 8 && !taken(x, z) && Math.hypot(x - B.x, z - B.z) < 400) fire(x, z, .6); } }
+// highway signs
+for (const [p, text] of [[[250, 455], 'HWY 14  SOOKE ›'], [[1006, 712], '‹ JORDAN RIVER'], [[1735, 408], 'SOOKE ROAD'], [[1812, 60], 'GOLDSTREAM PARK'], [[1800, -150], 'THE MALAHAT'], [[1700, -985], 'DUNCAN ›'], [[2140, 205], 'VICTORIA ›']]) {
+  const q = at(p), l = lot(q), k = 9 / 22, g = new THREE.Group(); g.position.set(q.x + (l.x - q.x) * k, 0, q.z + (l.z - q.z) * k); g.rotation.y = Math.atan2(q.x - l.x, q.z - l.z); scene.add(g); box(g, .3, 3.4, .3, lam('#8a8d90'), 0, 1.7, 0); sign(g, text, '#1f5a3a', '#ffffff', 7, 0, 3.9, .2); }
+
+// ---------------- MarioKart bits: boxes on the road that reload your weapon and give a kick ----------------
+const BOXES = [];
+{ const mark = canvas(128, 128, g => { g.fillStyle = '#e8a020'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#fff'; g.font = '900 96px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 64, 70); }), mat = new THREE.MeshBasicMaterial({ map: mark, transparent: true, opacity: .9 });
+  for (const e of EDGES) for (let i = 35; i < e.pts.length - 15; i += 55) { const p = e.pts[i]; BOXES.push({ x: p.x, z: p.z, back: 0, m: add(new THREE.BoxGeometry(1.3, 1.3, 1.3), mat, p.x, 1.2, p.z, scene) }); } }
+
+// ---------------- the cars and the players ----------------
+const PLAYERS = [], COPS = [];
+const R = { state: 'lobby', time: 0 };
+function join(pad) { if (PLAYERS.length >= 4 || PLAYERS.some(p => p.pad === pad)) return; let n = 0; while (PLAYERS.some(p => p.n === n)) n++;
+  PLAYERS.push({ n, pad, c: CAST.find(c => !PLAYERS.some(p => p.c === c)), ride: n % RIDES.length, prev: read(pad) || {}, car: null }); PLAYERS.sort((a, b) => a.n - b.n); blip(660); drawScreen(); }
+function nextList(c) { c.list = [...ITEMS].sort(() => Math.random() - .5).slice(0, 3).map(it => ({ it, got: false })); c.t = 0; }
+function start() { if (!PLAYERS.length) return; const p = P.boneyard;
+  PLAYERS.forEach((pl, k) => { const r = RIDES[pl.ride], mods = career(pl.c).mods || {}, col = PAINTS[mods.paint || 0][1] || r.col, g = new THREE.Group(), body = ride(r, col, mods); g.add(body); scene.add(g);
+    const who = standee(pl.c, 1.75, body); who.position.set(0, (r.id === 'quad' ? 1.35 : 1.15) + (mods.lift ? .28 : 0), r.id === 'quad' ? -.2 : -.35);
+    const road = EDGES.find(e => e.a === 'boneyard').pts, q = road[5 + k * 3], q2 = road[9 + k * 3], head = Math.atan2(q2.x - q.x, q2.z - q.z);
+    const car = { c: pl.c, r, pl, g, body, who, col, x: q.x, z: q.z, head, camHead: head, v: 0, heat: 0, note: 'GO GET THE PARTY STUFF!', noteT: 3, earned: 0, reload: 3, stun: 0, slow: 0, blind: 0, shield: 0, boost: 0, cam: new THREE.PerspectiveCamera(65, 1, .3, 500), up: id => level(pl.c, id) };
+    nextList(car); pl.car = car; g.position.set(car.x, 0, car.z); g.rotation.y = head; car.bubble = add(new THREE.SphereGeometry(2.4, 16, 12), new THREE.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: .25, depthWrite: false }), 0, 1, 0, g); car.bubble.visible = false; });
+  for (const [n, e] of [1, 2, 3, 5, 5].entries()) { const m = ride(RIDES[1], '#e8e8ee'), lights = [-.35, .35].map((x, k) => add(new THREE.BoxGeometry(.55, .22, .35), basic(k ? '#2060ff' : '#ff2020'), x, 1.95, -.2, m)), at0 = Math.floor(EDGES[e].pts.length * (n === 4 ? .75 : .35)), p0 = EDGES[e].pts[at0];
+    sign(m, 'RCMP', '#10182c', '#ffffff', 1.3, 0, .8, -1.77).rotation.y = Math.PI; scene.add(m); COPS.push({ m, lights, e, k: at0, stun: 0, dir: 1, x: p0.x, z: p0.z, head: 0, v: 0, target: null, rest: 8 + n, t: 0 }); }
+  R.state = 'drive'; R.time = 0; drawScreen(); layout(); }
+function quit() { for (const pl of PLAYERS) if (pl.car) { scene.remove(pl.car.g); pl.car = null; } for (const k of COPS) scene.remove(k.m); COPS.length = 0; for (const q of [...SHOTS, ...DROPS, ...BLASTS]) scene.remove(q.m); SHOTS = []; DROPS = []; BLASTS = []; R.state = 'lobby'; $('#big').hidden = true; drawScreen(); layout(); }
+const cars = () => PLAYERS.map(p => p.car).filter(Boolean);
+function note(c, s, t = 2) { c.note = s; c.noteT = t; }
+
+function collide(c, ox, oz) { SOLID.near(c.x, c.z, s => { const dx = c.x - s.x, dz = c.z - s.z, min = s.r + 1.3; if (Math.abs(dx) > min || Math.abs(dz) > min) return; const d = Math.hypot(dx, dz); if (d < min && d > .001) { c.x = s.x + dx / d * min; c.z = s.z + dz / d * min; if (Math.abs(c.v) > 8) { rumble(c.pl, .7, 160); blip(90, .15, 'square', .14); } c.v *= .6; } });
+  c.x = clamp(c.x, BOUND.x0, BOUND.x1); c.z = clamp(c.z, BOUND.z0, BOUND.z1);
+  if (inWater(c.x, c.z) && roadDist(c.x, c.z) > HALF + 3) { c.x = ox; c.z = oz; if (Math.abs(c.v) > 4) { note(c, 'SPLASH!', 1.5); rumble(c.pl, .8, 250); blip(140, .3, 'sine', .15); } c.v *= -.3; } }
+function drive(c, dt, steer, gas, brake) {
+  c.reload = Math.max(0, c.reload - dt); c.shield = Math.max(0, c.shield - dt); c.slow = Math.max(0, c.slow - dt); c.blind = Math.max(0, c.blind - dt);
+  if (c.stun > 0) { c.stun -= dt; gas = 0; brake = 0; steer = 0; }
+  const road = nearRoad(c.x, c.z), off = road.d > HALF + .5 && !Object.values(P).some(p => Math.hypot(c.x - p.x, c.z - p.z) < 14);
+  // highways are where you open it up
+  const top = c.r.top * (1 + .04 * c.up('engine')) * (off ? .55 + .06 * c.up('tyres') : road.gravel ? 1 : 1.45) * (c.slow > 0 ? .55 : 1) + (c.boost > 0 ? 9 : 0);
+  if (gas > .05 && c.v < top) c.v += c.r.acc * (1 + .06 * c.up('engine')) * gas * dt * (c.v < 0 ? 2 : 1);
+  if (brake > .2) c.v -= (c.v > 0 ? 24 : 7) * brake * dt;
+  if (c.boost > 0) { c.boost -= dt; c.v = Math.min(top, c.v + 16 * dt); }
+  if (c.v > top) c.v -= Math.min(c.v - top, 18 * dt);
+  if (gas <= .05 && brake <= .2) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 5 * dt);
+  c.v = Math.max(c.v, -8);
+  c.head -= steer * c.r.turn * (1 + .06 * c.up('tyres')) * clamp(Math.abs(c.v) / 7, 0, 1) * (c.v < 0 ? -1 : 1) * (1 - clamp((Math.abs(c.v) - 14) / 60, 0, .3)) * dt;
+  const ox = c.x, oz = c.z; c.x += Math.sin(c.head) * c.v * dt; c.z += Math.cos(c.head) * c.v * dt; collide(c, ox, oz);
+  for (const b of BOXES) if (b.back <= 0 && Math.abs(c.x - b.x) < 2.6 && Math.abs(c.z - b.z) < 2.6) { b.back = 15; c.reload = 0; c.boost = Math.max(c.boost, 1.2); note(c, WEAPONS[c.c].name.toUpperCase() + ' LOADED!', 1.2); blip(740, .2); }
+}
+
+// ---------------- everyone's weapon, same as in the races ----------------
+let SHOTS = [], DROPS = [], BLASTS = [];
+function hurt(o, fx, by) {
+  if (o.shield > 0) return; const k = o.up ? 1 - .2 * o.up('bumper') : 1.6;
+  if (fx === 'spin') { o.stun = 1.1 * k; o.v *= .35; } else if (fx === 'slow') { o.slow = 3 * k; o.v *= .5; o.stun = Math.max(o.stun, o.up ? 0 : 2); } else { o.blind = 3 * k; o.slow = 1.2 * k; o.stun = Math.max(o.stun, o.up ? 0 : 2.5); }
+  if (o.up) { note(o, NAME(by.c) + ' GOT YOU!'); rumble(o.pl, 1, 350); note(by, 'GOT ' + NAME(o.c).toUpperCase() + '!'); } else note(by, 'GOT THE RCMP!'); blip(120, .25, 'square', .14);
+}
+const victims = c => [...cars().filter(o => o !== c), ...COPS];
+function shoot(c) {
+  if (c.reload > 0 || c.stun > 0) return; const w = WEAPONS[c.c]; c.reload = 9 * (1 - .18 * c.up('weapon')); note(c, w.call || w.name.toUpperCase() + '!'); blip(420, .15, 'sawtooth', .1);
+  const fx = Math.sin(c.head), fz = Math.cos(c.head);
+  if (w.kind === 'boost') c.boost = 2.5;
+  else if (w.kind === 'shield') c.shield = 6;
+  else if (w.kind === 'drop') { const m = dropMesh(w.shape); m.position.set(c.x - fx * 3.4, 0, c.z - fz * 3.4); m.rotation.y = c.head; scene.add(m); DROPS.push({ m, by: c, fx: w.fx, t: 25 }); }
+  else if (w.kind === 'blast') { for (const o of victims(c)) if (Math.hypot(o.x - c.x, o.z - c.z) < 14) hurt(o, w.fx, c); const m = add(new THREE.RingGeometry(.8, 1, 32), new THREE.MeshBasicMaterial({ color: w.col, side: THREE.DoubleSide, transparent: true }), c.x, .6, c.z, scene); m.rotation.x = -Math.PI / 2; BLASTS.push({ m, t: 0 }); }
+  else { const m = add(w.shape === 'dice' ? new THREE.BoxGeometry(.7, .7, .7) : new THREE.SphereGeometry(.45, 12, 8), basic(w.col), c.x + fx * 2.2, 1, c.z + fz * 2.2, scene); SHOTS.push({ m, by: c, fx: w.fx, head: c.head, v: Math.max(0, c.v) + 30, t: 2.2 }); }
+}
+function weaponTick(dt) {
+  for (let i = SHOTS.length - 1; i >= 0; i--) { const q = SHOTS[i], p = q.m.position; q.t -= dt;
+    let best = null, bd = 34; for (const o of victims(q.by)) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd && Math.abs(wrapA(Math.atan2(o.x - p.x, o.z - p.z) - q.head)) < .6) { bd = d; best = o; } }
+    if (best) q.head += clamp(wrapA(Math.atan2(best.x - p.x, best.z - p.z) - q.head), -2.5 * dt, 2.5 * dt);
+    p.x += Math.sin(q.head) * q.v * dt; p.z += Math.cos(q.head) * q.v * dt; q.m.rotation.x += dt * 9;
+    const hit = victims(q.by).find(o => Math.hypot(o.x - p.x, o.z - p.z) < 2); if (hit) hurt(hit, q.fx, q.by); if (hit || q.t <= 0) { scene.remove(q.m); SHOTS.splice(i, 1); } }
+  for (let i = DROPS.length - 1; i >= 0; i--) { const q = DROPS[i], p = q.m.position; q.t -= dt; const hit = victims(q.by).find(o => Math.hypot(o.x - p.x, o.z - p.z) < 2); if (hit) hurt(hit, q.fx, q.by); if (hit || q.t <= 0) { scene.remove(q.m); DROPS.splice(i, 1); } }
+  for (let i = BLASTS.length - 1; i >= 0; i--) { const q = BLASTS[i]; q.t += dt; q.m.scale.setScalar(1 + q.t * 26); q.m.material.opacity = 1 - q.t * 2; if (q.t > .5) { scene.remove(q.m); BLASTS.splice(i, 1); } }
+}
+
+// where this driver still has to go: the things not yet picked up, or the bonfire once they have them all
+const targets = c => { const left = c.list.filter(l => !l.got); return left.length ? left.flatMap(l => l.it.at) : ['boneyard']; };
+const nearestTarget = c => targets(c).map(id => ({ id, d: Math.hypot(P[id].x - c.x, P[id].z - c.z) })).sort((a, b) => a.d - b.d)[0];
+function errands(c, dt) {
+  c.t += dt;
+  for (const l of c.list) if (!l.got && l.it.at.some(id => Math.hypot(c.x - P[id].x, c.z - P[id].z) < 5.5)) { l.got = true; note(c, 'GOT THE ' + itemName(l.it, c).toUpperCase() + '!'); blip(990, .2); if (c.list.every(l => l.got)) note(c, 'NOW GET BACK TO THE BONEYARD!', 3); }
+  if (c.list.every(l => l.got) && Math.hypot(c.x - P.boneyard.x, c.z - P.boneyard.z) < 6) { const cash = c.list.reduce((s, l) => s + l.it.pay, 0) + Math.max(0, Math.round(300 - c.t)); const k = career(c.c); k.runs = (k.runs || 0) + 1; saveCareer(); pay(c.c, cash); c.earned += cash; note(c, 'PARTY DELIVERED!  +$' + cash, 3); blip(880, .5); rumble(c.pl, .5, 400); nextList(c); }
+}
+
+// ---------------- the RCMP: cruise the roads, and come after anyone flying past ----------------
+function cruise(k, dt) { let e = EDGES[k.e], next = e.pts[k.k + k.dir];
+  if (!next) { const node = k.dir > 0 ? e.b : e.a, ways = EDGES.map((o, n) => ({ o, n })).filter(({ o, n }) => n !== k.e && (o.a === node || o.b === node)), w = ways.length ? pick(ways) : { o: e, n: k.e }; k.e = w.n; e = w.o; k.dir = e.a === node ? 1 : -1; k.k = k.dir > 0 ? 0 : e.pts.length - 1; next = e.pts[k.k + k.dir]; }
+  const dx = next.x - k.x, dz = next.z - k.z, d = Math.hypot(dx, dz), step = 13 * dt; k.head += clamp(wrapA(Math.atan2(dx, dz) - k.head), -4 * dt, 4 * dt);
+  if (d <= step + .8) k.k += k.dir; if (d > .001) { k.x += dx / d * Math.min(step, d); k.z += dz / d * Math.min(step, d); } }
+function goHome(k) { let best = null; EDGES.forEach((e, n) => e.pts.forEach((p, i) => { const d = Math.hypot(p.x - k.x, p.z - k.z); if (!best || d < best.d) best = { d, n, i, p }; })); Object.assign(k, { target: null, rest: 30, e: best.n, k: best.i, x: best.p.x, z: best.p.z, v: 0 }); }
+function copTick(dt) {
+  for (const k of COPS) { k.rest -= dt; k.lights.forEach((l, n) => l.visible = !k.target || (Math.floor(R.time * 8) + n) % 2 === 0);
+    const c = k.target;
+    if (k.stun > 0) k.stun -= dt;
+    else if (!c) { cruise(k, dt); const sp = k.rest <= 0 && cars().find(c => c.v > 26 && R.time > c.heat && Math.hypot(c.x - k.x, c.z - k.z) < 18 && !COPS.some(o => o.target === c)); if (sp) { k.target = sp; k.t = 0; k.v = sp.v * .6; sp.heat = R.time + 30; note(sp, 'RCMP! GET OUT OF HERE!', 2.5); } }
+    else { k.t += dt; k.head += clamp(wrapA(Math.atan2(c.x - k.x, c.z - k.z) - k.head), -3 * dt, 3 * dt); k.v = Math.min(c.r.top * 1.3, k.v + 10 * dt); k.x += Math.sin(k.head) * k.v * dt; k.z += Math.cos(k.head) * k.v * dt; SOLID.near(k.x, k.z, s => { if (s.tree) return; const d = Math.hypot(k.x - s.x, k.z - s.z); if (d < s.r + 1.3 && d > .001) { k.x = s.x + (k.x - s.x) / d * (s.r + 1.3); k.z = s.z + (k.z - s.z) / d * (s.r + 1.3); } });
+      const d = Math.hypot(c.x - k.x, c.z - k.z);
+      if (d < 2.8) { pay(c.c, -FINE); c.earned -= FINE; c.v = 0; const lost = c.list.filter(l => l.got).pop(); if (lost) lost.got = false; note(c, 'BUSTED!  -$' + FINE + (lost ? '  and they took the ' + itemName(lost.it, c).toLowerCase() : ''), 3); blip(160, .5, 'square', .15); rumble(c.pl, 1, 600); goHome(k); }
+      else if (k.t > 15 || d > 55) { pay(c.c, ESCAPE); c.earned += ESCAPE; note(c, "YOU LOST 'EM!  +$" + ESCAPE); blip(880, .3); goHome(k); } }
+    k.m.position.set(k.x, 0, k.z); k.m.rotation.y = k.head; }
+}
+
+// ---------------- the map ----------------
+// around: a driver to keep in the middle (the little radar). Without one it draws the whole area.
+function drawMap(cv, mine, around) { const g = cv.getContext('2d'), W = cv.width, H = cv.height, span = around ? 420 : BOUND.x1 - BOUND.x0, k = W / span;
+  const cx = around ? around.x : (BOUND.x0 + BOUND.x1) / 2, cz = around ? around.z : (BOUND.z0 + BOUND.z1) / 2, X = x => W / 2 + (x - cx) * k, Z = z => H / 2 + (z - cz) * k, u = W / 1000 * (around ? 2.6 : 1);
+  g.clearRect(0, 0, W, H); g.lineCap = g.lineJoin = 'round';
+  const path = (pts, close) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p.x), Z(p.z)) : g.moveTo(X(p.x), Z(p.z))); if (close) g.closePath(); };
+  for (const poly of SHORES) { path(poly, true); g.fillStyle = '#2a5a78'; g.fill(); }
+  for (const [wide, colour] of [[15, '#000000aa'], [8, null]]) for (const e of EDGES) { path(e.pts); g.lineWidth = wide * u; g.strokeStyle = colour || (e.gravel ? '#c8a878' : '#e8e4dc'); g.stroke(); }
+  const need = mine.flatMap(targets), dot = (x, y, r, fill) => { g.beginPath(); g.arc(x, y, r * u, 0, 7); g.fillStyle = fill; g.fill(); };
+  for (const id in P) { const p = P[id], hot = need.includes(id); let x = X(p.x), y = Z(p.z);
+    // on the radar, somewhere you still need that is off the edge sits on the rim
+    if (around && (x < 14 || x > W - 14 || y < 14 || y > H - 14)) { if (!hot) continue; x = clamp(x, 14, W - 14); y = clamp(y, 14, H - 14); }
+    if (hot) dot(x, y, (around ? 24 : 17) + Math.sin(R.time * 6) * 4, '#ffd54a'); dot(x, y, around ? 15 : 10, p.col);
+    if (!around) { g.font = '900 19px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 5; g.strokeStyle = '#000'; const lx = x + p.lab[0], ly = y + p.lab[1]; g.strokeText(p.name, lx, ly); g.fillStyle = hot ? '#ffd54a' : '#fff'; g.fillText(p.name, lx, ly); } }
+  for (const c of COPS) dot(X(c.x), Z(c.z), around ? 14 : 7, c.target && Math.floor(R.time * 8) % 2 ? '#ff3030' : '#3070ff');
+  for (const c of cars()) { g.save(); g.translate(X(c.x), Z(c.z)); g.rotate(Math.PI - c.head); g.beginPath(); const s = (around ? 28 : 15) * u; g.moveTo(0, -s); g.lineTo(s * .7, s * .8); g.lineTo(-s * .7, s * .8); g.closePath(); g.fillStyle = c.col; g.fill(); g.lineWidth = 4 * u; g.strokeStyle = '#fff'; g.stroke(); g.restore(); }
+  if (!around) { g.font = '600 15px system-ui'; g.textAlign = 'right'; g.fillStyle = '#d8c8aa'; g.fillText('Traced from © OpenStreetMap contributors', W - 12, H - 12); } }
+
+// ---------------- screens ----------------
+function drawScreen() { const s = $('#screen'); s.style.display = R.state === 'lobby' || R.state === 'paused' ? 'flex' : 'none';
+  if (R.state === 'paused') { s.innerHTML = '<h1>Paused</h1><div class="help"><b>OPTIONS</b> to carry on · <b>○</b> to go back to the start</div>'; return; }
+  s.innerHTML = `<h1>Boneyard Town<small>Jordan River to Duncan: get the party stuff, get it back to the bonfire, don't get caught</small></h1>
+    <div class="slots">${[0, 1, 2, 3].map(n => { const p = PLAYERS.find(p => p.n === n); return p ? `<div class="slot" style="border-color:${RIDES[p.ride].col}"><b>P${n + 1} · <span style="color:#8fe07a">$${career(p.c).cash}</span></b><img src="${ART + p.c}.webp" alt=""><b>◀ ${NAME(p.c)} ▶</b><span>▲ ${RIDES[p.ride].name} ▼</span></div>` : `<div class="slot"><b>P${n + 1}</b><span class="help">Press <b>✕</b><br>to join</span><span></span></div>`; }).join('')}</div>
+    <div class="help">Left / right: who you are · Up / down: your ride · <b>OPTIONS</b> start · <b>○</b> leave<br>
+    Driving: <b>left stick</b> steer · <b>R2</b> (or ✕) gas · <b>L2</b> brake and reverse · <b>□</b> or <b>R1</b> your weapon · drive through <b>?</b> boxes to reload · <b>△</b> big map · yellow circles on the map are where you need to go<br>
+    No controller? <b>Space</b> joins: WASD or arrows, Space weapon, Enter starts, T map.<br><small>Roads traced from © OpenStreetMap contributors</small></div><a href="./">← Back to the races</a>`; }
+function layout() { renderer.setSize(innerWidth, innerHeight); const hs = R.state === 'lobby' ? [] : cars(), n = hs.length, W = innerWidth, H = innerHeight;
+  R.rects = n < 2 ? [[0, 0, W, H]] : n === 2 ? [[0, 0, W / 2, H], [W / 2, 0, W / 2, H]] : [[0, 0, W / 2, H / 2], [W / 2, 0, W / 2, H / 2], [0, H / 2, W / 2, H / 2], [W / 2, H / 2, W / 2, H / 2]];
+  $('#panes').innerHTML = hs.map((c, i) => { const [x, y, w, h] = R.rects[i]; return `<div class="pane" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="who"></div><div class="list"></div><div class="way"><span></span><i>▲</i></div><div class="note"></div><div class="pos"></div><div class="spd"></div><div class="arm"></div><div class="splat"></div><canvas class="radar" width="360" height="360"></canvas></div>`; }).join(''); }
+addEventListener('resize', layout);
+
+// ---------------- every frame ----------------
+const title = new THREE.PerspectiveCamera(60, 1, .3, 500);
+function view(cam, [x, y, w, h]) { renderer.setViewport(x, innerHeight - y - h, w, h); renderer.setScissor(x, innerHeight - y - h, w, h); cam.aspect = w / h; cam.fov = cam.aspect < 1 ? 75 : 62; cam.updateProjectionMatrix();
+  for (const m of RINGS) { m.rotation.y = Math.atan2(cam.position.x - m.userData.face.position.x, cam.position.z - m.userData.face.position.z); fitted(m); }
+  for (const c of cars()) { c.who.rotation.y = wrapA(Math.atan2(cam.position.x - c.x, cam.position.z - c.z) - c.head); fitted(c.who); }
+  renderer.render(scene, cam); }
+let clock = 0, last = performance.now();
+function step(dt) {
+  clock += dt;
+  if (navigator.getGamepads) for (const g of navigator.getGamepads()) if (g && R.state === 'lobby' && !PLAYERS.some(p => p.pad === g.index) && g.buttons[0] && g.buttons[0].pressed) join(g.index);
+  if (keys.Space && R.state === 'lobby') join(-1);
+  const input = new Map();
+  for (const pl of PLAYERS) { const i = read(pl.pad); if (!i) continue; input.set(pl, i); const was = pl.was || pl.prev; const tap = k => i[k] && !was[k]; pl.was = i;
+    if (R.state === 'lobby') { if (tap('l') || tap('r')) { let n = CAST.indexOf(pl.c); do n = (n + (tap('r') ? 1 : -1) + CAST.length) % CAST.length; while (PLAYERS.some(p => p !== pl && p.c === CAST[n])); pl.c = CAST[n]; blip(500, .05); drawScreen(); } if (tap('u') || tap('d')) { pl.ride = (pl.ride + (tap('u') ? 1 : RIDES.length - 1)) % RIDES.length; drawScreen(); } if (tap('b')) { location.href = './'; } else if (tap('start')) start(); }
+    else if (R.state === 'drive') { if (tap('start')) { R.state = 'paused'; drawScreen(); } else if (tap('y')) { R.state = 'map'; $('#big').hidden = false; } }
+    else if (R.state === 'map') { if (tap('y') || tap('b') || tap('start')) { R.state = 'drive'; $('#big').hidden = true; } }
+    else if (R.state === 'paused') { if (tap('start')) { R.state = 'drive'; drawScreen(); } else if (tap('b')) quit(); } }
+  if (R.state === 'drive') { R.time += dt;
+    for (const c of cars()) { const i = input.get(c.pl) || { steer: 0, gas: 0, brake: 0 }; if (i.fire) shoot(c); drive(c, dt, i.steer, i.gas, i.brake); errands(c, dt); c.noteT -= dt; }
+    const all = cars(); for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) { const p = all[a], q = all[b], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > .001) { const push = (2.4 - d) / 2; p.x -= dx / d * push; p.z -= dz / d * push; q.x += dx / d * push; q.z += dz / d * push; } }
+    weaponTick(dt); copTick(dt); for (const c of all) { c.g.position.set(c.x, 0, c.z); c.g.rotation.y = c.head; c.body.rotation.y = c.stun > 0 ? c.stun * 11 : 0; c.bubble.visible = c.shield > 0; }
+    for (const b of BOXES) b.back -= dt; }
+  for (const b of BOXES) { b.m.visible = b.back <= 0; b.m.rotation.y = clock * 2; }
+  const J = P.jordan;
+  for (const w of WAVES) { const t = (w.ph + clock * .09) % 1, k = Math.sin(t * Math.PI); w.m.position.set(w.x, -.5 + k * 1.1, J.shore + 44 - t * 42); w.m.scale.set(k, 1, k); }
+  for (const s of SURFERS) { s.holder.position.z = s.z + Math.sin(clock * .7 + s.ph) * 9; s.holder.position.y = .5 + Math.sin(clock * 2.2 + s.ph) * .45; }
+  for (const f of FLAMES) f.scale.y = .8 + Math.sin(clock * 11 + f.userData.ph) * .25;
+}
+function draw(dt) {
+  renderer.setScissorTest(true); const hs = cars();
+  if (!hs.length) { const p = P.boneyard.lot; title.position.set(p.x + Math.sin(clock * .1) * 34, 14, p.z + Math.cos(clock * .1) * 34); title.lookAt(p.x, 2, p.z); for (const id in P) P[id].ring.visible = false; view(title, [0, 0, innerWidth, innerHeight]); return; }
+  const panes = document.querySelectorAll('.pane');
+  hs.forEach((c, i) => { c.camHead += wrapA(c.head - c.camHead) * Math.min(1, dt * 5); c.cam.position.set(c.x - Math.sin(c.camHead) * 7.5, 3.9, c.z - Math.cos(c.camHead) * 7.5); c.cam.lookAt(c.x + Math.sin(c.camHead) * 6, 1.1, c.z + Math.cos(c.camHead) * 6);
+    const need = targets(c); for (const id in P) P[id].ring.visible = need.includes(id); view(c.cam, R.rects[i]);
+    const el = panes[i]; if (!el) return; const t = nearestTarget(c), q = sel => el.querySelector(sel);
+    q('.who').textContent = `P${c.pl.n + 1} ${NAME(c.c)} · $${career(c.c).cash}`;
+    q('.list').innerHTML = c.list.map(l => `<div class="${l.got ? 'got' : ''}">${l.got ? '✔' : '○'} ${itemName(l.it, c)} <small>(${l.it.at.map(id => P[id].name).join(' or ')})</small></div>`).join('');
+    q('.way span').textContent = P[t.id].name + '  ' + Math.round(t.d) + ' m'; q('.way i').style.transform = `rotate(${-wrapA(Math.atan2(P[t.id].x - c.x, P[t.id].z - c.z) - c.camHead)}rad)`;
+    q('.note').textContent = c.noteT > 0 ? c.note : ''; q('.spd').textContent = Math.round(Math.abs(c.v) * 3.6) + ' km/h'; q('.arm').textContent = WEAPONS[c.c].name + (c.reload > 0 ? '  ' + Math.ceil(c.reload) : '  READY'); q('.arm').style.color = c.reload > 0 ? '#aaa' : '#8fe07a'; q('.splat').style.opacity = Math.min(1, c.blind);
+    drawMap(q('.radar'), [c], c); });
+  if (hs.length === 3) { const [x, y, w, h] = R.rects[3]; renderer.setViewport(x, innerHeight - y - h, w, h); renderer.setScissor(x, innerHeight - y - h, w, h); renderer.setClearColor('#1a1410'); renderer.clear(); }
+  if (R.state === 'map') drawMap($('#big'), hs);
+}
+function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); draw(dt); requestAnimationFrame(frame); }
+drawScreen(); layout(); requestAnimationFrame(frame);
+if (/debug/.test(location.search)) window.DBG = { R, PLAYERS, COPS, P, EDGES, SOLID, BOXES, inWater, roadDist, shoot, step, draw, cars };
