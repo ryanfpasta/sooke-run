@@ -130,7 +130,7 @@ const alive = side => BOTS.filter(b => b.side === side && b.hp > 0);
 function checkRound() { if (!S.on || S.wait > 0) return; const theyOut = !alive(1).length, weOut = !alive(0).length && PL.hp <= 0; if (!theyOut && !weOut) return;
   if (theyOut) S.us++; else S.them++; const done = S.us >= 2 || S.them >= 2; S.msg = theyOut ? 'Your team takes the round!' : 'The other team takes the round.'; toast(S.msg + `  ${S.us} - ${S.them}`, 3.5); sfx(theyOut ? 'big' : 'lose'); if (theyOut) confetti(G.localToWorld(new THREE.Vector3(0, 2.6, at.z - 2)), 180);
   S.up = false; ring.visible = false; if (done) finish(S.us > S.them); else S.wait = 4; }
-function newRound() { S.round++; S.wait = 0; S.upT = 9; S.up = false; ring.visible = false; PL.row = 0; PL.hp = 3; PL.lean = PL.leanWant = 0; PL.duck = PL.duckWant = 0; at.z = spotZ(0); place(); for (const q of BALLS) G.remove(q.m); BALLS.length = 0; lineUp(); S.msg = 'Round ' + S.round + ': look round your fort and throw!'; pop(G, 'ROUND ' + S.round, 0, 2.7, 3, 2.2, 1.8, '#ffffff'); sfx('ding'); }
+function newRound() { S.round++; S.wait = 0; S.upT = 9; S.up = false; ring.visible = false; PL.row = 0; PL.hp = 3; PL.lean = PL.leanWant = 0; PL.duck = PL.duckWant = 0; at.z = spotZ(0); seatMe(); for (const q of BALLS) G.remove(q.m); BALLS.length = 0; lineUp(); S.msg = 'Round ' + S.round + ': look round your fort and throw!'; pop(G, 'ROUND ' + S.round, 0, 2.7, 3, 2.2, 1.8, '#ffffff'); sfx('ding'); }
 function start() { if (S.on) return; showButtons(false); sharkHide(); SHK.wait = rnd(8, 14); Object.assign(S, { on: true, over: 0, round: 0, us: 0, them: 0, t: 0, hits: 0, hurt: 0 }); newRound(); BTNS.forEach(redraw); say('sn_start', 'Stef', 'Snowball fight! Get behind something!', { now: true }); }
 function finish(won) { showButtons(true); S.on = false; S.over = 6; ring.visible = false; if (won) { VRS.snowWins = (VRS.snowWins || 0) + 1; saveVR(); addChips(150); confetti(G.localToWorld(new THREE.Vector3(0, 3, at.z - 3)), 260); }
   S.msg = won ? `YOU WIN ${S.us}-${S.them}!  +150 chips, ${S.hits} hits` : `They win ${S.them}-${S.us}. ${S.hits} hits. Rematch?`; toast(S.msg, 5); call(pick(won ? TEAM.us : TEAM.them), won ? 'cheer' : 'gloat', { now: true }); BTNS.forEach(redraw); UI.dirty = true; }
@@ -139,7 +139,7 @@ const ring = new THREE.Group(); G.add(ring); ring.visible = false;
 { const r = new THREE.Mesh(new THREE.RingGeometry(.42, .58, 32), new THREE.MeshBasicMaterial({ color: '#ffd54a', side: THREE.DoubleSide, depthTest: false, transparent: true })); r.rotation.x = -Math.PI / 2; r.position.y = .03; r.renderOrder = 8; ring.add(r);
   const [c, g] = mkCanvas(512, 160); g.fillStyle = 'rgba(20,30,60,.92)'; rr(g, 4, 4, 504, 152, 34); g.fill(); g.lineWidth = 8; g.strokeStyle = '#ffd54a'; rr(g, 8, 8, 496, 144, 30); g.stroke(); g.fillStyle = '#ffd54a'; g.font = `900 74px ${SANS}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('MOVE UP ▲', 256, 84);
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(.95, .3), new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, depthTest: false, side: THREE.DoubleSide })); sg.position.y = 2.15; sg.renderOrder = 9; ring.add(sg);
-  const hb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, .5), new THREE.MeshBasicMaterial({ visible: false })); hb.position.y = 1.3; hb.userData.invisiblePick = true; hb.userData.click = () => moveUp(); ring.add(hb); PICK.push(hb); ring.userData.hb = hb; }
+  const hb = new THREE.Mesh(new THREE.BoxGeometry(.95, .34, .12), new THREE.MeshBasicMaterial({ visible: false })); hb.position.y = 2.15; hb.userData.invisiblePick = true; hb.userData.click = () => moveUp(); ring.add(hb); PICK.push(hb); ring.userData.hb = hb; }
 function call_up() { S.upT = 10; let moved = false; for (const b of BOTS) if (b.hp > 0 && b.row < 2) { b.row++; b.st = 'run'; b.a.held.visible = false; moved = true; }
   if (PL.hp > 0 && PL.row < 2) { S.up = true; ring.visible = true; ring.position.set(0, 0, spotZ(PL.row + 1)); toast('Move up! Click the gold marker (or press W).', 3); }
   if (moved) { const a = alive(0)[0]; if (a) call(a.c, 'move'); sfx('whoosh'); } }
@@ -170,14 +170,18 @@ const usingButton = H => { const [o, d] = handRay(H), hit = pick3(o, d); return 
 GRABS.push({ near: pos => { if (RIG.area !== 'snow' || !S.on || PL.hp <= 0) return false; const H = HANDS.find(h => h.src && handPos(h).distanceTo(pos) < .01); return !H || !usingButton(H); }, // a hand aimed at a button presses it instead
   grab: H => { const m = new THREE.Mesh(BGEO, SNOW); G.add(m); inHand.set(H, m); sfx('tick'); },
   hold: (H, pos) => { const m = inHand.get(H); if (m) m.position.copy(G.worldToLocal(pos.clone())); },
-  release: (H, vel) => { const m = inHand.get(H); if (!m) return; inHand.delete(H); const from = m.position.clone(); G.remove(m); if (!S.on || PL.hp <= 0) return;
+  release: (H, end) => { const vel = swing(H.hist, end); const m = inHand.get(H); if (!m) return; inHand.delete(H); const from = m.position.clone(); G.remove(m); if (!S.on || PL.hp <= 0) return;
     const q = WORLD.getWorldQuaternion(new THREE.Quaternion()).invert(), v = vel.clone().applyQuaternion(q); let sp = v.length();
     if (sp < 1.4) { const [o, d] = handRay(H); v.copy(d).applyQuaternion(q).multiplyScalar(13); v.y += 1.6; sp = v.length(); } // a gentle let-go throws where you point
     else v.multiplyScalar(clamp(sp * 2.4, 9, 19) / sp);
     launch(from, assist(from, v), 'you', 0); sfx('whoosh'); pulse(H, .35, 40); } });
+// the trigger usually comes up as the arm is already slowing, so take the fastest moment of the last bit of the swing
+function swing(hs, end) { let best = end; const last = hs.length && hs[hs.length - 1].t;
+  for (let i = 3; i < hs.length; i++) { const a = hs[i - 3], b = hs[i]; if (last - b.t > .16 || b.t <= a.t) continue; const v = b.p.clone().sub(a.p).divideScalar(b.t - a.t); if (v.length() > best.length()) best = v; }
+  return best; }
 // a little help: if the throw is close to someone showing, bend it towards them
 function assist(from, v) { let best = null, ba = .24; const flatV = new THREE.Vector3(v.x, 0, v.z).normalize();
-  for (const b of BOTS) { if (b.side !== 1 || b.hp <= 0) continue; const t = new THREE.Vector3(b.x, Math.max(1.3, b.y + b.h * .7), b.z), f = new THREE.Vector3(t.x - from.x, 0, t.z - from.z).normalize(), ang = Math.acos(clamp(f.dot(flatV), -1, 1)); if (ang < ba) { ba = ang; best = t; } }
+  for (const b of BOTS) { if (b.side !== 1 || b.hp <= 0 || b.st === 'hide') continue; const t = new THREE.Vector3(b.x, Math.max(1.3, b.y + b.h * .7), b.z), f = new THREE.Vector3(t.x - from.x, 0, t.z - from.z).normalize(), ang = Math.acos(clamp(f.dot(flatV), -1, 1)); if (ang < ba) { ba = ang; best = t; } }
   if (!best) return v; const d = from.distanceTo(best); return v.lerp(aimAt(from, best, clamp(d / clamp(v.length(), 9, 18), .35, 1.2)), .8); }
 
 // ---------------- your throws: flat screen ----------------
@@ -187,9 +191,9 @@ function mousePoint() { mray.setFromCamera(mv, camera); const o = G.worldToLocal
   for (const b of BOTS) { if (b.side !== 1 || b.hp <= 0) continue; const along = v.set(b.x - o.x, b.y + b.h * .72 - o.y, b.z - o.z).dot(d); if (along < 1 || along > best) continue; const p = o.clone().addScaledVector(d, along); if (Math.hypot(p.x - b.x, p.z - b.z) < .6 && p.y > b.y + .5 && p.y < b.y + b.h + .35) { best = along; hitP = p.set(p.x, clamp(p.y, Math.max(.3, b.y + b.h * .4), b.y + b.h * .9), b.z); } }
   if (hitP) return hitP;
   if (SHK.ph === 'up' || SHK.ph === 'stay') { const q = SHK.s.grp.position, along = v.set(q.x - o.x, q.y + .7 - o.y, q.z - o.z).dot(d), p = o.clone().addScaledVector(d, along); if (along > 1 && Math.hypot(p.x - q.x, p.z - q.z) < .7 && p.y > 0 && p.y < q.y + 1.5) return p.set(q.x, q.y + .7, q.z); }
-  for (let t = .5; t < 30; t += .12) { const p = o.clone().addScaledVector(d, t); if (p.y < .06 || inCover(p)) return p; }
+  for (let t = .5; t < 30; t += .12) { const p = o.clone().addScaledVector(d, t); const c = p.y >= .06 && inCover(p); if (p.y < .06 || c && c.z < 0) return p; }
   return o.addScaledVector(d, 18); }
-function throwAt(target) { if (!S.on || PL.hp <= 0 || PL.cool > 0) return false; PL.cool = .65; const h = headL(), from = new THREE.Vector3(h.x + (target.x >= h.x ? .3 : -.3), h.y - .1, h.z - .3), d = from.distanceTo(target); launch(from, aimAt(from, target, clamp(d / 15, .3, 1.15)), 'you', 0); sfx('whoosh'); return true; }
+function throwAt(target) { if (!S.on || PL.hp <= 0 || PL.cool > 0) return false; PL.cool = .65; const h = headL(), from = new THREE.Vector3(h.x + (target.x >= h.x ? .3 : -.3), Math.max(h.y - .1, coverOf({ side: 0, lane: 0, row: PL.row }).h + .15), h.z - .3), d = from.distanceTo(target); launch(from, aimAt(from, target, clamp(d / 15, .3, 1.15)), 'you', 0); sfx('whoosh'); return true; }
 addEventListener('pointerdown', e => { if (RIG.area !== 'snow' || e.target.tagName !== 'CANVAS' || renderer.xr.isPresenting || !S.on) return; const r = cvs.getBoundingClientRect(); mv.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); mray.setFromCamera(mv, camera);
   const h = pick3(mray.ray.origin, mray.ray.direction); if (h && h.object.userData.click) return;
   const t = mousePoint(); if (e.pointerType === 'touch') { PL.leanWant = t.x < 0 ? -1.05 : 1.05; PL.lean = PL.leanWant; PL.auto = 1.1; place(); } throwAt(t); });

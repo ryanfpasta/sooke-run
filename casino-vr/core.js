@@ -387,7 +387,7 @@ export const KEYS = []; // f(e)
 export let started = false; export function setStarted() { started = true; }
 addEventListener('keydown', e => { if (!started) return; audio();
   if (['ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE'].includes(e.code)) { snapTurn(e.code === 'ArrowLeft' || e.code === 'KeyQ' ? Math.PI / 12 : -Math.PI / 12); checkStation(); e.preventDefault(); return; }
-  if (['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { const k = e.code === 'ArrowUp' || e.code === 'KeyW' ? -.35 : .35; walk(Math.sin(RIG.yaw) * k, Math.cos(RIG.yaw) * k); checkStation(); sfx('step'); e.preventDefault(); return; }
+  if (!RIG.lock && ['ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) { const k = e.code === 'ArrowUp' || e.code === 'KeyW' ? -.35 : .35; walk(Math.sin(RIG.yaw) * k, Math.cos(RIG.yaw) * k); checkStation(); sfx('step'); e.preventDefault(); return; }
   if (e.code === 'KeyM') { toggleMusic(); return; }
   KEYS.forEach(f => f(e)); });
 
