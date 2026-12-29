@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snowball Fight: Couch Edition</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1430;color:#fff;font-family:system-ui,"Segoe UI",sans-serif;user-select:none}
+canvas{display:block}
+#hud,#screen{position:fixed;inset:0;pointer-events:none}
+.pane{position:absolute;box-sizing:border-box;border:2px solid #0b1430}
+.tag{position:absolute;left:12px;top:10px;font:800 clamp(15px,1.8vw,26px) system-ui;text-shadow:0 2px 4px #000}
+.tag i{font-style:normal;color:#ff5a6a;margin-left:10px}
+.note{position:absolute;left:0;right:0;top:38%;text-align:center;font:800 clamp(16px,2.2vw,32px) system-ui;text-shadow:0 2px 6px #000}
+.pw{position:absolute;left:30%;right:30%;bottom:16px;height:12px;border:2px solid #fff;border-radius:8px;background:#0006}
+.pw b{display:block;height:100%;background:#ffd54a;border-radius:6px;width:0}
+#score{position:absolute;left:50%;top:6px;transform:translateX(-50%);background:#0e1834e6;border:3px solid #ffd54a;border-radius:14px;padding:4px 18px;font:900 clamp(16px,2vw,28px) system-ui;white-space:nowrap;z-index:2}
+.blue{color:#8fd0ff}.red{color:#ff8a8a}
+#banner{position:absolute;left:0;right:0;top:44%;text-align:center;font:900 clamp(26px,4.6vw,68px) system-ui;color:#ffd54a;text-shadow:0 3px 10px #000,0 0 3px #000;z-index:3}
+#screen{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;background:#0b1430cc;text-align:center;padding:2vh;overflow:auto}
+h1{margin:0;color:#ffd54a;font-size:clamp(28px,5vw,66px)}
+h1 small{display:block;font-size:.45em;color:#8fd0ff}
+.slots{display:flex;gap:1.4vw;justify-content:center;flex-wrap:wrap}
+.slot{width:clamp(130px,19vw,260px);height:clamp(190px,40vh,380px);border:4px solid #3a4768;border-radius:16px;background:#121826;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:10px;box-sizing:border-box}
+.slot img{max-width:100%;height:65%;object-fit:contain}
+.slot.t0{border-color:#4a9cff}.slot.t1{border-color:#ff5a5a}
+.slot b{font-size:clamp(16px,1.9vw,28px)}
+.help{color:#b9c4de;font-size:clamp(13px,1.3vw,19px);line-height:1.7;max-width:1000px}
+.help b{color:#fff}
+#sound{color:#ffd54a;font-weight:700}
+a{color:#8fd0ff;pointer-events:auto}
+</style>
+</head>
+<body>
+<div id="hud"><div id="panes"></div><div id="score" hidden></div><div id="banner"></div></div>
+<div id="screen"></div>
+<script type="importmap">{"imports":{"three":"../casino-vr/lib/three.module.js"}}</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
