@@ -17,9 +17,11 @@ export const ROADS = [
   { a: 'langford', b: 'victoria', pts: [[1930, 250], [1990, 330], [2070, 315], [2130, 285], [2200, 285], [2270, 290], [2340, 300], [2390, 340], [2450, 380]] },
   // the Malahat: Goldstream, the summit, Mill Bay, Duncan
   { a: 'langford', b: 'duncan', pts: [[1930, 250], [1895, 240], [1850, 215], [1822, 170], [1818, 135], [1810, 40], [1805, -60], [1799, -161], [1765, -211], [1749, -261], [1759, -291], [1809, -327], [1865, -341], [1903, -381], [1893, -451], [1859, -561], [1845, -621], [1825, -691], [1789, -781], [1769, -871], [1709, -971], [1629, -1061], [1559, -1151], [1449, -1241], [1389, -1341], [1315, -1380], [1309, -1440]] },
-  // the old logging roads up to the Boneyard
-  { a: 'sooke', b: 'boneyard', gravel: 1, pts: [[1201, 648], [1230, 590], [1225, 545], [1262, 505], [1240, 455], [1180, 420]] },
-  { a: 'boneyard', b: 'fork', gravel: 1, pts: [[1180, 420], [1130, 440], [1085, 480], [1030, 500], [1000, 560], [950, 610], [965, 670], [930, 738]] },
+  // the old logging roads: up from Sooke to Boneyard Main, and on up beside the Sooke River
+  { a: 'sooke', b: 'mill', gravel: 1, pts: [[1201, 648], [1180, 610], [1140, 575], [1115, 530], [1123, 498]] },
+  { a: 'mill', b: 'boneyard', gravel: 1, pts: [[1123, 498], [1158, 507], [1168, 485], [1170, 440], [1171, 397], [1176, 360]] },
+  { a: 'boneyard', b: 'river', gravel: 1, pts: [[1176, 360], [1181, 337], [1182, 300], [1182, 262], [1180, 230], [1178, 202], [1195, 175], [1215, 147], [1238, 125], [1259, 100]] },
+  { a: 'mill', b: 'fork', gravel: 1, pts: [[1123, 498], [1060, 520], [1010, 570], [955, 620], [965, 680], [930, 738]] },
 ];
 
 export const SEA = [
@@ -34,11 +36,11 @@ export const SEA = [
 // where you pull up for each place; lab is where its name sits on the big map
 export const PLACES = {
   jordan: { name: 'Jordan River', p: [135, 415], col: '#2ac8d8', lab: [0, 34] },
-  boneyard: { name: 'The Boneyard', p: [1180, 420], col: '#ff8a2a', lab: [-20, -24] },
-  castle: { name: 'The Castle', p: [1060, 678], col: '#c8c2b4', lab: [-60, 26] },
-  village: { name: 'Village Pizza', p: [1201, 648], col: '#4aa86a', lab: [-4, 38] },
-  banners: { name: "Banner's Auto", p: [1341, 590], col: '#4a7ad0', lab: [20, -22] },
-  buffys: { name: "Buffy's", p: [1506, 590], col: '#e05a48', lab: [40, 30] },
+  boneyard: { name: 'The Boneyard', p: [1176, 360], col: '#ff8a2a', lab: [0, -24] },
+  castle: { name: 'The Castle', p: [1416, 560], col: '#c8c2b4', lab: [42, 30] },
+  village: { name: 'Village Pizza', p: [1201, 648], col: '#4aa86a', lab: [-6, 40] },
+  banners: { name: "Banner's Auto", p: [1306, 597], col: '#4a7ad0', lab: [-10, -24] },
+  buffys: { name: "Buffy's", p: [1100, 670], col: '#e05a48', lab: [-54, 4] },
   megamart: { name: 'Mega Mart', p: [1940, 252], col: '#3a8ad8', lab: [30, -24] },
   barn: { name: 'Builder Barn', p: [1990, 330], col: '#e08a20', lab: [6, 32] },
   victoria: { name: 'Victoria', p: [2450, 380], col: '#4ac0a0', lab: [0, 34] },
