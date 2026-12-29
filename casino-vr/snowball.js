@@ -2,7 +2,7 @@
 // Look round your fort, throw, and when the call comes move up to the next cover, closer every time. Two hits and a player is out
 // (you get three). First team to two rounds wins. VR: hold the trigger or grip to make a snowball, swing and let go; duck and lean
 // for real. Flat screen: A / D lean, S duck, click to throw, W to move up.
-import { THREE, rnd, pick, clamp, standee, hOf, me, CNAME, CAST, say, sfx, PICK, GRABS, station, area, door, onFrame, renderer, pulse, pulseAll, HANDS, handPos, handRay, pick3, camera, camW, VRS, saveVR, addChips, pop, toast, confetti, UI, mkCanvas, canvasTex, rr, MAT, box, SANS, goStation, KEYS, RIG, applyRig, WORLD, NAV, COMFORT } from './core.js';
+import { THREE, rnd, pick, clamp, standee, hOf, me, CNAME, CAST, say, sfx, PICK, GRABS, station, area, door, onFrame, renderer, pulse, pulseAll, HANDS, handPos, handRay, pick3, camera, camW, VRS, saveVR, addChips, playClip, pop, toast, confetti, UI, mkCanvas, canvasTex, rr, MAT, box, SANS, goStation, KEYS, RIG, applyRig, WORLD, NAV, COMFORT } from './core.js';
 import { railButton, btnText, BTNS, redraw } from './craps.js';
 
 export const snowDoorPic = (() => { const [c, g] = mkCanvas(512, 860), gr = g.createLinearGradient(0, 0, 0, 860); gr.addColorStop(0, '#2b5590'); gr.addColorStop(.6, '#b9dcf5'); gr.addColorStop(.61, '#f4f9ff'); gr.addColorStop(1, '#cfe0f2'); g.fillStyle = gr; g.fillRect(0, 0, 512, 860);
@@ -100,9 +100,23 @@ function struck(p, side) { // who on the OTHER side does this ball touch
 function ballTick(dt) { for (let i = BALLS.length - 1; i >= 0; i--) { const q = BALLS[i], p = q.m.position; q.t += dt; let dead = false;
     for (let k = 0; k < 5 && !dead; k++) { const d = dt / 5; q.v.y -= GRAV * d; p.addScaledVector(q.v, d);
       if (inCover(p) || p.y < .05) { dead = true; splat(p); if (Math.abs(p.z - at.z) < 2.5) poof(); break; }
-      if (!S.on) continue; const h = struck(p, q.side); if (h) { dead = true; splat(p, 24); hitSomeone(h, q.owner); } }
+      if (!S.on) continue; if (q.owner === 'you' && sharkHit(p)) { dead = true; splat(p, 24); sharkShot(); break; } const h = struck(p, q.side); if (h) { dead = true; splat(p, 24); hitSomeone(h, q.owner); } }
     if (dead || q.t > 4) { G.remove(q.m); BALLS.splice(i, 1); } }
   for (let i = BITS.length - 1; i >= 0; i--) { const b = BITS[i]; b.t -= dt; b.v.y -= 6 * dt; b.m.position.addScaledVector(b.v, dt); if (b.t <= 0) { G.remove(b.m); BITS.splice(i, 1); } } }
+
+// ---------------- the shark ----------------
+// Once in a while a shark bursts up through the snow between the two teams and does the Shark Bark. Hit him for a bonus.
+const SHK = { s: standee(G, 'shark', 1.9, 0, 0, { alive: false }), ph: 'hidden', t: 0, wait: 10 }; SHK.s.grp.visible = false;
+function sharkUp() { if (SHK.ph !== 'hidden') return; const g = SHK.s.grp; g.position.set((Math.random() < .5 ? -1.4 : 1.4) + rnd(-.2, .2), -2, rnd(.4, 1.4)); g.visible = true; SHK.ph = 'up'; SHK.t = 0; splat(new THREE.Vector3(g.position.x, .15, g.position.z), 30); playClip('shark_bark', 1); }
+function sharkDown() { SHK.ph = 'down'; SHK.t = 0; }
+const sharkHit = p => (SHK.ph === 'up' || SHK.ph === 'stay') && Math.hypot(p.x - SHK.s.grp.position.x, p.z - SHK.s.grp.position.z) < .5 && p.y > .05 && p.y < SHK.s.grp.position.y + 1.85;
+function sharkShot() { const g = SHK.s.grp; addChips(25); sfx('ding'); playClip('shark_bark', 1); pop(G, 'SHARK BARK!  +25', g.position.x, 2.3, g.position.z, 2.4, 1.6, '#9ad8ff'); sharkDown(); }
+function sharkTick(dt) { if (SHK.ph === 'hidden') { if (S.on && S.wait <= 0) { SHK.wait -= dt; if (SHK.wait <= 0) sharkUp(); } return; }
+  const g = SHK.s.grp; SHK.t += dt;
+  if (SHK.ph === 'up') { g.position.y = Math.min(0, -2 + SHK.t * 5); if (g.position.y >= 0) { SHK.ph = 'stay'; SHK.t = 0; } }
+  else if (SHK.ph === 'stay') { g.position.y = Math.abs(Math.sin(SHK.t * 8)) * .14; if (SHK.t > 3.5) sharkDown(); } // he hops as he barks
+  else { g.position.y = -SHK.t * 3; if (g.position.y < -2) sharkHide(); } }
+function sharkHide() { SHK.ph = 'hidden'; SHK.s.grp.visible = false; SHK.wait = rnd(18, 35); }
 
 // ---------------- hits, moving up, rounds ----------------
 const VOICED = { got: 'Got you!', hit: 'Hey! Right in the face!', move: 'Move up! Move up!', cheer: 'We win! Hot chocolate is on them!', gloat: 'Too cold for you? Rematch any time!' };
@@ -117,7 +131,7 @@ function checkRound() { if (!S.on || S.wait > 0) return; const theyOut = !alive(
   if (theyOut) S.us++; else S.them++; const done = S.us >= 2 || S.them >= 2; S.msg = theyOut ? 'Your team takes the round!' : 'The other team takes the round.'; toast(S.msg + `  ${S.us} - ${S.them}`, 3.5); sfx(theyOut ? 'big' : 'lose'); if (theyOut) confetti(G.localToWorld(new THREE.Vector3(0, 2.6, at.z - 2)), 180);
   S.up = false; ring.visible = false; if (done) finish(S.us > S.them); else S.wait = 4; }
 function newRound() { S.round++; S.wait = 0; S.upT = 9; S.up = false; ring.visible = false; PL.row = 0; PL.hp = 3; PL.lean = PL.leanWant = 0; PL.duck = PL.duckWant = 0; at.z = spotZ(0); place(); for (const q of BALLS) G.remove(q.m); BALLS.length = 0; lineUp(); S.msg = 'Round ' + S.round + ': look round your fort and throw!'; pop(G, 'ROUND ' + S.round, 0, 2.7, 3, 2.2, 1.8, '#ffffff'); sfx('ding'); }
-function start() { if (S.on) return; showButtons(false); Object.assign(S, { on: true, over: 0, round: 0, us: 0, them: 0, t: 0, hits: 0, hurt: 0 }); newRound(); BTNS.forEach(redraw); say('sn_start', 'Stef', 'Snowball fight! Get behind something!', { now: true }); }
+function start() { if (S.on) return; showButtons(false); sharkHide(); SHK.wait = rnd(8, 14); Object.assign(S, { on: true, over: 0, round: 0, us: 0, them: 0, t: 0, hits: 0, hurt: 0 }); newRound(); BTNS.forEach(redraw); say('sn_start', 'Stef', 'Snowball fight! Get behind something!', { now: true }); }
 function finish(won) { showButtons(true); S.on = false; S.over = 6; ring.visible = false; if (won) { VRS.snowWins = (VRS.snowWins || 0) + 1; saveVR(); addChips(150); confetti(G.localToWorld(new THREE.Vector3(0, 3, at.z - 3)), 260); }
   S.msg = won ? `YOU WIN ${S.us}-${S.them}!  +150 chips, ${S.hits} hits` : `They win ${S.them}-${S.us}. ${S.hits} hits. Rematch?`; toast(S.msg, 5); call(pick(won ? TEAM.us : TEAM.them), won ? 'cheer' : 'gloat', { now: true }); BTNS.forEach(redraw); UI.dirty = true; }
 // move up: the glowing ring behind your next cover
@@ -172,6 +186,7 @@ function mousePoint() { mray.setFromCamera(mv, camera); const o = G.worldToLocal
   let best = 40, hitP = null; const v = new THREE.Vector3();
   for (const b of BOTS) { if (b.side !== 1 || b.hp <= 0) continue; const along = v.set(b.x - o.x, b.y + b.h * .72 - o.y, b.z - o.z).dot(d); if (along < 1 || along > best) continue; const p = o.clone().addScaledVector(d, along); if (Math.hypot(p.x - b.x, p.z - b.z) < .6 && p.y > b.y + .5 && p.y < b.y + b.h + .35) { best = along; hitP = p.set(p.x, clamp(p.y, Math.max(.3, b.y + b.h * .4), b.y + b.h * .9), b.z); } }
   if (hitP) return hitP;
+  if (SHK.ph === 'up' || SHK.ph === 'stay') { const q = SHK.s.grp.position, along = v.set(q.x - o.x, q.y + .7 - o.y, q.z - o.z).dot(d), p = o.clone().addScaledVector(d, along); if (along > 1 && Math.hypot(p.x - q.x, p.z - q.z) < .7 && p.y > 0 && p.y < q.y + 1.5) return p.set(q.x, q.y + .7, q.z); }
   for (let t = .5; t < 30; t += .12) { const p = o.clone().addScaledVector(d, t); if (p.y < .06 || inCover(p)) return p; }
   return o.addScaledVector(d, 18); }
 function throwAt(target) { if (!S.on || PL.hp <= 0 || PL.cool > 0) return false; PL.cool = .65; const h = headL(), from = new THREE.Vector3(h.x + (target.x >= h.x ? .3 : -.3), h.y - .1, h.z - .3), d = from.distanceTo(target); launch(from, aimAt(from, target, clamp(d / 15, .3, 1.15)), 'you', 0); sfx('whoosh'); return true; }
@@ -204,7 +219,7 @@ const hurtM = new THREE.Mesh(new THREE.SphereGeometry(.4, 16, 10), new THREE.Mes
 
 A.onEnter = () => { RIG.lock = true; PL.row = 0; PL.hp = 3; PL.lean = PL.leanWant = PL.duck = PL.duckWant = 0; at.z = spotZ(0); TEAM = defaults(); lineUp(); S.on = false; S.us = S.them = S.over = 0; S.msg = 'Press START. Lean round your fort to see them.'; BTNS.forEach(redraw);
   toast(renderer.xr.isPresenting ? 'Hold trigger or grip for a snowball, swing and let go. Duck and lean for real!' : 'A / D lean · S duck · click to throw · W move up', 5); };
-A.onExit = () => { showButtons(true); RIG.y = 0; S.on = false; ring.visible = false; for (const q of BALLS) G.remove(q.m); BALLS.length = 0; for (const b of BITS) G.remove(b.m); BITS.length = 0; for (const m of inHand.values()) G.remove(m); inHand.clear(); BTNS.forEach(redraw); };
+A.onExit = () => { sharkHide(); showButtons(true); RIG.y = 0; S.on = false; ring.visible = false; for (const q of BALLS) G.remove(q.m); BALLS.length = 0; for (const b of BITS) G.remove(b.m); BITS.length = 0; for (const m of inHand.values()) G.remove(m); inHand.clear(); BTNS.forEach(redraw); };
 NAV.push(n => { if (n === 'snow') off.t = .3; });
 
 onFrame((dt, t) => {
@@ -219,11 +234,11 @@ onFrame((dt, t) => {
   if (sliding) { at.z += clamp(want - at.z, -4.5 * dt, 4.5 * dt); COMFORT.move = 1; }
   if (moving) { PL.lean += (PL.leanWant - PL.lean) * k; PL.duck += (PL.duckWant - PL.duck) * k; if (Math.abs(PL.lean - PL.leanWant) <= .002) PL.lean = PL.leanWant; if (Math.abs(PL.duck - PL.duckWant) <= .002) PL.duck = PL.duckWant; place(); }
   for (const b of BOTS) botTick(b, dt);
-  ballTick(dt);
+  ballTick(dt); sharkTick(dt);
   if (S.on) { if (S.wait > 0) { S.wait -= dt; if (S.wait <= 0) newRound(); } else { S.upT -= dt; if (S.upT <= 0) call_up(); } }
   else if (S.over > 0) S.over -= dt;
   if (ring.visible) { ring.children[0].scale.setScalar(1 + Math.sin(t * 6) * .1); ring.children[1].position.y = 2.15 + Math.sin(t * 3) * .06; }
   S.hurt = Math.max(0, S.hurt - dt); hurtM.visible = S.hurt > 0; if (hurtM.visible) { hurtM.position.copy(headL()); hurtM.material.opacity = S.hurt * .7; }
   drawBoard();
 });
-if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { SNOW: { S, PL, COV, at, get BOTS() { return BOTS; }, BALLS, start, throwAt, moveUp, call_up, shuffle, V: (x, y, z) => new THREE.Vector3(x, y, z), G } });
+if (/debug/.test(location.search)) window.DBG = Object.assign(window.DBG || {}, { SNOW: { S, PL, COV, at, get BOTS() { return BOTS; }, BALLS, SHK, sharkUp, start, throwAt, moveUp, call_up, shuffle, V: (x, y, z) => new THREE.Vector3(x, y, z), G } });
