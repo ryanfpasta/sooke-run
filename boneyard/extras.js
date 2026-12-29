@@ -22,7 +22,7 @@ export const UPGRADES = [
   { id: 'bumper', name: 'Bumper', what: 'shake off hits faster', price: [250, 600, 1100] },
   { id: 'weapon', name: 'Weapon', what: 'reloads faster', price: [350, 800, 1400] },
 ];
-// Barry the Burnout hangs about outside the Castle and Buffy's. A buy is a gamble. Never deals with the kids.
+// Barry the Burnout hangs about outside the Castle and Buffy's. A buy is a gamble. The kids only ever get offered pop.
 export const KIDS = ['kaylee', 'kane', 'cayden', 'quin'];
 export const DEAL_PRICE = 100, LUCK = .55; // the chance it's the good stuff
 export const GOODS = [
@@ -30,6 +30,7 @@ export const GOODS = [
   { id: 'nitro', name: 'Nitrous Off a Truck', good: 'IT WORKS! Big boost', bad: 'BACKFIRE! Engine is coughing', secs: 8 },
   { id: 'tyres', name: '"New" Tyres', good: 'GRIPPY! Potholes are nothing', bad: 'FLAT ONE! Pulling to the side', secs: 22 },
 ];
+export const POP = { id: 'pop', name: 'Ice Cold Pop', price: 5, good: 'SUGAR RUSH! Faster', bad: 'SHOOK-UP CAN! Pop everywhere', secs: 10 };
 // Looks you can buy at Banner's Auto Shop (they change nothing but how you look)
 export const PAINTS = [['Stock', null], ['Fire Red', '#d8231a'], ['Midnight', '#1c2250'], ['Lime', '#7ad02a'], ['Hot Pink', '#ff4fa8'], ['Primer Grey', '#8a8d90'], ['Gold', '#d8a81c'], ['Purple', '#6a2a9a']];
 export const MODS = [{ id: 'paint', name: 'Paint', price: 100 }, { id: 'lift', name: 'Big Tyres + Lift', price: 400 }, { id: 'flames', name: 'Flames', price: 250 }, { id: 'lamps', name: 'Roof Lights', price: 200 }];

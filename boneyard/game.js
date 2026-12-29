@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { ART, TRACKS, build, destroy, standee, fitted, lam, add } from './tracks.js';
 import { makeCity } from './city.js';
-import { WEAPONS, UPGRADES, PRIZE, ERRAND, FINE, ESCAPE, KIDS, DEAL_PRICE, LUCK, GOODS, PAINTS, MODS, SHOP, career, level, saveCareer, buy, pay } from './extras.js';
+import { WEAPONS, UPGRADES, PRIZE, ERRAND, FINE, ESCAPE, KIDS, DEAL_PRICE, LUCK, GOODS, POP, PAINTS, MODS, SHOP, career, level, saveCareer, buy, pay } from './extras.js';
 const CAST = ['stef', 'dylan', 'ross', 'joe', 'leanne', 'ryan', 'kaylee', 'kane', 'cayden', 'quin', 'jamie', 'imogen', 'tawni', 'danni'];
 const NAME = c => c[0].toUpperCase() + c.slice(1);
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -53,7 +53,7 @@ function makeCar(c, rideIx, human, slot, col) {
   const r = RIDES[rideIx], mods = human ? career(c).mods || {} : {}; col = PAINTS[mods.paint || 0][1] || col; const g = new THREE.Group(), body = ride(r, col, mods); g.add(body); scene.add(g);
   const who = standee(c, 1.75, body); who.position.set(0, (r.id === 'quad' ? 1.35 : 1.15) + (mods.lift ? .28 : 0), r.id === 'quad' ? -.2 : -.35);
   const i = (T.N - 6 - Math.floor(slot / 2) * 6) % T.N, p = T.at(i, slot % 2 ? 2.4 : -2.4), head = Math.atan2(T.DIR[i].x, T.DIR[i].z);
-  const car = { c, r, human, g, body, who, x: p.x, z: p.z, head, move: head, v: 0, i, prog: i - T.N, lap: 0, up: id => human ? level(c, id) : 0, reload: 4, stun: 0, slow: 0, blind: 0, shield: 0, got: new Set(), tcool: 0, offered: new Set(), offer: null, fx: null, deals: 0, fines: 0, escapes: 0, drift: 0, boost: 0, bounce: 0, bounceV: 0, spin: 0, hole: null, done: 0, rank: slot + 1, col, line: rnd(-2.6, 2.6), skill: rnd(.95, 1.03), wrong: 0 };
+  const car = { c, r, human, g, body, who, x: p.x, z: p.z, head, move: head, v: 0, i, prog: i - T.N, lap: 0, up: id => human ? level(c, id) : 0, reload: 4, stun: 0, slow: 0, blind: 0, shield: 0, got: new Set(), tcool: 0, offered: new Set(), offer: null, fx: null, spent: 0, fines: 0, escapes: 0, drift: 0, boost: 0, bounce: 0, bounceV: 0, spin: 0, hole: null, done: 0, rank: slot + 1, col, line: rnd(-2.6, 2.6), skill: rnd(.95, 1.03), wrong: 0 };
   car.bubble = add(new THREE.SphereGeometry(2.4, 16, 12), new THREE.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: .25, depthWrite: false }), 0, 1, 0, g); car.bubble.visible = false;
   if (human) { car.cam = new THREE.PerspectiveCamera(65, 1, .3, 420); car.camHead = head; }
   place(car); return car; }
@@ -156,11 +156,12 @@ const STREET = {
 
 // ---------------- errands: beer, pizza and chips for the party ----------------
 function errands() { for (const s of T.STOPS) for (const c of R.cars) if (c.human && !c.done && !c.got.has(s) && Math.hypot(c.x - s.x, c.z - s.z) < 4.5) { c.got.add(s); const kid = KIDS.includes(c.c); note(c, (s.item !== 'beer' ? 'PIZZA + CHIPS!' : kid ? 'POP + CHIPS!' : 'BEER LOADED!') + '  +$' + ERRAND, 2); blip(990, .2); }
-  // Barry makes a pitch once per stop, to grown-ups only
-  for (const s of T.STOPS) if (s.kind !== 'village') for (const c of R.cars) if (c.human && !c.done && !KIDS.includes(c.c) && !c.offered.has(s) && Math.hypot(c.x - s.x, c.z - s.z) < 9) { c.offered.add(s); c.offer = { g: GOODS[Math.floor(Math.random() * GOODS.length)], t: 6 }; blip(240, .3, 'sine', .15); } }
+  // Barry makes a pitch once per stop: pop for the kids, the rest for grown-ups
+  for (const s of T.STOPS) if (s.kind !== 'village') for (const c of R.cars) if (c.human && !c.done && !c.offered.has(s) && Math.hypot(c.x - s.x, c.z - s.z) < 9) { c.offered.add(s); c.offer = { g: KIDS.includes(c.c) ? POP : GOODS[Math.floor(Math.random() * GOODS.length)], t: 6 }; blip(240, .3, 'sine', .15); } }
 function deal(c, luck = Math.random()) {
-  if (!c.offer || c.done) return; const g = c.offer.g, good = luck < LUCK; c.offer = null; c.deals++;
+  if (!c.offer || c.done) return; const g = c.offer.g, good = luck < LUCK; c.offer = null; c.spent += g.price || DEAL_PRICE;
   c.fx = { id: g.id, good, t: g.secs }; note(c, good ? g.good : g.bad, 3); rumble(c.human, good ? .4 : 1, 400); blip(good ? 880 : 110, .5, good ? 'triangle' : 'square', .15);
+  if (g.id === 'pop' && !good) c.blind = 2;
   if (g.id === 'nitro') { if (good) { c.boost = 3.5; c.reload = 0; } else { c.stun = .9; c.v *= .3; } }
 }
 
@@ -172,7 +173,7 @@ function drive(c, dt, steer, gas, brake) {
   const has = (id, good) => c.fx && c.fx.id === id && c.fx.good === good;
   if (has('baggie', false)) steer = clamp(steer + Math.sin(clock * 3.1) * .7, -1, 1);
   if (has('tyres', false) && c.stun <= 0 && Math.abs(c.v) > 3) steer = clamp(steer + .35, -1, 1);
-  const pace = has('baggie', true) ? 1.14 : has('baggie', false) || has('nitro', false) ? .72 : 1;
+  const pace = has('baggie', true) ? 1.14 : has('pop', true) ? 1.12 : has('baggie', false) || has('nitro', false) ? .72 : 1;
   let inMud = T.MUD.some(m => Math.hypot(c.x - m.x, c.z - m.z) < m.r);
   const near = T.nearest(c.x, c.z, c.i, 14), off = near.d > T.HALF + .3 && !T.STOPS.some(s => Math.hypot(c.x - s.x, c.z - s.z) < 5.5);
   const top = c.r.top * (1 + .04 * c.up('engine')) * (off ? .55 + .06 * c.up('tyres') : 1) * (inMud ? .5 : 1) * (c.slow > 0 ? .55 : 1) * pace + (c.boost > 0 ? 7 : 0);
@@ -280,7 +281,7 @@ function step(dt) {
     bumps(); rank(); for (const c of R.cars) place(c);
     // the race ends once every person is home (or a minute after the first of them)
     if (R.state === 'race') { const hs = humans(), done = hs.filter(c => c.done); if (done.length) R.after += dt; if (done.length === hs.length || R.after > 60) { R.state = 'over'; R.after = 0; siren(false);
-      for (const c of hs) { const k = career(c.c); c.won = (c.done ? PRIZE[c.rank - 1] : 50) + (c.done ? c.got.size * ERRAND : 0) - c.deals * DEAL_PRICE; k.races++; if (c.rank === 1) k.wins++; pay(c.c, c.won); } setTimeout(() => { if (R.state === 'over') drawScreen(); }, 1200); } }
+      for (const c of hs) { const k = career(c.c); c.won = (c.done ? PRIZE[c.rank - 1] : 50) + (c.done ? c.got.size * ERRAND : 0) - c.spent; k.races++; if (c.rank === 1) k.wins++; pay(c.c, c.won); } setTimeout(() => { if (R.state === 'over') drawScreen(); }, 1200); } }
     else R.after += dt; }
   for (const c of R.cars) if (c.human) engine(c);
   for (const s of T.STOPS) { s.icon.rotation.y = clock * 2; s.icon.position.y = 1.6 + Math.sin(clock * 3) * .2; }
@@ -298,7 +299,7 @@ function draw(dt) {
     c.cam.position.set(c.x - Math.sin(c.camHead) * 7.5, 3.9, c.z - Math.cos(c.camHead) * 7.5); c.cam.lookAt(c.x + Math.sin(c.camHead) * 6, 1.1, c.z + Math.cos(c.camHead) * 6); view(c.cam, R.rects[i]);
     const el = panes[i]; if (!el) return; const pl = c.human; pl.noteT -= dt;
     el.children[0].textContent = `P${pl.n + 1} ${NAME(c.c)}`; el.children[1].textContent = `LAP ${clamp(c.lap, 1, laps())}/${laps()}`; el.children[2].textContent = c.wrong > 1 ? 'WRONG WAY!' : pl.noteT > 0 ? pl.note : ''; el.children[3].textContent = ordinal(c.done || c.rank); el.children[4].textContent = Math.round(Math.abs(c.v) * 3.6) + ' km/h'; el.children[5].textContent = WEAPONS[c.c].name + (c.reload > 0 ? '  ' + Math.ceil(c.reload) : '  READY'); el.children[5].style.color = c.reload > 0 ? '#aaa' : '#8fe07a'; el.children[6].style.opacity = Math.min(1, c.blind);
-    el.children[7].style.display = c.offer ? 'block' : 'none'; if (c.offer) el.children[7].innerHTML = `<small>Barry the Burnout:</small><br>"${c.offer.g.name.replace(/"/g, '')}, $${DEAL_PRICE}?"<br><small><b>△</b> buy &nbsp; or drive on</small>`;
+    el.children[7].style.display = c.offer ? 'block' : 'none'; if (c.offer) el.children[7].innerHTML = `<small>Barry the Burnout:</small><br>"${c.offer.g.name.replace(/"/g, '')}, $${c.offer.g.price || DEAL_PRICE}?"<br><small><b>△</b> buy &nbsp; or drive on</small>`;
     el.children[8].style.opacity = c.fx && c.fx.id === 'baggie' && !c.fx.good ? .55 + Math.sin(clock * 4) * .25 : 0; });
   if (hs.length === 3) { const [x, y, w, h] = R.rects[3]; renderer.setViewport(x, innerHeight - y - h, w, h); renderer.setScissor(x, innerHeight - y - h, w, h); renderer.setClearColor('#1a1410'); renderer.clear(); }
   drawMap();
