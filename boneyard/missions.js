@@ -1,0 +1,110 @@
+// Family missions for Boneyard Town. Someone stands by the road with a blue ring: pull in, press ○, and
+// their job replaces your shopping list until it is done, failed or given up.
+import * as THREE from 'three';
+import { lam, add, standee } from './tracks.js';
+import { RIDES, ride, rumble, dropMesh } from './rides.js';
+import { career, saveCareer, pay } from './extras.js';
+
+export const MISSIONS = [
+  { id: 'pizza', who: 'leanne', at: 'village', title: 'Cold pizza', pay: 350,
+    ask: "Pizza's going cold, innit! Get it out to Dylan at Jordan River.", win: 'Still warm. Lovely, innit!',
+    steps: [{ go: 'jordan', say: 'Get the pizza to Jordan River', clock: 1 }] },
+  { id: 'nootka', who: 'ross', at: 'jordan', title: 'Find Nootka', pay: 450,
+    ask: 'Nootka took off after something. Somebody saw a dog up-island. Bring Nootka back to me.', win: 'Good dog! Well, good driver.',
+    steps: [{ go: ['barn', 'millbay', 'megamart'], say: 'Find Nootka', dog: true }, { go: 'jordan', say: 'Take Nootka back to Ross' }] },
+  { id: 'fireworks', who: 'stef', at: 'castle', title: 'Handle with care', pay: 500,
+    ask: 'Get the fireworks from Victoria to the fire. Three good knocks and they go off early.', win: "Not one singed eyebrow. Light 'em up!",
+    steps: [{ go: 'victoria', say: 'Pick up the fireworks in Victoria', knocks: 3 }, { go: 'boneyard', say: 'Take them gently to the Boneyard', knocks: 3 }] },
+  { id: 'heat', who: 'joe', at: 'whiffin', title: 'Just like old times', pay: 450,
+    ask: "It's Constable Sutherland! Been after me since I was a kid. Get to the Boneyard, and whatever you do, don't stop!", win: 'HA! Still can\'t catch me, Sutherland!',
+    steps: [{ go: 'boneyard', say: 'Outrun Constable Sutherland to the Boneyard', chase: true }] },
+  { id: 'boxes', who: 'dylan', at: 'millbay', title: 'Box hunt', pay: 350,
+    ask: "Bet you can't hit five of those ? boxes before I count to sixty.", win: "Alright, alright. You win.",
+    steps: [{ boxes: 5, seconds: 60, say: 'Drive through ? boxes' }] },
+  { id: 'race', who: 'ryan', at: 'megamart', title: 'Race to Duncan', pay: 600,
+    ask: 'Over the Malahat, first one to Duncan. Weapons allowed. Think you can take me?', win: 'Rematch. That was the traffic.',
+    steps: [{ go: 'duncan', say: 'Beat Ryan to Duncan', race: true }] },
+];
+const RING = '#40c8ff', NAME = c => c[0].toUpperCase() + c.slice(1);
+
+export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, note, blip, COPS, goHome, RINGS, BOXES }) {
+  // ---------------- the roads as one web of points, for measuring trips and driving the rival ----------------
+  const pts = [], nodes = {};
+  for (const e of EDGES) e.pts.forEach((p, i) => { const q = { x: p.x, z: p.z, gravel: e.gravel, next: [] }; if (i) { q.next.push(pts[pts.length - 1]); pts[pts.length - 1].next.push(q); } pts.push(q);
+    const node = i === 0 ? e.a : i === e.pts.length - 1 ? e.b : null; if (node) { if (nodes[node]) { nodes[node].next.push(q); q.next.push(nodes[node]); } else nodes[node] = q; } });
+  const closest = (x, z) => pts.reduce((best, p) => Math.hypot(p.x - x, p.z - z) < Math.hypot(best.x - x, best.z - z) ? p : best);
+  function route(from, to) { const a = closest(from.x, from.z), b = closest(to.x, to.z), dist = new Map([[b, 0]]), via = new Map(), open = new Set([b]);
+    while (open.size) { let p = null; for (const q of open) if (!p || dist.get(q) < dist.get(p)) p = q; open.delete(p); if (p === a) break;
+      for (const q of p.next) { const d = dist.get(p) + Math.hypot(q.x - p.x, q.z - p.z); if (!dist.has(q) || d < dist.get(q)) { dist.set(q, d); via.set(q, p); open.add(q); } } }
+    const path = [a]; while (via.has(path[path.length - 1])) path.push(via.get(path[path.length - 1])); return { path, length: dist.get(a) || 0 }; }
+
+  // ---------------- the people handing out jobs ----------------
+  const givers = MISSIONS.map(m => { const home = P[m.at];
+    // on the road a little way from the pickup marker, so the two never go off together
+    let spot = null; for (const p of pts) { const d = Math.abs(Math.hypot(p.x - home.x, p.z - home.z) - 22); if (!spot || d < spot.d) spot = { d, p }; }
+    const q = spot.p, n = q.next[0] || q, len = Math.hypot(n.x - q.x, n.z - q.z) || 1; let sx = -(n.z - q.z) / len, sz = (n.x - q.x) / len;
+    if (Math.hypot(q.x + sx * 9 - home.x, q.z + sz * 9 - home.z) < Math.hypot(q.x - sx * 9 - home.x, q.z - sz * 9 - home.z)) { sx = -sx; sz = -sz; }
+    const holder = new THREE.Group(); holder.position.set(q.x + sx * (HALF + 1.6), height(q.x, q.z), q.z + sz * (HALF + 1.6)); scene.add(holder);
+    const who = standee(m.who, 3, holder); who.userData.face = holder; RINGS.push(who);
+    const ring = add(new THREE.TorusGeometry(3.6, .35, 8, 32), new THREE.MeshBasicMaterial({ color: RING }), q.x, height(q.x, q.z) + .4, q.z, scene); ring.rotation.x = Math.PI / 2;
+    const bang = add(new THREE.OctahedronGeometry(.8), new THREE.MeshBasicMaterial({ color: RING }), 0, 4.4, 0, holder);
+    return { m, x: q.x, z: q.z, ring, bang }; });
+
+  const goal = job => job.m.steps[job.step];
+  const goalPlace = job => job.go && P[job.go];
+  function begin(c, job) { const s = goal(job); job.go = Array.isArray(s.go) ? s.go[Math.floor(Math.random() * s.go.length)] : s.go; job.left = null; job.knocks = s.knocks || 0; job.count = 0;
+    if (s.clock) job.left = Math.round(route(c, P[job.go]).length / 23 + 14);
+    if (s.seconds) job.left = s.seconds;
+    if (s.dog) { const p = P[job.go]; job.prop = dropMesh('dog'); job.prop.scale.setScalar(2.2); job.prop.position.set(p.x, height(p.x, p.z), p.z); scene.add(job.prop); }
+    if (s.chase) { // peel out: point up the road, with the law coming from behind
+      const way = route(c, P[job.go]).path, ahead = way[Math.min(6, way.length - 1)]; c.head = c.camHead = Math.atan2(ahead.x - c.x, ahead.z - c.z); c.v = 0;
+      const fx = Math.sin(c.head), fz = Math.cos(c.head);
+      job.cops = [...COPS].filter(k => !k.target).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z)).slice(0, 2);
+      job.cops.forEach((k, n) => Object.assign(k, { target: c, hot: true, lead: n === 0, t: 0, v: 8, stun: 2.5 + n, head: c.head, x: c.x - fx * (22 + n * 9), z: c.z - fz * (22 + n * 9) })); }
+    if (s.race) { const path = route(c, P[job.go]).path, g = new THREE.Group(); g.add(ride(RIDES[1], '#20242c', { flames: true })); const who = standee('ryan', 1.75, g.children[0]); who.position.set(0, 1.15, -.35); scene.add(g);
+      job.rival = { g, who, path, at: 0, x: path[0].x, z: path[0].z, head: c.head, v: 0, stun: 3, slow: 0, blind: 0, shield: 0, name: 'Ryan' }; seat(g, job.rival.x, job.rival.z, c.head); } }
+  function accept(c, g) { c.job = { m: g.m, giver: g, step: 0, quit: 0 }; begin(c, c.job); note(c, g.m.title.toUpperCase() + '!', 2.5); blip(660, .15); blip(990, .3); }
+  function clear(c) { const job = c.job; if (!job) return; if (job.prop) scene.remove(job.prop); if (job.rival) scene.remove(job.rival.g);
+    if (job.cops) for (const k of job.cops) if (k.hot) { k.hot = false; if (k.target === c) goHome(k); }
+    c.job = null; }
+  function fail(c, why) { clear(c); note(c, 'JOB FAILED: ' + why, 3.5); blip(160, .5, 'square', .15); rumble(c.pl, 1, 500); c.cool = 4; }
+  function finish(c) { const m = c.job.m, k = career(c.c); k.jobs = k.jobs || {}; const cash = k.jobs[m.id] ? Math.round(m.pay / 2) : m.pay; k.jobs[m.id] = true; saveCareer(); pay(c.c, cash); c.earned += cash; clear(c);
+    note(c, NAME(m.who) + ': "' + m.win + '"  +$' + cash, 4); blip(880, .5); rumble(c.pl, .5, 500); c.cool = 4; }
+  function advance(c) { const job = c.job; if (job.prop) { scene.remove(job.prop); job.prop = null; } if (++job.step >= job.m.steps.length) return finish(c); begin(c, job); note(c, goal(job).say.toUpperCase() + '!', 2.5); blip(990, .2); }
+
+  return {
+    givers, route, accept,
+    // a knock: fragile loads only put up with so many
+    knock(c) { const job = c.job; if (!job || !goal(job).knocks || c.knocked > 0) return; c.knocked = 1.5; if (--job.knocks <= 0) fail(c, 'BANG! THE FIREWORKS WENT OFF'); else note(c, 'CAREFUL!  ' + job.knocks + ' knocks left', 1.5); },
+    busted(c) { if (c.job && goal(c.job).chase) fail(c, 'SUTHERLAND GOT YOU'); },
+    box(c) { const job = c.job; if (job && goal(job).boxes) { job.count++; blip(880, .2); if (job.count >= goal(job).boxes) advance(c); } },
+    // one driver, one frame. ok: they just pressed the accept button
+    tick(c, dt, ok) {
+      c.cool = Math.max(0, (c.cool || 0) - dt); c.knocked = Math.max(0, (c.knocked || 0) - dt); c.offer = null;
+      const job = c.job;
+      if (!job) { if (c.cool > 0) return; const g = givers.find(g => Math.hypot(c.x - g.x, c.z - g.z) < 6); if (!g) return; c.offer = g.m; if (ok) accept(c, g); return; }
+      job.quit = Math.max(0, job.quit - dt);
+      if (ok && Math.abs(c.v) < 2) { if (job.quit > 0) return fail(c, 'YOU GAVE UP'); job.quit = 2.5; note(c, 'Press ○ again to give up the job', 2); }
+      const s = goal(job), r = job.rival;
+      if (job.left != null) { job.left -= dt; if (job.left <= 0) return fail(c, s.boxes ? 'TIME IS UP' : 'THE PIZZA WENT COLD'); }
+      if (r) { // Ryan follows the road, a touch slower flat out than you but never lost
+        if (r.stun > 0) { r.stun -= dt; r.v = 0; } else r.v += ((r.path[r.at].gravel ? 20 : 29) * (r.slow > 0 ? .5 : 1) - r.v) * Math.min(1, dt * .8);
+        r.slow = Math.max(0, r.slow - dt);
+        let go = r.v * dt; while (go > 0 && r.at < r.path.length - 1) { const t = r.path[r.at + 1], d = Math.hypot(t.x - r.x, t.z - r.z); if (d <= go) { r.x = t.x; r.z = t.z; go -= d; r.at++; } else { r.head = Math.atan2(t.x - r.x, t.z - r.z); r.x += (t.x - r.x) / d * go; r.z += (t.z - r.z) / d * go; go = 0; } }
+        seat(r.g, r.x, r.z, r.head);
+        const dx = c.x - r.x, dz = c.z - r.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > .001) { c.x += dx / d * (2.4 - d); c.z += dz / d * (2.4 - d); }
+        if (r.at >= r.path.length - 1) return fail(c, 'RYAN GOT THERE FIRST'); }
+      const to = goalPlace(job); if (to && Math.hypot(c.x - to.x, c.z - to.z) < 6.5) advance(c);
+    },
+    // what the screen says while a job is on
+    list(c) { const job = c.job, s = goal(job); let extra = '';
+      if (job.left != null) extra = Math.ceil(job.left) + ' seconds';
+      if (s.boxes) extra = job.count + ' of ' + s.boxes + ' · ' + extra;
+      if (s.knocks) extra = '♥'.repeat(job.knocks);
+      if (job.rival) { const mine = route(c, P[job.go]).length; let his = 0; for (let i = job.rival.at; i < job.rival.path.length - 1; i++) his += Math.hypot(job.rival.path[i + 1].x - job.rival.path[i].x, job.rival.path[i + 1].z - job.rival.path[i].z); extra = mine < his ? 'You are ahead' : 'Ryan is ' + Math.round(mine - his) + ' m ahead'; }
+      return `<div><b>${NAME(job.m.who)}: ${job.m.title}</b></div><div>○ ${s.say}${job.go ? ` <small>(${P[job.go].name})</small>` : ''}</div>${extra ? `<div>${extra}</div>` : ''}<div><small>Stop and press ○ twice to give up</small></div>`; },
+    // where the arrow points
+    point(c) { const to = goalPlace(c.job); if (to) return to; let best = null; for (const b of BOXES) if (b.back <= 0) { const d = Math.hypot(b.x - c.x, b.z - c.z); if (!best || d < best.d) best = { d, x: b.x, z: b.z, name: 'Next box' }; } return best || { x: c.x, z: c.z, name: 'Boxes' }; },
+    clear,
+  };
+}
