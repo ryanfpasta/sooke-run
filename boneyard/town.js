@@ -17,6 +17,9 @@ const EDGES = ROADS.map(r => { const curve = new THREE.CatmullRomCurve3(r.pts.ma
   return { a: r.a, b: r.b, gravel: r.gravel, pts: curve.getSpacedPoints(n).map(v => ({ x: v.x, z: v.z })) }; });
 const SHORES = SEA.map(poly => poly.map(at));
 const inWater = (x, z) => SHORES.some(poly => { let inside = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) inside = !inside; } return inside; });
+// the Malahat: a long climb from Goldstream to the summit, down again to Mill Bay, and a steep drop to the inlet
+const SUMMIT = 38, ease = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const height = (x, z) => SUMMIT * ease(230, -30, z) * ease(-430, -100, z) * ease(120, 290, x) * (1 - ease(448, 488, x));
 // everything near a spot is looked up in squares, so a big map stays quick
 const CELL = 40, grid = () => ({ m: new Map(), add(o) { const k = Math.floor(o.x / CELL) + ',' + Math.floor(o.z / CELL); (this.m.get(k) || this.m.set(k, []).get(k)).push(o); },
   near(x, z, f) { const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = this.m.get((cx + i) + ',' + (cz + j)); if (l) for (const o of l) f(o); } } });
@@ -53,14 +56,19 @@ scene.add(new THREE.HemisphereLight('#ffe8c8', '#5a4632', 2.2)); const sun = new
 const speckle = (base, cols, n) => (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.beginPath(); g.arc(rnd(0, w), rnd(0, h), rnd(1, 5), 0, 7); g.fill(); } };
 const flat = (geo, mat, x, y, z) => { const m = add(geo, mat, x, y, z, scene); m.rotation.x = -Math.PI / 2; return m; };
 const grass = canvas(512, 512, speckle('#55663c', ['#48592f', '#647446', '#6e5a3c', '#3f522a'], 2600)); grass.repeat.set(260, 260);
-flat(new THREE.PlaneGeometry(4200, 4200), lam('#ffffff', { map: grass }), 0, -.05, 0);
+// the ground: fine squares where the hills are, big ones everywhere else
+{ const lines = (from, to) => [-2100, -1400, -800, ...Array.from({ length: Math.ceil((to - from) / 6) + 1 }, (_, i) => from + i * 6), 800, 1400, 2100].filter((v, i, a) => !i || v > a[i - 1]);
+  const xs = lines(110, 500), zs = lines(-440, 240), pos = [], uv = [], idx = [], W = xs.length;
+  for (const z of zs) for (const x of xs) { pos.push(x, height(x, z) - .08, z); uv.push(x / 4200, -z / 4200); }
+  for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i; idx.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); add(g, lam('#ffffff', { map: grass }), 0, 0, 0, scene); }
 const water = lam('#3a7290', { side: THREE.DoubleSide, emissive: '#0c2636' });
 for (const poly of SHORES) flat(new THREE.ShapeGeometry(new THREE.Shape(poly.map(p => new THREE.Vector2(p.x, -p.z)))), water, 0, -.02, 0);
 const gravel = lam('#ffffff', { map: canvas(256, 256, speckle('#a8998a', ['#8f8174', '#c2b5a4', '#7a6e62'], 1400)), side: THREE.DoubleSide });
 const paved = lam('#ffffff', { map: canvas(256, 256, (g, w, h) => { speckle('#4a4c52', ['#404248', '#55575e', '#3a3c42'], 1500)(g, w, h); g.fillStyle = '#f2c230'; g.fillRect(w / 2 - 4, 0, 8, h * .55); }), side: THREE.DoubleSide });
 EDGES.forEach((e, n) => { const pos = [], uv = [], idx = [], y = .01 + n * .0015; let run = 0;
   e.pts.forEach((p, i) => { const a = e.pts[Math.max(0, i - 1)], b = e.pts[Math.min(e.pts.length - 1, i + 1)], d = Math.hypot(b.x - a.x, b.z - a.z), sx = -(b.z - a.z) / d * HALF, sz = (b.x - a.x) / d * HALF; if (i) run += Math.hypot(p.x - a.x, p.z - a.z);
-    pos.push(p.x - sx, y, p.z - sz, p.x + sx, y, p.z + sz); uv.push(0, run / 9, 1, run / 9); if (i < e.pts.length - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } });
+    pos.push(p.x - sx, y + height(p.x - sx, p.z - sz), p.z - sz, p.x + sx, y + height(p.x + sx, p.z + sz), p.z + sz); uv.push(0, run / 9, 1, run / 9); if (i < e.pts.length - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); add(g, e.gravel ? gravel : paved, 0, 0, 0, scene);
   for (const p of [e.pts[0], e.pts[e.pts.length - 1]]) flat(new THREE.CircleGeometry(HALF + .4, 20), lam(e.gravel ? '#a09282' : '#484a50'), p.x, y - .001, p.z); });
 
@@ -68,14 +76,14 @@ EDGES.forEach((e, n) => { const pos = [], uv = [], idx = [], y = .01 + n * .0015
 const SOLID = grid(), FLAMES = [], RINGS = [], WAVES = [], SURFERS = [];
 const box = (g, w, h, d, m, x, y, z) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, g);
 function sign(g, text, bg, fg, w, x, y, z) { const t = canvas(1024, 256, c => { c.fillStyle = bg; c.fillRect(0, 0, 1024, 256); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 120px system-ui,sans-serif'; c.fillText(text, 512, 132, 980); }); return add(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }), x, y, z, g); }
-function fire(x, z, k) { const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(k); scene.add(g); for (let n = 0; n < 4; n++) box(g, 2.2, .18, 1.6, lam('#a8824e'), 0, .12 + n * .28, 0).rotation.y = n * .7;
+function fire(x, z, k) { const g = new THREE.Group(); g.position.set(x, height(x, z), z); g.scale.setScalar(k); scene.add(g); for (let n = 0; n < 4; n++) box(g, 2.2, .18, 1.6, lam('#a8824e'), 0, .12 + n * .28, 0).rotation.y = n * .7;
   for (let n = 0; n < 5; n++) { const f = add(new THREE.ConeGeometry(.5 - n * .05, 2, 7), basic(['#ff5a10', '#ffa020', '#ffd850'][n % 3]), rnd(-.5, .5), 2, rnd(-.5, .5), g); f.userData.ph = rnd(0, 6); FLAMES.push(f); } }
 // a building goes on whichever side of the pull-in is clear of road and water
 function lot(p) { let best = null; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = p.x + Math.cos(a) * 22, z = p.z + Math.sin(a) * 22; let room = Math.min(roadDist(x, z), 30); for (const d of [-9, 9]) room = Math.min(room, roadDist(x + d, z), roadDist(x, z + d)); if (inWater(x, z)) room -= 40; if (!best || room > best.room) best = { room, x, z }; } return best; }
 function person(who, x, z, h = 1.8, y = 0) { const holder = new THREE.Group(); holder.position.set(x, y, z); scene.add(holder); const m = standee(who, h, holder); m.userData.face = holder; RINGS.push(m); return holder; }
 for (const id in P) { const p = P[id], l = lot(p), ux = (l.x - p.x) / 22, uz = (l.z - p.z) / 22, g = new THREE.Group(); p.lot = l;
-  g.position.set(l.x, 0, l.z); g.rotation.y = Math.atan2(-ux, -uz); scene.add(g); if (id !== 'boneyard' && id !== 'jordan') SOLID.add({ x: l.x, z: l.z, r: 8 });
-  flat(new THREE.CircleGeometry(8, 24), lam(id === 'jordan' ? '#cdbb90' : '#8a7a66'), p.x + ux * 6, .02, p.z + uz * 6);
+  g.position.set(l.x, height(l.x, l.z), l.z); g.rotation.y = Math.atan2(-ux, -uz); scene.add(g); if (id !== 'boneyard' && id !== 'jordan') SOLID.add({ x: l.x, z: l.z, r: 8 });
+  flat(new THREE.CircleGeometry(8, 24), lam(id === 'jordan' ? '#cdbb90' : '#8a7a66'), p.x + ux * 6, height(p.x, p.z) + .04, p.z + uz * 6);
   if (id === 'boneyard') { fire(p.x + ux * 15, p.z + uz * 15, 1.5); for (const [n, who] of ['ross', 'leanne', 'joe', 'kane', 'danni', 'jamie'].entries()) { const a = n / 6 * Math.PI * 2; person(who, p.x + ux * 15 + Math.cos(a) * 4.5, p.z + uz * 15 + Math.sin(a) * 4.5); } sign(g, 'THE BONEYARD', '#2a2018', '#ff9a3a', 11, 0, 5, 0); for (const x of [-5, 5]) box(g, .4, 6, .4, lam('#5a3b24'), x, 3, -.1); }
   else if (id === 'jordan') { sign(g, 'JORDAN RIVER', '#0c4a5a', '#ffffff', 11, 0, 5, 0); for (const x of [-5, 5]) box(g, .4, 6, .4, lam('#5a3b24'), x, 3, -.1);
     // surf vans with boards on the roof, and boards stuck in the sand
@@ -92,7 +100,7 @@ for (const id in P) { const p = P[id], l = lot(p), ux = (l.x - p.x) / 22, uz = (
   else { const look = { buffys: ['#e8dcc0', "BUFFY'S PUB", '#7a1f18'], village: ['#f4ead8', 'VILLAGE PIZZA', '#1f5a3a'], banners: ['#8a8578', "BANNER'S AUTO SHOP", '#101c3a'], megamart: ['#c9c6bd', 'MEGA MART', '#1a4a90'], barn: ['#c9c6bd', 'BUILDER BARN', '#c06a10'], millbay: ['#e8e0d0', 'MILL BAY MARKET', '#4a2a6a'], duncan: ['#d8c8b0', 'DUNCAN', '#7a2a4a'] }[id], big = id === 'megamart' || id === 'barn' ? 1.5 : 1;
     box(g, 11 * big, 4.5 * big, 6, lam(look[0]), 0, 2.25 * big, 0); box(g, 11.4 * big, .5, 6.4, lam(look[2]), 0, 4.6 * big, 0); box(g, 1.8, 2.4, .1, lam('#2a2018'), -3.4, 1.2, 3.05); sign(g, look[1], look[2], '#fff3d6', 9 * big, 0, 3.4 * big, 3.1); }
   // the yellow marker you drive into
-  p.ring = add(new THREE.TorusGeometry(3.4, .3, 8, 32), basic('#ffd54a'), p.x, .4, p.z, scene); p.ring.rotation.x = Math.PI / 2;
+  p.ring = add(new THREE.TorusGeometry(3.4, .3, 8, 32), basic('#ffd54a'), p.x, height(p.x, p.z) + .4, p.z, scene); p.ring.rotation.x = Math.PI / 2;
 }
 
 // ---------------- the country: forest, towns, hills, slash ----------------
@@ -104,7 +112,7 @@ for (const id in P) { const p = P[id], l = lot(p), ux = (l.x - p.x) / 22, uz = (
   for (let n = 0; n < 60000 && trees.length < 9000; n++) { const [x, z] = spot(9, 110); if (roadDist(x, z) < 9 || taken(x, z) || (town(x, z) && Math.random() < .93)) continue; if (Math.hypot(x - B.x, z - B.z) < 130) { if (stumps.length < 700) stumps.push([x, z]); } else trees.push([x, z]); }
   for (let n = 0; n < 6000 && homes.length < 420; n++) { const [p, r] = pick(TOWNS), a = rnd(0, 7), d = rnd(10, r), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (roadDist(x, z) < 13 || taken(x, z) || homes.some(h => Math.hypot(h[0] - x, h[1] - z) < 11)) continue; homes.push([x, z]); }
   for (let n = 0; n < 3000 && hills.length < 130; n++) { const [x, z] = spot(90, 170); if (roadDist(x, z) < 75 || inWater(x, z) || inWater(x + 50, z) || inWater(x - 50, z) || inWater(x, z + 50) || inWater(x, z - 50) || town(x, z)) continue; hills.push([x, z]); }
-  const scatter = (geo, mat, list, y, lo, hi, tint) => { const m = new THREE.InstancedMesh(geo, mat, list.length), o = new THREE.Object3D(); list.forEach(([x, z], n) => { const k = rnd(lo, hi); o.position.set(x, y * k, z); o.rotation.y = rnd(0, 6.3); o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(n, o.matrix); if (tint) m.setColorAt(n, new THREE.Color(pick(tint))); }); m.frustumCulled = false; scene.add(m); };
+  const scatter = (geo, mat, list, y, lo, hi, tint) => { const m = new THREE.InstancedMesh(geo, mat, list.length), o = new THREE.Object3D(); list.forEach(([x, z], n) => { const k = rnd(lo, hi); o.position.set(x, y * k + height(x, z), z); o.rotation.y = rnd(0, 6.3); o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(n, o.matrix); if (tint) m.setColorAt(n, new THREE.Color(pick(tint))); }); m.frustumCulled = false; scene.add(m); };
   scatter(new THREE.ConeGeometry(2.2, 9, 7), lam('#24422c'), trees, 4.5, .6, 1.35); scatter(new THREE.CylinderGeometry(.6, .75, .9, 8), lam('#a8804e'), stumps, .45, .6, 1.3);
   scatter(new THREE.BoxGeometry(5, 3.4, 6), lam('#ffffff'), homes, 1.7, .8, 1.2, ['#d8cfc0', '#8aa0b8', '#c89078', '#9a5a48', '#7a8a6a', '#e8dcc0']);
   scatter(new THREE.ConeGeometry(48, 34, 9), lam('#2c4a34'), hills, 16, .7, 1.4);
@@ -112,12 +120,40 @@ for (const id in P) { const p = P[id], l = lot(p), ux = (l.x - p.x) / 22, uz = (
   for (let k = 0; k < 8; k++) { const [x, z] = spot(10, 15); if (roadDist(x, z) > 8 && !taken(x, z) && Math.hypot(x - B.x, z - B.z) < 400) fire(x, z, .6); } }
 // highway signs
 for (const [p, text] of [[[250, 455], 'HWY 14  SOOKE ›'], [[1006, 712], '‹ JORDAN RIVER'], [[1735, 408], 'SOOKE ROAD'], [[1812, 60], 'GOLDSTREAM PARK'], [[1800, -150], 'THE MALAHAT'], [[1700, -985], 'DUNCAN ›'], [[2140, 205], 'VICTORIA ›']]) {
-  const q = at(p), l = lot(q), k = 9 / 22, g = new THREE.Group(); g.position.set(q.x + (l.x - q.x) * k, 0, q.z + (l.z - q.z) * k); g.rotation.y = Math.atan2(q.x - l.x, q.z - l.z); scene.add(g); box(g, .3, 3.4, .3, lam('#8a8d90'), 0, 1.7, 0); sign(g, text, '#1f5a3a', '#ffffff', 7, 0, 3.9, .2); }
+  const q = at(p), l = lot(q), k = 9 / 22, g = new THREE.Group(); g.position.set(q.x + (l.x - q.x) * k, height(q.x + (l.x - q.x) * k, q.z + (l.z - q.z) * k), q.z + (l.z - q.z) * k); g.rotation.y = Math.atan2(q.x - l.x, q.z - l.z); scene.add(g); box(g, .3, 3.4, .3, lam('#8a8d90'), 0, 1.7, 0); sign(g, text, '#1f5a3a', '#ffffff', 7, 0, 3.9, .2); }
 
 // ---------------- MarioKart bits: boxes on the road that reload your weapon and give a kick ----------------
 const BOXES = [];
 { const mark = canvas(128, 128, g => { g.fillStyle = '#e8a020'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#fff'; g.font = '900 96px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 64, 70); }), mat = new THREE.MeshBasicMaterial({ map: mark, transparent: true, opacity: .9 });
-  for (const e of EDGES) for (let i = 35; i < e.pts.length - 15; i += 55) { const p = e.pts[i]; BOXES.push({ x: p.x, z: p.z, back: 0, m: add(new THREE.BoxGeometry(1.3, 1.3, 1.3), mat, p.x, 1.2, p.z, scene) }); } }
+  for (const e of EDGES) for (let i = 35; i < e.pts.length - 15; i += 55) { const p = e.pts[i]; BOXES.push({ x: p.x, z: p.z, back: 0, m: add(new THREE.BoxGeometry(1.3, 1.3, 1.3), mat, p.x, height(p.x, p.z) + 1.2, p.z, scene) }); } }
+
+// a rail between the Malahat and the drop
+{ const posts = []; for (const e of EDGES) e.pts.forEach((p, i) => { if (i % 2 || height(p.x, p.z) < 6) return; const q = e.pts[Math.min(i + 1, e.pts.length - 1)], d = Math.hypot(q.x - p.x, q.z - p.z) || 1; let nx = -(q.z - p.z) / d, nz = (q.x - p.x) / d; if (nx < 0) { nx = -nx; nz = -nz; } posts.push([p.x + nx * (HALF + .9), p.z + nz * (HALF + .9), Math.atan2(q.x - p.x, q.z - p.z)]); });
+  const m = new THREE.InstancedMesh(new THREE.BoxGeometry(.18, .5, 6.2), lam('#c8ccd0'), posts.length), o = new THREE.Object3D(); posts.forEach(([x, z, a], n) => { o.position.set(x, height(x, z) + .75, z); o.rotation.set(-Math.atan((height(x + Math.sin(a), z + Math.cos(a)) - height(x, z))), a, 0, 'YXZ'); o.updateMatrix(); m.setMatrixAt(n, o.matrix); }); m.frustumCulled = false; scene.add(m); }
+
+// ---------------- traffic: everyone else, keeping to the right on the paved roads ----------------
+const TRAFFIC = [];
+{ const G = { body: new THREE.BoxGeometry(1.9, .7, 3.8), cab: new THREE.BoxGeometry(1.7, .65, 1.9), axle: new THREE.BoxGeometry(2.1, .55, .6), lamps: new THREE.BoxGeometry(1.5, .18, .06) };
+  const paints = ['#d8d8dc', '#2a2c34', '#7a8a9a', '#a83a30', '#2f5f8f', '#e8e0c8', '#3f6a4a'].map(c => lam(c)), glass = lam('#8fb0c4'), tyre = lam('#141414'), head = basic('#fff6c0'), tail = basic('#ff2a1a');
+  EDGES.forEach((e, n) => { if (e.gravel) return; const count = Math.max(1, Math.round(e.pts.length * 3 / 110));
+    for (let k = 0; k < count; k++) { const g = new THREE.Group(), paint = pick(paints); add(G.body, paint, 0, .75, 0, g); add(G.cab, glass, 0, 1.35, -.25, g); add(G.axle, tyre, 0, .35, 1.2, g); add(G.axle, tyre, 0, .35, -1.2, g); add(G.lamps, head, 0, .85, 1.91, g); add(G.lamps, tail, 0, .85, -1.91, g); scene.add(g);
+      TRAFFIC.push({ g, civ: true, e: n, s: (k + .5) / count * (e.pts.length - 1), dir: k % 2 ? 1 : -1, v: 0, top: rnd(12, 18), x: 0, z: 0, head: 0, stun: 0, slow: 0, blind: 0, shield: 0 }); } }); }
+function trafficTick(dt) {
+  for (const t of TRAFFIC) { let e = EDGES[t.e];
+    const blocked = TRAFFIC.some(o => o !== t && o.e === t.e && o.dir === t.dir && (o.s - t.s) * t.dir > 0 && (o.s - t.s) * t.dir < 3.5) || cars().some(c => { const dx = c.x - t.x, dz = c.z - t.z; return dx * dx + dz * dz < 49 && dx * Math.sin(t.head) + dz * Math.cos(t.head) > 3; });
+    if (t.stun > 0) { t.stun -= dt; t.v = 0; } else t.v += ((blocked ? 0 : t.top * (t.slow > 0 ? .5 : 1)) - t.v) * Math.min(1, dt * (blocked ? 5 : 1.5));
+    t.slow = Math.max(0, t.slow - dt); t.s += t.dir * t.v * dt / 3;
+    const end = e.pts.length - 1;
+    if (t.s > end || t.s < 0) { const node = t.s > end ? e.b : e.a, ways = EDGES.map((o, n) => ({ o, n })).filter(({ o, n }) => n !== t.e && !o.gravel && (o.a === node || o.b === node));
+      if (ways.length) { const w = pick(ways); t.e = w.n; e = w.o; t.dir = e.a === node ? 1 : -1; t.s = t.dir > 0 ? 0 : e.pts.length - 1; } else { t.s = clamp(t.s, 0, end); t.dir = -t.dir; } }
+    const i = Math.min(Math.floor(t.s), e.pts.length - 2), f = t.s - i, a = e.pts[i], b = e.pts[i + 1];
+    t.head = Math.atan2((b.x - a.x) * t.dir, (b.z - a.z) * t.dir);
+    t.x = a.x + (b.x - a.x) * f - Math.cos(t.head) * HALF * .5; t.z = a.z + (b.z - a.z) * f + Math.sin(t.head) * HALF * .5;
+    seat(t.g, t.x, t.z, t.head);
+    for (const c of cars()) for (const end2 of [-1, 1]) { const dx = c.x - (t.x + Math.sin(t.head) * end2), dz = c.z - (t.z + Math.cos(t.head) * end2), d = Math.hypot(dx, dz); if (d < 2.1 && d > .001) { c.x += dx / d * (2.1 - d); c.z += dz / d * (2.1 - d); if (c.shield <= 0 && c.tcool <= R.time) { c.tcool = R.time + 1; const headOn = Math.cos(c.head - t.head) < 0; c.v *= headOn ? .15 : .55; if (headOn) c.stun = Math.max(c.stun, .8); c.boost = 0; note(c, headOn ? 'HEAD ON!' : 'WATCH IT!', 1.2); rumble(c.pl, 1, 300); blip(110, .25, 'square', .18); } } } }
+}
+// stand something on the ground, nose up or down with the slope
+function seat(g, x, z, head) { const h = height(x, z); g.position.set(x, h, z); g.rotation.order = 'YXZ'; g.rotation.y = head; g.rotation.x = -Math.atan((height(x + Math.sin(head) * 1.5, z + Math.cos(head) * 1.5) - height(x - Math.sin(head) * 1.5, z - Math.cos(head) * 1.5)) / 3); }
 
 // ---------------- the cars and the players ----------------
 const PLAYERS = [], COPS = [];
@@ -129,7 +165,7 @@ function start() { if (!PLAYERS.length) return; const p = P.boneyard;
   PLAYERS.forEach((pl, k) => { const r = RIDES[pl.ride], mods = career(pl.c).mods || {}, col = PAINTS[mods.paint || 0][1] || r.col, g = new THREE.Group(), body = ride(r, col, mods); g.add(body); scene.add(g);
     const who = standee(pl.c, 1.75, body); who.position.set(0, (r.id === 'quad' ? 1.35 : 1.15) + (mods.lift ? .28 : 0), r.id === 'quad' ? -.2 : -.35);
     const road = EDGES.find(e => e.a === 'boneyard').pts, q = road[5 + k * 3], q2 = road[9 + k * 3], head = Math.atan2(q2.x - q.x, q2.z - q.z);
-    const car = { c: pl.c, r, pl, g, body, who, col, x: q.x, z: q.z, head, camHead: head, v: 0, heat: 0, note: 'GO GET THE PARTY STUFF!', noteT: 3, earned: 0, reload: 3, stun: 0, slow: 0, blind: 0, shield: 0, boost: 0, cam: new THREE.PerspectiveCamera(65, 1, .3, 500), up: id => level(pl.c, id) };
+    const car = { c: pl.c, r, pl, g, body, who, col, x: q.x, z: q.z, head, camHead: head, v: 0, heat: 0, note: 'GO GET THE PARTY STUFF!', noteT: 3, earned: 0, tcool: 0, reload: 3, stun: 0, slow: 0, blind: 0, shield: 0, boost: 0, cam: new THREE.PerspectiveCamera(65, 1, .3, 500), up: id => level(pl.c, id) };
     nextList(car); pl.car = car; g.position.set(car.x, 0, car.z); g.rotation.y = head; car.bubble = add(new THREE.SphereGeometry(2.4, 16, 12), new THREE.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: .25, depthWrite: false }), 0, 1, 0, g); car.bubble.visible = false; });
   for (const [n, e] of [1, 2, 3, 5, 5].entries()) { const m = ride(RIDES[1], '#e8e8ee'), lights = [-.35, .35].map((x, k) => add(new THREE.BoxGeometry(.55, .22, .35), basic(k ? '#2060ff' : '#ff2020'), x, 1.95, -.2, m)), at0 = Math.floor(EDGES[e].pts.length * (n === 4 ? .75 : .35)), p0 = EDGES[e].pts[at0];
     sign(m, 'RCMP', '#10182c', '#ffffff', 1.3, 0, .8, -1.77).rotation.y = Math.PI; scene.add(m); COPS.push({ m, lights, e, k: at0, stun: 0, dir: 1, x: p0.x, z: p0.z, head: 0, v: 0, target: null, rest: 8 + n, t: 0 }); }
@@ -146,7 +182,7 @@ function drive(c, dt, steer, gas, brake) {
   if (c.stun > 0) { c.stun -= dt; gas = 0; brake = 0; steer = 0; }
   const road = nearRoad(c.x, c.z), off = road.d > HALF + .5 && !Object.values(P).some(p => Math.hypot(c.x - p.x, c.z - p.z) < 14);
   // highways are where you open it up
-  const top = c.r.top * (1 + .04 * c.up('engine')) * (off ? .55 + .06 * c.up('tyres') : road.gravel ? 1 : 1.45) * (c.slow > 0 ? .55 : 1) + (c.boost > 0 ? 9 : 0);
+  const top = c.r.top * (1 + .04 * c.up('engine')) * (off ? .55 + .06 * c.up('tyres') : road.gravel ? 1 : 1.45) * (c.slow > 0 ? .55 : 1) * (1 - clamp((height(c.x + Math.sin(c.head), c.z + Math.cos(c.head)) - height(c.x, c.z)) * (c.v < 0 ? -1 : 1), -.2, .2)) + (c.boost > 0 ? 9 : 0);
   if (gas > .05 && c.v < top) c.v += c.r.acc * (1 + .06 * c.up('engine')) * gas * dt * (c.v < 0 ? 2 : 1);
   if (brake > .2) c.v -= (c.v > 0 ? 24 : 7) * brake * dt;
   if (c.boost > 0) { c.boost -= dt; c.v = Math.min(top, c.v + 16 * dt); }
@@ -155,6 +191,9 @@ function drive(c, dt, steer, gas, brake) {
   c.v = Math.max(c.v, -8);
   c.head -= steer * c.r.turn * (1 + .06 * c.up('tyres')) * clamp(Math.abs(c.v) / 7, 0, 1) * (c.v < 0 ? -1 : 1) * (1 - clamp((Math.abs(c.v) - 14) / 60, 0, .3)) * dt;
   const ox = c.x, oz = c.z; c.x += Math.sin(c.head) * c.v * dt; c.z += Math.cos(c.head) * c.v * dt; collide(c, ox, oz);
+  // gravity: slower going up, faster coming down
+  const slope = height(c.x + Math.sin(c.head), c.z + Math.cos(c.head)) - height(c.x, c.z);
+  if (Math.abs(c.v) > .5 || gas > .05) c.v -= slope * 9 * dt;
   for (const b of BOXES) if (b.back <= 0 && Math.abs(c.x - b.x) < 2.6 && Math.abs(c.z - b.z) < 2.6) { b.back = 15; c.reload = 0; c.boost = Math.max(c.boost, 1.2); note(c, WEAPONS[c.c].name.toUpperCase() + ' LOADED!', 1.2); blip(740, .2); }
 }
 
@@ -163,23 +202,23 @@ let SHOTS = [], DROPS = [], BLASTS = [];
 function hurt(o, fx, by) {
   if (o.shield > 0) return; const k = o.up ? 1 - .2 * o.up('bumper') : 1.6;
   if (fx === 'spin') { o.stun = 1.1 * k; o.v *= .35; } else if (fx === 'slow') { o.slow = 3 * k; o.v *= .5; o.stun = Math.max(o.stun, o.up ? 0 : 2); } else { o.blind = 3 * k; o.slow = 1.2 * k; o.stun = Math.max(o.stun, o.up ? 0 : 2.5); }
-  if (o.up) { note(o, NAME(by.c) + ' GOT YOU!'); rumble(o.pl, 1, 350); note(by, 'GOT ' + NAME(o.c).toUpperCase() + '!'); } else note(by, 'GOT THE RCMP!'); blip(120, .25, 'square', .14);
+  if (o.up) { note(o, NAME(by.c) + ' GOT YOU!'); rumble(o.pl, 1, 350); note(by, 'GOT ' + NAME(o.c).toUpperCase() + '!'); } else note(by, o.civ ? 'OOPS, WRONG CAR!' : 'GOT THE RCMP!'); blip(120, .25, 'square', .14);
 }
-const victims = c => [...cars().filter(o => o !== c), ...COPS];
+const victims = c => [...cars().filter(o => o !== c), ...COPS, ...TRAFFIC];
 function shoot(c) {
   if (c.reload > 0 || c.stun > 0) return; const w = WEAPONS[c.c]; c.reload = 9 * (1 - .18 * c.up('weapon')); note(c, w.call || w.name.toUpperCase() + '!'); blip(420, .15, 'sawtooth', .1);
   const fx = Math.sin(c.head), fz = Math.cos(c.head);
   if (w.kind === 'boost') c.boost = 2.5;
   else if (w.kind === 'shield') c.shield = 6;
-  else if (w.kind === 'drop') { const m = dropMesh(w.shape); m.position.set(c.x - fx * 3.4, 0, c.z - fz * 3.4); m.rotation.y = c.head; scene.add(m); DROPS.push({ m, by: c, fx: w.fx, t: 25 }); }
-  else if (w.kind === 'blast') { for (const o of victims(c)) if (Math.hypot(o.x - c.x, o.z - c.z) < 14) hurt(o, w.fx, c); const m = add(new THREE.RingGeometry(.8, 1, 32), new THREE.MeshBasicMaterial({ color: w.col, side: THREE.DoubleSide, transparent: true }), c.x, .6, c.z, scene); m.rotation.x = -Math.PI / 2; BLASTS.push({ m, t: 0 }); }
-  else { const m = add(w.shape === 'dice' ? new THREE.BoxGeometry(.7, .7, .7) : new THREE.SphereGeometry(.45, 12, 8), basic(w.col), c.x + fx * 2.2, 1, c.z + fz * 2.2, scene); SHOTS.push({ m, by: c, fx: w.fx, head: c.head, v: Math.max(0, c.v) + 30, t: 2.2 }); }
+  else if (w.kind === 'drop') { const m = dropMesh(w.shape); m.position.set(c.x - fx * 3.4, height(c.x - fx * 3.4, c.z - fz * 3.4), c.z - fz * 3.4); m.rotation.y = c.head; scene.add(m); DROPS.push({ m, by: c, fx: w.fx, t: 25 }); }
+  else if (w.kind === 'blast') { for (const o of victims(c)) if (Math.hypot(o.x - c.x, o.z - c.z) < 14) hurt(o, w.fx, c); const m = add(new THREE.RingGeometry(.8, 1, 32), new THREE.MeshBasicMaterial({ color: w.col, side: THREE.DoubleSide, transparent: true }), c.x, height(c.x, c.z) + .6, c.z, scene); m.rotation.x = -Math.PI / 2; BLASTS.push({ m, t: 0 }); }
+  else { const m = add(w.shape === 'dice' ? new THREE.BoxGeometry(.7, .7, .7) : new THREE.SphereGeometry(.45, 12, 8), basic(w.col), c.x + fx * 2.2, height(c.x, c.z) + 1, c.z + fz * 2.2, scene); SHOTS.push({ m, by: c, fx: w.fx, head: c.head, v: Math.max(0, c.v) + 30, t: 2.2 }); }
 }
 function weaponTick(dt) {
   for (let i = SHOTS.length - 1; i >= 0; i--) { const q = SHOTS[i], p = q.m.position; q.t -= dt;
     let best = null, bd = 34; for (const o of victims(q.by)) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd && Math.abs(wrapA(Math.atan2(o.x - p.x, o.z - p.z) - q.head)) < .6) { bd = d; best = o; } }
     if (best) q.head += clamp(wrapA(Math.atan2(best.x - p.x, best.z - p.z) - q.head), -2.5 * dt, 2.5 * dt);
-    p.x += Math.sin(q.head) * q.v * dt; p.z += Math.cos(q.head) * q.v * dt; q.m.rotation.x += dt * 9;
+    p.x += Math.sin(q.head) * q.v * dt; p.z += Math.cos(q.head) * q.v * dt; p.y = height(p.x, p.z) + 1; q.m.rotation.x += dt * 9;
     const hit = victims(q.by).find(o => Math.hypot(o.x - p.x, o.z - p.z) < 2); if (hit) hurt(hit, q.fx, q.by); if (hit || q.t <= 0) { scene.remove(q.m); SHOTS.splice(i, 1); } }
   for (let i = DROPS.length - 1; i >= 0; i--) { const q = DROPS[i], p = q.m.position; q.t -= dt; const hit = victims(q.by).find(o => Math.hypot(o.x - p.x, o.z - p.z) < 2); if (hit) hurt(hit, q.fx, q.by); if (hit || q.t <= 0) { scene.remove(q.m); DROPS.splice(i, 1); } }
   for (let i = BLASTS.length - 1; i >= 0; i--) { const q = BLASTS[i]; q.t += dt; q.m.scale.setScalar(1 + q.t * 26); q.m.material.opacity = 1 - q.t * 2; if (q.t > .5) { scene.remove(q.m); BLASTS.splice(i, 1); } }
@@ -209,7 +248,7 @@ function copTick(dt) {
       const d = Math.hypot(c.x - k.x, c.z - k.z);
       if (d < 2.8) { pay(c.c, -FINE); c.earned -= FINE; c.v = 0; const lost = c.list.filter(l => l.got).pop(); if (lost) lost.got = false; note(c, 'BUSTED!  -$' + FINE + (lost ? '  and they took the ' + itemName(lost.it, c).toLowerCase() : ''), 3); blip(160, .5, 'square', .15); rumble(c.pl, 1, 600); goHome(k); }
       else if (k.t > 15 || d > 55) { pay(c.c, ESCAPE); c.earned += ESCAPE; note(c, "YOU LOST 'EM!  +$" + ESCAPE); blip(880, .3); goHome(k); } }
-    k.m.position.set(k.x, 0, k.z); k.m.rotation.y = k.head; }
+    seat(k.m, k.x, k.z, k.head); }
 }
 
 // ---------------- the map ----------------
@@ -248,6 +287,7 @@ const title = new THREE.PerspectiveCamera(60, 1, .3, 500);
 function view(cam, [x, y, w, h]) { renderer.setViewport(x, innerHeight - y - h, w, h); renderer.setScissor(x, innerHeight - y - h, w, h); cam.aspect = w / h; cam.fov = cam.aspect < 1 ? 75 : 62; cam.updateProjectionMatrix();
   for (const m of RINGS) { m.rotation.y = Math.atan2(cam.position.x - m.userData.face.position.x, cam.position.z - m.userData.face.position.z); fitted(m); }
   for (const c of cars()) { c.who.rotation.y = wrapA(Math.atan2(cam.position.x - c.x, cam.position.z - c.z) - c.head); fitted(c.who); }
+  for (const t of TRAFFIC) t.g.visible = Math.abs(t.x - cam.position.x) < 300 && Math.abs(t.z - cam.position.z) < 300;
   renderer.render(scene, cam); }
 let clock = 0, last = performance.now();
 function step(dt) {
@@ -263,7 +303,7 @@ function step(dt) {
   if (R.state === 'drive') { R.time += dt;
     for (const c of cars()) { const i = input.get(c.pl) || { steer: 0, gas: 0, brake: 0 }; if (i.fire) shoot(c); drive(c, dt, i.steer, i.gas, i.brake); errands(c, dt); c.noteT -= dt; }
     const all = cars(); for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) { const p = all[a], q = all[b], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > .001) { const push = (2.4 - d) / 2; p.x -= dx / d * push; p.z -= dz / d * push; q.x += dx / d * push; q.z += dz / d * push; } }
-    weaponTick(dt); copTick(dt); for (const c of all) { c.g.position.set(c.x, 0, c.z); c.g.rotation.y = c.head; c.body.rotation.y = c.stun > 0 ? c.stun * 11 : 0; c.bubble.visible = c.shield > 0; }
+    weaponTick(dt); trafficTick(dt); copTick(dt); for (const c of all) { seat(c.g, c.x, c.z, c.head); c.body.rotation.y = c.stun > 0 ? c.stun * 11 : 0; c.bubble.visible = c.shield > 0; }
     for (const b of BOXES) b.back -= dt; }
   for (const b of BOXES) { b.m.visible = b.back <= 0; b.m.rotation.y = clock * 2; }
   const J = P.jordan;
@@ -275,7 +315,7 @@ function draw(dt) {
   renderer.setScissorTest(true); const hs = cars();
   if (!hs.length) { const p = P.boneyard.lot; title.position.set(p.x + Math.sin(clock * .1) * 34, 14, p.z + Math.cos(clock * .1) * 34); title.lookAt(p.x, 2, p.z); for (const id in P) P[id].ring.visible = false; view(title, [0, 0, innerWidth, innerHeight]); return; }
   const panes = document.querySelectorAll('.pane');
-  hs.forEach((c, i) => { c.camHead += wrapA(c.head - c.camHead) * Math.min(1, dt * 5); c.cam.position.set(c.x - Math.sin(c.camHead) * 7.5, 3.9, c.z - Math.cos(c.camHead) * 7.5); c.cam.lookAt(c.x + Math.sin(c.camHead) * 6, 1.1, c.z + Math.cos(c.camHead) * 6);
+  hs.forEach((c, i) => { c.camHead += wrapA(c.head - c.camHead) * Math.min(1, dt * 5); const bx = c.x - Math.sin(c.camHead) * 7.5, bz = c.z - Math.cos(c.camHead) * 7.5, ax = c.x + Math.sin(c.camHead) * 6, az = c.z + Math.cos(c.camHead) * 6; c.cam.position.set(bx, Math.max(height(bx, bz) + 2.2, height(c.x, c.z) + 3.9), bz); c.cam.lookAt(ax, height(ax, az) + 1.1, az);
     const need = targets(c); for (const id in P) P[id].ring.visible = need.includes(id); view(c.cam, R.rects[i]);
     const el = panes[i]; if (!el) return; const t = nearestTarget(c), q = sel => el.querySelector(sel);
     q('.who').textContent = `P${c.pl.n + 1} ${NAME(c.c)} · $${career(c.c).cash}`;
@@ -288,4 +328,4 @@ function draw(dt) {
 }
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); draw(dt); requestAnimationFrame(frame); }
 drawScreen(); layout(); requestAnimationFrame(frame);
-if (/debug/.test(location.search)) window.DBG = { R, PLAYERS, COPS, P, EDGES, SOLID, BOXES, inWater, roadDist, shoot, step, draw, cars };
+if (/debug/.test(location.search)) window.DBG = { R, PLAYERS, COPS, TRAFFIC, height, P, EDGES, SOLID, BOXES, inWater, roadDist, shoot, step, draw, cars };
