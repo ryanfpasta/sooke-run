@@ -174,7 +174,7 @@ function start() { if (!PLAYERS.length) return; const p = P.boneyard;
   for (const [n, e] of [1, 2, 3, 5, 5].entries()) { const m = ride(RIDES[1], '#e8e8ee'), lights = [-.35, .35].map((x, k) => add(new THREE.BoxGeometry(.55, .22, .35), basic(k ? '#2060ff' : '#ff2020'), x, 1.95, -.2, m)), at0 = Math.floor(EDGES[e].pts.length * (n === 4 ? .75 : .35)), p0 = EDGES[e].pts[at0];
     sign(m, 'RCMP', '#10182c', '#ffffff', 1.3, 0, .8, -1.77).rotation.y = Math.PI; const tag = new THREE.Group(); tag.visible = false; m.add(tag); for (const turn of [0, Math.PI]) { const face = sign(tag, 'CST. SUTHERLAND', '#ffd54a', '#10182c', 3.6, 0, 3.1, 0); face.rotation.y = turn; face.material.side = THREE.FrontSide; } scene.add(m); COPS.push({ tag, m, lights, e, k: at0, stun: 0, dir: 1, x: p0.x, z: p0.z, head: 0, v: 0, target: null, rest: 8 + n, t: 0 }); }
   R.state = 'drive'; R.time = 0; drawScreen(); layout(); }
-function quit() { leave(); SHAUNA.wait = 30; for (const pl of PLAYERS) if (pl.car) { JOBS.clear(pl.car); scene.remove(pl.car.g); pl.car = null; } for (const k of COPS) scene.remove(k.m); COPS.length = 0; for (const q of [...SHOTS, ...DROPS, ...BLASTS]) scene.remove(q.m); SHOTS = []; DROPS = []; BLASTS = []; R.state = 'lobby'; $('#big').hidden = true; drawScreen(); layout(); }
+function quit() { DINNER.car = null; DINNER.wait = 0; leave(); SHAUNA.wait = 30; for (const pl of PLAYERS) if (pl.car) { JOBS.clear(pl.car); scene.remove(pl.car.g); pl.car = null; } for (const k of COPS) scene.remove(k.m); COPS.length = 0; for (const q of [...SHOTS, ...DROPS, ...BLASTS]) scene.remove(q.m); SHOTS = []; DROPS = []; BLASTS = []; R.state = 'lobby'; $('#big').hidden = true; drawScreen(); layout(); }
 const cars = () => PLAYERS.map(p => p.car).filter(Boolean);
 function note(c, s, t = 2) { c.note = s; c.noteT = t; }
 
@@ -295,6 +295,7 @@ const SHAUNA = { name: 'Shauna', x: 0, z: 0, head: 0, v: 0, stun: 0, slow: 0, bl
 function leave(line) { if (SHAUNA.target && line) note(SHAUNA.target, line, 2.5); SHAUNA.target = null; SHAUNA.wait = 75; SHAUNA.m.visible = false; SHAUNA.x = SHAUNA.z = -9999; }
 function exTick(dt) {
   const k = SHAUNA, c = k.target;
+  if (DINNER.car) return;
   if (!c) { const men = cars().filter(o => EX.includes(o.c) && !o.job); if (!men.length || (k.wait -= dt) > 0) return; const o = men[k.turn++ % men.length];
     Object.assign(k, { target: o, t: 0, shout: 0, stun: 0, head: o.head, v: o.v * .5, x: o.x - Math.sin(o.head) * 30, z: o.z - Math.cos(o.head) * 30 }); k.m.visible = true; blip(330, .4, 'sawtooth', .14); return; }
   if (!cars().includes(c)) return leave();
@@ -306,6 +307,38 @@ function exTick(dt) {
   if (d < 2.8 && c.shield <= 0) { c.stun = 1.2; c.v *= .3; pay(c.c, -GAS); c.earned -= GAS; rumble(c.pl, 1, 500); leave('SHAUNA CAUGHT YOU!  "You owe me gas money."  -$' + GAS); }
   else if (k.t > 16 || d > 90) leave('You lost Shauna... for now');
 }
+
+// ---------------- dinner at Joe's, on the spit: Shauna invites herself, cartoon style ----------------
+// Pull up at Joe's table by day and watch. Nobody gets hurt worse than seeing stars.
+const DINNER = { car: null, t: 0, wait: 0 };
+{ const p = P.whiffin, l = p.lot, ux = (l.x - p.x) / Math.hypot(l.x - p.x, l.z - p.z), uz = (l.z - p.z) / Math.hypot(l.x - p.x, l.z - p.z), g = new THREE.Group(); DINNER.x = p.x + ux * 7.5; DINNER.z = p.z + uz * 7.5; DINNER.ux = ux; DINNER.uz = uz;
+  g.position.set(DINNER.x, height(DINNER.x, DINNER.z), DINNER.z); g.rotation.y = Math.atan2(uz, -ux); scene.add(g); const wood = lam('#8a5a30'), white = lam('#f4f4f0');
+  DINNER.table = new THREE.Group(); g.add(DINNER.table); box(DINNER.table, 2.6, .18, 1.4, lam('#c8352a'), 0, 1, 0); for (const x of [-1.1, 1.1]) for (const z of [-.5, .5]) box(DINNER.table, .14, 1, .14, wood, x, .5, z); for (const x of [-.7, .7]) add(new THREE.CylinderGeometry(.34, .34, .05, 14), white, x, 1.12, 0, DINNER.table); add(new THREE.CylinderGeometry(.3, .34, .28, 14), lam('#d8a040'), 0, 1.23, 0, DINNER.table);
+  for (const turn of [0, Math.PI]) { const face = sign(g, "JOE'S PLACE", '#5a3b24', '#ffe6a0', 3.2, 0, 4.4, -1.4); face.rotation.y = turn; face.material.side = THREE.FrontSide; }
+  DINNER.joe = new THREE.Group(); g.add(DINNER.joe); DINNER.joeFace = standee('joe', 2.4, DINNER.joe);
+  DINNER.her = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 2.5), new THREE.MeshBasicMaterial({ map: herFace, alphaTest: .5, side: THREE.DoubleSide })); g.add(DINNER.her);
+  DINNER.cloud = new THREE.Group(); g.add(DINNER.cloud); for (let n = 0; n < 11; n++) add(new THREE.SphereGeometry(rnd(.5, .95), 9, 7), lam(n % 2 ? '#d8cab0' : '#efe6d2'), rnd(-1.3, 1.3), rnd(.3, 2.2), rnd(-.6, .6), DINNER.cloud);
+  DINNER.stars = new THREE.Group(); g.add(DINNER.stars); for (let n = 0; n < 5; n++) add(new THREE.OctahedronGeometry(.22), basic('#ffe020'), Math.cos(n * 1.26) * .9, 0, Math.sin(n * 1.26) * .9, DINNER.stars);
+  DINNER.plates = [0, 1, 2, 3].map(() => add(new THREE.CylinderGeometry(.34, .34, .05, 14), white, 0, 0, 0, g));
+}
+function dinnerPose() { const t = DINNER.car ? DINNER.t : -1, fight = t >= 4.5 && t < 7.5, done = t >= 7.5;
+  DINNER.her.visible = t >= 2.2 && !fight; DINNER.her.position.set(done ? 1.7 : 6 - clamp((t - 2.2) / 1.6, 0, 1) * 4, 1.25 + (done ? Math.abs(Math.sin(t * 9)) * .25 : 0), .9);
+  DINNER.joe.visible = !fight; DINNER.joe.position.set(done ? -1.8 : -.2, done ? .35 : 0, done ? 1.1 : -1.1); DINNER.joe.rotation.z = done ? 1.45 : 0;
+  DINNER.table.rotation.z = done ? .5 : fight ? Math.sin(t * 25) * .3 : 0;
+  DINNER.cloud.visible = fight; DINNER.cloud.position.set(0, .2, .2); if (fight) DINNER.cloud.children.forEach((m, n) => m.scale.setScalar(.7 + Math.abs(Math.sin(t * 13 + n)) * .7));
+  DINNER.stars.visible = fight || done; DINNER.stars.position.set(done ? -2.6 : 0, done ? 1.6 : 3.1, done ? 1.1 : .2); DINNER.stars.rotation.y = t * 5;
+  DINNER.plates.forEach((m, n) => { m.visible = fight; const k = ((t * 1.4 + n * .27) % 1), a = n * 1.7; m.position.set(Math.cos(a) * k * 4, 1.2 + Math.sin(k * Math.PI) * 2.6, Math.sin(a) * k * 2.5 + .3); m.rotation.set(t * 9 + n, 0, t * 7); }); }
+const DINNER_LINES = [[0, 'JOE: "Dinner\'s ready!"'], [2.4, 'SHAUNA: "Set another plate, Joe. We need to TALK!"'], [4.5, 'POW!  BONK!  CLANG!'], [7.5, 'SHAUNA: "AND THAT\'S FOR NOT CALLING ME BACK!"']], DINNER_END = 10;
+function dinnerTick(dt) {
+  DINNER.wait -= dt; const c = DINNER.car;
+  if (!c) { if (DINNER.wait > 0 || isNight()) return; const o = cars().find(o => !o.job && Math.abs(o.v) < 2 && Math.hypot(o.x - P.whiffin.x, o.z - P.whiffin.z) < 9); if (!o) return; leave(); DINNER.car = o; DINNER.t = 0; DINNER.line = -1; return; }
+  if (!cars().includes(c)) { DINNER.car = null; return; }
+  const was = DINNER.t; DINNER.t += dt; c.v = 0; c.stun = Math.max(c.stun, .1);
+  const at0 = DINNER_LINES.filter(l => DINNER.t >= l[0]).length - 1; if (at0 !== DINNER.line) { DINNER.line = at0; note(c, DINNER_LINES[at0][1], 3); blip(at0 === 2 ? 110 : 520, .25, 'square', .14); }
+  if (fightHit(was, DINNER.t)) { blip(rnd(80, 200), .12, 'square', .16); rumble(c.pl, 1, 160); }
+  if (DINNER.t >= DINNER_END) { note(c, c.c === 'joe' ? 'You are seeing stars. Worth it for dinner?' : 'Best not to get involved.', 3); DINNER.car = null; DINNER.wait = 100; SHAUNA.wait = 75; }
+}
+const fightHit = (a, b) => b >= 4.5 && b < 7.5 && Math.floor(a * 4) !== Math.floor(b * 4);
 
 // ---------------- the map ----------------
 // around: a driver to keep in the middle (the little radar). Without one it draws the whole area.
@@ -366,12 +399,13 @@ function step(dt) {
     for (const c of cars()) { const i = input.get(c.pl) || { steer: 0, gas: 0, brake: 0 }; if (i.fire) shoot(c); drive(c, dt, i.steer, i.gas, i.brake); errands(c, dt); JOBS.tick(c, dt, c.ok); c.ok = false; c.noteT -= dt; }
     const all = cars(); for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) { const p = all[a], q = all[b], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > .001) { const push = (2.4 - d) / 2; p.x -= dx / d * push; p.z -= dz / d * push; q.x += dx / d * push; q.z += dz / d * push; } }
     weaponTick(dt); trafficTick(dt); copTick(dt); for (const c of all) { seat(c.g, c.x, c.z, c.head); c.body.rotation.y = c.stun > 0 ? c.stun * 11 : 0; c.bubble.visible = c.shield > 0; }
-    for (const b of BOXES) b.back -= dt; nightTick(dt); exTick(dt); }
+    for (const b of BOXES) b.back -= dt; nightTick(dt); exTick(dt); dinnerTick(dt); }
   for (const g of JOBS.givers) { g.bang.rotation.y = clock * 3; g.bang.position.y = 4.4 + Math.sin(clock * 3) * .3; }
   for (const b of BOXES) { b.m.visible = b.back <= 0; b.m.rotation.y = clock * 2; }
   const J = P.jordan;
   for (const w of WAVES) { const t = (w.ph + clock * .09) % 1, k = Math.sin(t * Math.PI); w.m.position.set(w.x, -.5 + k * 1.1, J.shore + 44 - t * 42); w.m.scale.set(k, 1, k); }
   for (const s of SURFERS) { s.holder.position.z = s.z + Math.sin(clock * .7 + s.ph) * 9; s.holder.position.y = .5 + Math.sin(clock * 2.2 + s.ph) * .45; }
+  dinnerPose();
   for (const f of FLAMES) f.scale.y = .8 + Math.sin(clock * 11 + f.userData.ph) * .25;
 }
 function draw(dt) {
@@ -379,6 +413,7 @@ function draw(dt) {
   if (!hs.length) { const p = P.boneyard.lot; title.position.set(p.x + Math.sin(clock * .1) * 34, 14, p.z + Math.cos(clock * .1) * 34); title.lookAt(p.x, 2, p.z); for (const id in P) P[id].ring.visible = false; view(title, [0, 0, innerWidth, innerHeight]); return; }
   const panes = document.querySelectorAll('.pane');
   hs.forEach((c, i) => { c.camHead += wrapA(c.head - c.camHead) * Math.min(1, dt * 5); const bx = c.x - Math.sin(c.camHead) * 7.5, bz = c.z - Math.cos(c.camHead) * 7.5, ax = c.x + Math.sin(c.camHead) * 6, az = c.z + Math.cos(c.camHead) * 6; c.cam.position.set(bx, Math.max(height(bx, bz) + 2.2, height(c.x, c.z) + 3.9), bz); c.cam.lookAt(ax, height(ax, az) + 1.1, az);
+    if (DINNER.car === c) { const h = height(DINNER.x, DINNER.z); c.cam.position.set(DINNER.x - DINNER.ux * 6 - DINNER.uz * 6, h + 3.6, DINNER.z - DINNER.uz * 6 + DINNER.ux * 6); c.cam.lookAt(DINNER.x, h + 1.6, DINNER.z); }
     const need = targets(c); for (const id in P) P[id].ring.visible = need.includes(id); for (const g of JOBS.givers) g.ring.visible = g.bang.visible = !c.job; view(c.cam, R.rects[i]);
     const el = panes[i]; if (!el) return; const t = nearestTarget(c), q = sel => el.querySelector(sel);
     q('.who').textContent = `P${c.pl.n + 1} ${NAME(c.c)} · $${career(c.c).cash}`;
@@ -392,4 +427,4 @@ function draw(dt) {
 }
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); draw(dt); requestAnimationFrame(frame); }
 drawScreen(); layout(); requestAnimationFrame(frame);
-if (/debug/.test(location.search)) window.DBG = { SHAUNA, JOBS, R, PLAYERS, COPS, TRAFFIC, height, P, EDGES, SOLID, BOXES, inWater, roadDist, shoot, step, draw, cars };
+if (/debug/.test(location.search)) window.DBG = { DINNER, SHAUNA, JOBS, R, PLAYERS, COPS, TRAFFIC, height, P, EDGES, SOLID, BOXES, inWater, roadDist, shoot, step, draw, cars };
