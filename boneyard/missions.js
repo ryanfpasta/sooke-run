@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { lam, add, standee } from './tracks.js';
 import { RIDES, ride, rumble, dropMesh } from './rides.js';
 import { career, saveCareer, pay } from './extras.js';
+import { JAM, cargo, playJam } from './artfarm.js';
 
 export const MISSIONS = [
   { id: 'pizza', who: 'leanne', at: 'village', title: 'Cold pizza', pay: 350,
@@ -15,6 +16,9 @@ export const MISSIONS = [
   { id: 'fireworks', who: 'stef', at: 'castle', title: 'Handle with care', pay: 500,
     ask: 'Get the fireworks from Victoria to the fire. Three good knocks and they go off early.', win: "Not one singed eyebrow. Light 'em up!",
     steps: [{ go: 'victoria', say: 'Pick up the fireworks in Victoria', knocks: 3 }, { go: 'boneyard', say: 'Take them gently to the Boneyard', knocks: 3 }] },
+  { id: 'jam', who: 'stef', at: 'boneyard', title: 'Jam at the Art Farm', pay: 550,
+    ask: "Jam night at my Art Farm! Run the drum kit over to Tillicum Road for me. Three good knocks and it's firewood.", win: 'Welcome to the Art Farm!', jam: true,
+    steps: [{ go: 'artfarm', say: 'Haul the drum kit to the Art Farm', knocks: 3, cargo: true, broke: 'CRASH! THAT WAS THE DRUM KIT' }] },
   { id: 'heat', who: 'joe', at: 'whiffin', title: 'Just like old times', pay: 450,
     ask: "It's Constable Sutherland! Been after me since I was a kid. Get to the Boneyard, and whatever you do, don't stop!", win: 'HA! Still can\'t catch me, Sutherland!',
     steps: [{ go: 'boneyard', say: 'Outrun Constable Sutherland to the Boneyard', chase: true }] },
@@ -53,6 +57,7 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
   const goal = job => job.m.steps[job.step];
   const goalPlace = job => job.go && P[job.go];
   function begin(c, job) { const s = goal(job); job.go = Array.isArray(s.go) ? s.go[Math.floor(Math.random() * s.go.length)] : s.go; job.left = null; job.knocks = s.knocks || 0; job.count = 0;
+    if (s.cargo) job.prop = cargo(c.g);
     if (s.clock) job.left = Math.round(route(c, P[job.go]).length / 23 + 14);
     if (s.seconds) job.left = s.seconds;
     if (s.dog) { const p = P[job.go]; job.prop = dropMesh('dog'); job.prop.scale.setScalar(2.2); job.prop.position.set(p.x, height(p.x, p.z), p.z); scene.add(job.prop); }
@@ -64,18 +69,19 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
     if (s.race) { const path = route(c, P[job.go]).path, g = new THREE.Group(); g.add(ride(RIDES[1], '#20242c', { flames: true })); const who = standee('ryan', 1.75, g.children[0]); who.position.set(0, 1.15, -.35); scene.add(g);
       job.rival = { g, who, path, at: 0, x: path[0].x, z: path[0].z, head: c.head, v: 0, stun: 3, slow: 0, blind: 0, shield: 0, name: 'Ryan' }; seat(g, job.rival.x, job.rival.z, c.head); } }
   function accept(c, g) { c.job = { m: g.m, giver: g, step: 0, quit: 0 }; begin(c, c.job); note(c, g.m.title.toUpperCase() + '!', 2.5); blip(660, .15); blip(990, .3); }
-  function clear(c) { const job = c.job; if (!job) return; if (job.prop) scene.remove(job.prop); if (job.rival) scene.remove(job.rival.g);
+  function clear(c) { const job = c.job; if (!job) return; if (job.prop) job.prop.removeFromParent(); if (job.rival) scene.remove(job.rival.g);
     if (job.cops) for (const k of job.cops) if (k.hot) { k.hot = false; if (k.target === c) goHome(k); }
     c.job = null; }
   function fail(c, why) { clear(c); note(c, 'JOB FAILED: ' + why, 3.5); blip(160, .5, 'square', .15); rumble(c.pl, 1, 500); c.cool = 4; }
   function finish(c) { const m = c.job.m, k = career(c.c); k.jobs = k.jobs || {}; const cash = k.jobs[m.id] ? Math.round(m.pay / 2) : m.pay; k.jobs[m.id] = true; saveCareer(); pay(c.c, cash); c.earned += cash; clear(c);
+    if (m.jam) { c.jam = JAM; c.jamPay = cash; c.v = 0; playJam(); }
     note(c, NAME(m.who) + ': "' + m.win + '"  +$' + cash, 4); blip(880, .5); rumble(c.pl, .5, 500); c.cool = 4; }
-  function advance(c) { const job = c.job; if (job.prop) { scene.remove(job.prop); job.prop = null; } if (++job.step >= job.m.steps.length) return finish(c); begin(c, job); note(c, goal(job).say.toUpperCase() + '!', 2.5); blip(990, .2); }
+  function advance(c) { const job = c.job; if (job.prop) { job.prop.removeFromParent(); job.prop = null; } if (++job.step >= job.m.steps.length) return finish(c); begin(c, job); note(c, goal(job).say.toUpperCase() + '!', 2.5); blip(990, .2); }
 
   return {
     givers, route, accept,
     // a knock: fragile loads only put up with so many
-    knock(c) { const job = c.job; if (!job || !goal(job).knocks || c.knocked > 0) return; c.knocked = 1.5; if (--job.knocks <= 0) fail(c, 'BANG! THE FIREWORKS WENT OFF'); else note(c, 'CAREFUL!  ' + job.knocks + ' knocks left', 1.5); },
+    knock(c) { const job = c.job; if (!job || !goal(job).knocks || c.knocked > 0) return; c.knocked = 1.5; if (--job.knocks <= 0) fail(c, goal(job).broke || 'BANG! THE FIREWORKS WENT OFF'); else note(c, 'CAREFUL!  ' + job.knocks + ' knocks left', 1.5); },
     busted(c) { if (c.job && goal(c.job).chase) fail(c, 'SUTHERLAND GOT YOU'); },
     box(c) { const job = c.job; if (job && goal(job).boxes) { job.count++; blip(880, .2); if (job.count >= goal(job).boxes) advance(c); } },
     // one driver, one frame. ok: they just pressed the accept button
