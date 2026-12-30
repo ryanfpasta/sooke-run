@@ -2,7 +2,7 @@
 // their job replaces your shopping list until it is done, failed or given up.
 import * as THREE from 'three';
 import { lam, add, standee } from './tracks.js';
-import { RIDES, ride, rumble, dropMesh } from './rides.js';
+import { RIDES, ride, rumble } from './rides.js';
 import { career, saveCareer, pay } from './extras.js';
 import { JAM, cargo, playJam } from './artfarm.js';
 import { falconPart } from './jeff.js';
@@ -12,9 +12,9 @@ export const MISSIONS = [
   { id: 'pizza', who: 'leanne', at: 'village', title: 'Cold pizza', pay: 350,
     ask: "Pizza's going cold, innit! Get it out to Dylan at Jordan River.", win: 'Still warm. Lovely, innit!',
     steps: [{ go: 'jordan', say: 'Get the pizza to Jordan River', clock: 1 }] },
-  { id: 'nootka', who: 'ross', at: 'jordan', title: 'Find Nootka', pay: 450,
-    ask: 'Nootka took off after something. Somebody saw a dog up-island. Bring Nootka back to me.', win: 'Good dog! Well, good driver.',
-    steps: [{ go: ['barn', 'millbay', 'megamart'], say: 'Find Nootka', dog: true }, { go: 'jordan', say: 'Take Nootka back to Ross' }] },
+  { id: 'nootka', who: 'stef', at: 'jordan', title: 'Find Garry', pay: 450, // id kept so saved progress still counts
+    ask: 'Garry took off after something. Somebody saw him up-island. Bring my boy back to me.', win: 'Good boy! Well, good driver.',
+    steps: [{ go: ['barn', 'millbay', 'megamart'], say: 'Find Garry', dog: 'garry', seat: [0, -1.5] }, { go: 'jordan', say: 'Take Garry back to Stef' }] },
   { id: 'fireworks', who: 'stef', at: 'castle', title: 'Handle with care', pay: 500,
     ask: 'Get the fireworks from Victoria to the fire. Three good knocks and they go off early.', win: "Not one singed eyebrow. Light 'em up!",
     steps: [{ go: 'victoria', say: 'Pick up the fireworks in Victoria', knocks: 3 }, { go: 'boneyard', say: 'Take them gently to the Boneyard', knocks: 3 }] },
@@ -80,7 +80,7 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
     if (s.board) { const p = P[job.go]; job.waiting = shark.stand(p.x + 2.5, p.z + 2.5, 2.6); }
     if (s.clock) job.left = Math.round(route(c, P[job.go]).length / 23 + 14);
     if (s.seconds) job.left = s.seconds;
-    if (s.dog) { const p = P[job.go]; job.prop = dropMesh('dog'); job.prop.scale.setScalar(2.2); job.prop.position.set(p.x, height(p.x, p.z), p.z); scene.add(job.prop); }
+    if (s.dog) { const p = P[job.go]; job.waiting = shark.stand(p.x + 2.5, p.z + 2.5, 2, s.dog); }
     if (s.chase) { // peel out: point up the road, with the law coming from behind
       const way = route(c, P[job.go]).path, ahead = way[Math.min(6, way.length - 1)]; c.head = c.camHead = Math.atan2(ahead.x - c.x, ahead.z - c.z); c.v = 0;
       const fx = Math.sin(c.head), fz = Math.cos(c.head);
@@ -101,7 +101,7 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
     if (m.id === 'dogs') { c.remember = REMEMBER; c.v = 0; dogsSpeak(audio()); }
     if (m.jam) { c.jam = JAM; c.jamPay = cash; c.v = 0; playJam(); }
     note(c, NAME(m.who) + ': "' + m.win + '"  +$' + cash, 4); blip(880, .5); rumble(c.pl, .5, 500); c.cool = 4; }
-  function advance(c) { const job = c.job; if (job.waiting) { shark.drop(job.waiting); job.waiting = null; const s = goal(job); if (s.ghost) { const who = standee(s.ghost, 1.2, c.g); who.position.set(s.seat[0], 2, s.seat[1]); (c.riders = c.riders || []).push(who); blip(1320, .6); } else board(c, s.board); } if (job.prop) { job.prop.removeFromParent(); job.prop = null; } if (++job.step >= job.m.steps.length) return finish(c); begin(c, job); if (!goal(job).part) note(c, goal(job).say.toUpperCase() + '!', 2.5); blip(990, .2); }
+  function advance(c) { const job = c.job; if (job.waiting) { shark.drop(job.waiting); job.waiting = null; const s = goal(job); if (s.ghost || s.dog) { const who = standee(s.ghost || s.dog, 1.2, c.g); who.position.set(s.seat[0], 2, s.seat[1]); (c.riders = c.riders || []).push(who); blip(1320, .6); } else board(c, s.board); } if (job.prop) { job.prop.removeFromParent(); job.prop = null; } if (++job.step >= job.m.steps.length) return finish(c); begin(c, job); if (!goal(job).part) note(c, goal(job).say.toUpperCase() + '!', 2.5); blip(990, .2); }
 
   return {
     givers, route, accept,
