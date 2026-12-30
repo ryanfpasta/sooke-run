@@ -28,7 +28,7 @@ export function jeffPlace(g, sign, scene, RINGS, clear, SOLID) {
   for (let k = 0; k < 9; k++) add(new THREE.SphereGeometry(.09 + k % 3 * .04, 8, 6), foam, 5 + Math.cos(k * 2.4) * (.3 + k % 4 * .2), 1.47, 2.8 + Math.sin(k * 2.4) * (.3 + k % 3 * .25), g);
   for (let k = 0; k < 5; k++) add(new THREE.SphereGeometry(.22 + k * .05, 8, 6), steam, 5 + Math.sin(k * 1.9) * .4, 1.9 + k * .38, 2.8 + Math.cos(k * 1.9) * .3, g);
   for (const x of [1.4, 2.7]) { box(g, .8, .12, .8, red, x, .9, 2.4); box(g, .8, .9, .12, red, x, 1.35, 2.0); }
-  sign(g, "JEFF'S PLACE", '#f4ead8', '#1f5a3a', 4.4, -4.6, 4.55, 1.2);
+  sign(g, "THE VILLA", '#f4ead8', '#1f5a3a', 4.4, -4.6, 4.55, 1.2);
   // the treasure: tyres, engine blocks, sheet tin and one dish off something that flew
   for (const [x, z, n] of [[7, 1, 4], [8.4, 2.6, 2], [-10, 2, 3]]) for (let k = 0; k < n; k++) add(new THREE.TorusGeometry(.7, .28, 8, 16), tyre, x, .3 + k * .5, z, g).rotation.x = Math.PI / 2;
   for (let k = 0; k < 14; k++) { const x = 6 + (k * 37 % 50) / 10, z = -2 + (k * 23 % 40) / 10; const m = box(g, .5 + k % 3 * .3, .4 + k % 2 * .4, .8, [rust, tin, dark][k % 3], x, .4 + (k % 4) * .25, z); m.rotation.set(k * .3, k, k * .2); }

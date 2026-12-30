@@ -58,6 +58,6 @@ export const PLACES = {
   artfarm: { name: "Stef's Art Farm", p: [2338, 262], col: '#e0302a', lab: [-20, 30] },
   malahat: { name: 'Malahat Summit', p: [1865, -341], col: '#d8a81c', lab: [-110, 0] },
   millbay: { name: 'Mill Bay', p: [1789, -781], col: '#b06ad0', lab: [-78, 0] },
-  cowichan: { name: "Jeff's, Cowichan Lake", p: [150, -1676], col: '#8ac040', lab: [40, 34] },
+  cowichan: { name: "The Villa, Cowichan Lake", p: [150, -1676], col: '#8ac040', lab: [40, 34] },
   duncan: { name: 'Duncan', p: [1309, -1440], col: '#d86a8a', lab: [-60, 0] },
 };
