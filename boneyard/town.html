@@ -70,6 +70,12 @@ a{color:#ffb347;pointer-events:auto}
 .duel .mine{box-shadow:0 0 8px 4px #3aa8ff}.duel .foe{box-shadow:0 0 8px 4px #ff3040}
 .duel .mine.l{transform:rotate(-55deg)}.duel .mine.u{transform:rotate(12deg)}.duel .mine.r{transform:rotate(55deg)}
 .duel .foe.l{transform:rotate(-70deg)}.duel .foe.u{transform:rotate(-12deg)}.duel .foe.r{transform:rotate(70deg)}
+.dance{display:none;position:absolute;inset:0;z-index:4;flex-direction:column;align-items:center;justify-content:center;gap:1.5%;background:radial-gradient(#5a1c6cf2,#10061cf8);color:#fff;font:700 clamp(12px,1.6vw,22px) system-ui;text-align:center}
+.dance h2{margin:0;font-size:1.8em;color:#ff8adf}.dance p{margin:0}.dance b{font-size:1.8em;color:#ffd54a;min-height:1.3em}.dance small{color:#c8b0d8}
+.dance .floor{display:flex;align-items:flex-end;justify-content:center;gap:2%;height:55%;width:96%}.dance img{height:100%;max-width:34%;object-fit:contain;object-position:bottom;transform-origin:50% 100%;transition:transform .15s}
+.dance .cue{align-self:center;width:22%;font-size:clamp(48px,9vw,140px);color:#ffd54a;text-shadow:0 0 20px #ff6ad0}
+.dance img.idle{animation:bop .46s ease-in-out infinite alternate}@keyframes bop{to{transform:translateY(-4%)}}
+.dance img.l{transform:rotate(-16deg)}.dance img.r{transform:rotate(16deg)}.dance img.u{transform:translateY(-14%) scale(1.04)}.dance img.d{transform:scaleY(.82)}.dance img.x{transform:rotate(7deg) scaleY(.94);filter:grayscale(.7)}
 .memorial{display:none;position:absolute;inset:0;z-index:4;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(#1c2a4cf4,#05060cfa);color:#dfeaff;font:600 clamp(13px,1.6vw,22px) system-ui;text-align:center}
 .memorial h2{margin:0;font-size:2.2em;color:#fff;text-shadow:0 0 18px #7ab8ff}.memorial .dogs{display:flex;justify-content:center;align-items:flex-end;gap:4%;height:55%;width:96%;animation:rise 3s ease-out both}
 .memorial figure{margin:0;height:100%;max-width:31%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.memorial img{max-height:88%;max-width:100%;object-fit:contain;filter:drop-shadow(0 0 14px #7ab8ff)}
