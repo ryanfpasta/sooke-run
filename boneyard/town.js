@@ -121,12 +121,22 @@ for (const id in P) { const p = P[id], l = id === 'whiffin' ? { ...at([1270, 764
   else if (id === 'castle') { const stone = lam('#9a968c'); box(g, 10, 5, 6, stone, 0, 2.5, 0); for (const x of [-6, 6]) { add(new THREE.CylinderGeometry(1.7, 1.9, 8, 12), stone, x, 4, 0, g); add(new THREE.ConeGeometry(2.1, 2.4, 12), lam('#4a3a30'), x, 9.2, 0, g); } sign(g, 'THE CASTLE', '#2a2018', '#ffd54a', 8, 0, 3.8, 3.05); }
   else if (id === 'victoria') { const stone = lam('#b8b0a0'), copper = lam('#4a9a82'); box(g, 20, 7, 7, stone, 0, 3.5, 0); for (const x of [-9, 0, 9]) add(new THREE.SphereGeometry(x ? 2.4 : 4, 14, 10, 0, 7, 0, 1.6), copper, x, 7, 0, g); sign(g, 'VICTORIA', '#2a2a30', '#ffe6a0', 9, 0, 4.4, 3.55); }
   else if (id === 'malahat') { box(g, 14, .4, 6, lam('#8a8578'), 0, .2, 0); for (let x = -7; x <= 7; x += 1.4) box(g, .15, 1.1, .15, lam('#d8d8d8'), x, .9, -2.9); box(g, 14, .12, .15, lam('#d8d8d8'), 0, 1.45, -2.9); sign(g, 'MALAHAT SUMMIT', '#1f5a3a', '#ffffff', 11, 0, 4.4, 1); box(g, 3, 2.2, 2, lam('#c8352a'), -4, 1.5, 1.6); sign(g, 'HOT DOGS', '#ffd54a', '#7a1f18', 3, -4, 3, 2.65); }
-  else if (id === 'home') { // our place: the house, the deck, a fire in the yard and the sign at the junction
-    const wall = lam('#d8c8a8'), trim = lam('#5a3b24'), roof = lam('#3a4a5a'), lit = lam('#ffe6a8', { emissive: '#8a6a20' });
-    box(g, 11, 3.6, 6, wall, 0, 1.8, -2); for (const [s, a] of [[-1, .5], [1, -.5]]) box(g, 6.6, .3, 6.8, roof, s * 2.85, 5.1, -2).rotation.z = -a; box(g, 9, 1.6, 5.8, wall, 0, 4.2, -2);
-    box(g, 1.4, 2.5, .1, trim, 0, 1.25, 1.05); for (const x of [-3.6, 3.6]) { box(g, 2.2, 1.4, .1, trim, x, 2, 1.04); box(g, 1.9, 1.1, .1, lit, x, 2, 1.08); }
-    box(g, 12, .3, 2.6, trim, 0, .2, 2.3); for (const x of [-5.8, -2, 2, 5.8]) box(g, .2, 3, .2, trim, x, 1.6, 3.4); box(g, 12.2, .2, 2.8, roof, 0, 3.2, 2.4);
-    sign(g, 'HOME BASE', '#2a2018', '#ff8ac0', 7, 0, 7.6, .5); fire(l.x + uz * 9 - ux * 7, l.z - ux * 9 - uz * 7, .7); }
+  else if (id === 'home') { // our place, as drawn for the movie: grey-blue siding, dark gable to the road, raised porch, stairs up the middle
+    const side = lam('#76808c'), seam = lam('#646e7a'), roof = lam('#34363e'), white = lam('#eeefe8'), shutter = lam('#3c4a5c'), skirt = lam('#574231'), deck = lam('#9a7248'), lit = lam('#ffcc80', { emissive: '#9a6a20' });
+    box(g, 12, 3.4, 6, side, 0, 3.3, -2.5); for (let y = 1.9; y < 4.9; y += .32) box(g, 12.02, .04, 6.02, seam, 0, y, -2.5);
+    const gable = new THREE.Shape([new THREE.Vector2(-6, 0), new THREE.Vector2(6, 0), new THREE.Vector2(0, 2.8)]); add(new THREE.ExtrudeGeometry(gable, { depth: 6, bevelEnabled: false }), side, 0, 5, -5.5, g);
+    const pitch = Math.atan2(2.8, 6); for (const s of [-1, 1]) box(g, 7.3, .28, 7, roof, s * 3.25, 6.55, -2.2).rotation.z = -s * pitch;
+    add(new THREE.CircleGeometry(.5, 18), lit, 0, 6, .52, g);
+    box(g, 1.9, 2.9, .1, white, 0, 3.05, .55); box(g, 1.45, 2.6, .12, lit, 0, 2.9, .58);
+    for (const x of [-4.4, -2.5, 2.5, 4.4]) { box(g, 1.15, 1.7, .1, white, x, 3.4, .55); box(g, .95, 1.5, .12, lit, x, 3.4, .57); box(g, .06, 1.5, .14, white, x, 3.4, .58); box(g, .95, .06, .14, white, x, 3.4, .58); for (const s of [-1, 1]) box(g, .28, 1.7, .1, shutter, x + s * .74, 3.4, .56); }
+    for (const x of [-1.25, 1.25]) add(new THREE.SphereGeometry(.16, 10, 8), lit, x, 3.7, .65, g);
+    // the porch up on its skirting, with a rail either side of the stairs
+    box(g, 12.6, 1.4, 2.6, skirt, 0, .7, 1.8); box(g, 12.8, .2, 2.8, deck, 0, 1.5, 1.85);
+    for (let k = 0; k < 7; k++) box(g, 2.2, .22, .34, k % 2 ? skirt : deck, 0, 1.39 - k * .214, 3.4 + k * .3);
+    for (const x of [-6.3, -1.2, 1.2, 6.3]) box(g, .16, 3.5, .16, white, x, 3.3, 3.15);
+    for (const s of [-1, 1]) { box(g, 5.1, .12, .1, white, s * 3.75, 2.55, 3.15); for (let x = 1.55; x < 6.2; x += .34) box(g, .06, .95, .06, white, s * x, 2.05, 3.15); box(g, .08, .08, 2.45, white, s * 1.2, 1.55, 4.3).rotation.x = .62; }
+    for (const s of [-1, 1]) box(g, .1, 1, .1, white, s * 1.2, .9, 5.25);
+    sign(g, 'HOME BASE', '#2a2018', '#ff8ac0', 7, 0, 9.3, .5); fire(l.x + uz * 10 - ux * 7, l.z - ux * 10 - uz * 7, .7); }
   else if (id === 'artfarm') artFarm(g, sign, person);
   else if (id === 'cowichan') jeffPlace(g, sign, scene, RINGS, (x, z) => roadDist(x, z) > 9 && !inWater(x, z) && !inWater(x, z - 4) && !inWater(x - 4, z), SOLID);
   else { const look = { buffys: ['#e8dcc0', "BUFFY'S PUB", '#7a1f18'], village: ['#f4ead8', 'VILLAGE PIZZA', '#1f5a3a'], banners: ['#8a8578', "BANNER'S AUTO SHOP", '#101c3a'], megamart: ['#c9c6bd', 'MEGA MART', '#1a4a90'], barn: ['#c9c6bd', 'BUILDER BARN', '#c06a10'], millbay: ['#e8e0d0', 'MILL BAY MARKET', '#4a2a6a'], duncan: ['#d8c8b0', 'DUNCAN', '#7a2a4a'], timmys: ['#e8dcc0', "TIMMY'S", '#8a1a1a'] }[id], big = id === 'megamart' || id === 'barn' ? 1.5 : 1;
