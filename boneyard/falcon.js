@@ -16,5 +16,5 @@ export function makeFalcon({ scene, height, audio, cars, note }) {
     t += dt; holder.position.x += holder.userData.v.x * dt; holder.position.z += holder.userData.v.z * dt; holder.position.y += dt * .8; holder.rotation.z = Math.sin(t * 1.6) * .18;
     if (t > 5) holder.visible = false;
   }
-  return { tick, fly, reset() { holder.visible = false; wait = 8; } };
+  return { tick, fly, roar: whoosh, reset() { holder.visible = false; wait = 8; } };
 }

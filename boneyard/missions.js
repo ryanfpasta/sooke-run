@@ -50,7 +50,7 @@ export const MISSIONS = [
 ];
 const RING = '#40c8ff', NAME = c => c[0].toUpperCase() + c.slice(1);
 
-export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, note, blip, COPS, goHome, RINGS, BOXES, shark, duel, falcon, audio }) {
+export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, note, blip, COPS, goHome, RINGS, BOXES, shark, duel, falcon, audio, done }) {
   // ---------------- the roads as one web of points, for measuring trips and driving the rival ----------------
   const pts = [], nodes = {};
   for (const e of EDGES) e.pts.forEach((p, i) => { const q = { x: p.x, z: p.z, gravel: e.gravel, next: [] }; if (i) { q.next.push(pts[pts.length - 1]); pts[pts.length - 1].next.push(q); } pts.push(q);
@@ -99,7 +99,7 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
     if (job.cops) for (const k of job.cops) if (k.hot) { k.hot = false; if (k.target === c) goHome(k); }
     c.job = null; c.duel = null; }
   function fail(c, why) { clear(c); note(c, 'JOB FAILED: ' + why, 3.5); blip(160, .5, 'square', .15); rumble(c.pl, 1, 500); c.cool = 4; }
-  function finish(c) { const m = c.job.m, k = career(c.c); k.jobs = k.jobs || {}; const cash = k.jobs[m.id] ? Math.round(m.pay / 2) : m.pay; k.jobs[m.id] = true; saveCareer(); pay(c.c, cash); c.earned += cash; clear(c);
+  function finish(c) { const m = c.job.m, k = career(c.c); k.jobs = k.jobs || {}; const cash = k.jobs[m.id] ? Math.round(m.pay / 2) : m.pay; k.jobs[m.id] = true; saveCareer(); done(); pay(c.c, cash); c.earned += cash; clear(c);
     if (m.id === 'sharks') for (const t of [0, .35, .7, 1.3]) shark.bark(t);
     if (m.id === 'falcon') falcon.fly(c);
     if (m.id === 'dogs') { c.remember = REMEMBER; c.v = 0; dogsSpeak(audio()); }
