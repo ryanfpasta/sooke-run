@@ -68,7 +68,7 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
   const goalPlace = job => job.go && P[job.go];
   function begin(c, job) { const s = goal(job); job.go = Array.isArray(s.go) ? s.go[Math.floor(Math.random() * s.go.length)] : s.go; job.left = null; job.knocks = s.knocks || 0; job.count = 0;
     if (s.cargo) job.prop = cargo(c.g);
-    if (s.part) { job.prop = falconPart(c.g); note(c, 'Jeff: "Had it behind the barn since forever. Go easy!"', 3.5); }
+    if (s.part) { job.prop = falconPart(c.g); note(c, 'Jeff: "Had it under the deck since forever. Go easy!"', 3.5); }
     if (s.board) { const p = P[job.go]; job.waiting = shark.stand(p.x + 2.5, p.z + 2.5, 2.6); }
     if (s.clock) job.left = Math.round(route(c, P[job.go]).length / 23 + 14);
     if (s.seconds) job.left = s.seconds;

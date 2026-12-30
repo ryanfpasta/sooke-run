@@ -116,7 +116,7 @@ for (const id in P) { const p = P[id], l = id === 'whiffin' ? { ...at([1270, 764
   else if (id === 'victoria') { const stone = lam('#b8b0a0'), copper = lam('#4a9a82'); box(g, 20, 7, 7, stone, 0, 3.5, 0); for (const x of [-9, 0, 9]) add(new THREE.SphereGeometry(x ? 2.4 : 4, 14, 10, 0, 7, 0, 1.6), copper, x, 7, 0, g); sign(g, 'VICTORIA', '#2a2a30', '#ffe6a0', 9, 0, 4.4, 3.55); }
   else if (id === 'malahat') { box(g, 14, .4, 6, lam('#8a8578'), 0, .2, 0); for (let x = -7; x <= 7; x += 1.4) box(g, .15, 1.1, .15, lam('#d8d8d8'), x, .9, -2.9); box(g, 14, .12, .15, lam('#d8d8d8'), 0, 1.45, -2.9); sign(g, 'MALAHAT SUMMIT', '#1f5a3a', '#ffffff', 11, 0, 4.4, 1); box(g, 3, 2.2, 2, lam('#c8352a'), -4, 1.5, 1.6); sign(g, 'HOT DOGS', '#ffd54a', '#7a1f18', 3, -4, 3, 2.65); }
   else if (id === 'artfarm') artFarm(g, sign, person);
-  else if (id === 'cowichan') jeffPlace(g, sign, scene, RINGS);
+  else if (id === 'cowichan') jeffPlace(g, sign, scene, RINGS, (x, z) => roadDist(x, z) > 9 && !inWater(x, z) && !inWater(x, z - 4) && !inWater(x - 4, z), SOLID);
   else { const look = { buffys: ['#e8dcc0', "BUFFY'S PUB", '#7a1f18'], village: ['#f4ead8', 'VILLAGE PIZZA', '#1f5a3a'], banners: ['#8a8578', "BANNER'S AUTO SHOP", '#101c3a'], megamart: ['#c9c6bd', 'MEGA MART', '#1a4a90'], barn: ['#c9c6bd', 'BUILDER BARN', '#c06a10'], millbay: ['#e8e0d0', 'MILL BAY MARKET', '#4a2a6a'], duncan: ['#d8c8b0', 'DUNCAN', '#7a2a4a'] }[id], big = id === 'megamart' || id === 'barn' ? 1.5 : 1;
     box(g, 11 * big, 4.5 * big, 6, lam(look[0]), 0, 2.25 * big, 0); box(g, 11.4 * big, .5, 6.4, lam(look[2]), 0, 4.6 * big, 0); box(g, 1.8, 2.4, .1, lam('#2a2018'), -3.4, 1.2, 3.05); sign(g, look[1], look[2], '#fff3d6', 9 * big, 0, 3.4 * big, 3.1); }
   // the yellow marker you drive into
