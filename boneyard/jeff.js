@@ -1,0 +1,31 @@
+// Jeff's place up at Cowichan Lake: lots of land, a red barn, and heaps of parts that might be anything.
+import * as THREE from 'three';
+import { lam, add, canvas } from './tracks.js';
+
+const box = (g, w, h, d, m, x, y, z) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, g);
+// Jeff, drawn: toque, beard, plaid shirt
+const figure = () => canvas(128, 256, c => { const r = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); }, dot = (col, x, y, rad) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, rad, 0, 7); c.fill(); };
+  r('#2c3e57', 40, 158, 20, 80); r('#2c3e57', 68, 158, 20, 80); r('#4a2e1c', 34, 232, 28, 18); r('#4a2e1c', 66, 232, 28, 18);
+  r('#a8262a', 30, 80, 68, 84); r('#a8262a', 14, 84, 18, 66); r('#a8262a', 96, 84, 18, 66); for (let x = 36; x < 98; x += 18) r('#40101488', x, 80, 6, 84); for (let y = 94; y < 164; y += 20) r('#40101488', 30, y, 68, 6);
+  dot('#e0a882', 23, 156, 10); dot('#e0a882', 105, 156, 10); dot('#e0a882', 64, 54, 26); dot('#6a4326', 64, 68, 20); r('#e0a882', 54, 56, 20, 9); dot('#222', 55, 48, 3); dot('#222', 73, 48, 3);
+  dot('#e0701a', 64, 34, 24); r('#e0701a', 40, 30, 48, 12); r('#b85410', 38, 36, 52, 9); });
+
+export function jeffPlace(g, sign, scene, RINGS) {
+  const red = lam('#8c2a22'), tin = lam('#8a9098'), rust = lam('#8a4a26'), dark = lam('#2a2624'), tyre = lam('#1d1a1c');
+  box(g, 12, 5, 7, red, -2, 2.5, -1); const roof = add(new THREE.CylinderGeometry(4.2, 4.2, 12.4, 3), tin, -2, 6, -1, g); roof.rotation.z = Math.PI / 2; roof.scale.x = .55; box(g, 3.4, 3.4, .1, dark, -3, 1.7, 2.55);
+  sign(g, "JEFF'S PLACE", '#f4ead8', '#1f5a3a', 9, -2, 4.3, 2.62);
+  // the treasure: tyres, engine blocks, sheet tin and one dish off something that flew
+  for (const [x, z, n] of [[7, 1, 4], [8.4, 2.6, 2], [-10, 2, 3]]) for (let k = 0; k < n; k++) add(new THREE.TorusGeometry(.7, .28, 8, 16), tyre, x, .3 + k * .5, z, g).rotation.x = Math.PI / 2;
+  for (let k = 0; k < 14; k++) { const x = 6 + (k * 37 % 50) / 10, z = -2 + (k * 23 % 40) / 10; const m = box(g, .5 + k % 3 * .3, .4 + k % 2 * .4, .8, [rust, tin, dark][k % 3], x, .4 + (k % 4) * .25, z); m.rotation.set(k * .3, k, k * .2); }
+  const dish = add(new THREE.SphereGeometry(1.8, 18, 8, 0, 7, 0, .9), lam('#c8ccd0', { side: THREE.DoubleSide }), 10, 2.6, 0, g); dish.rotation.x = -2.2; box(g, .2, 2, .2, dark, 10, 1, 0);
+  // Jeff himself, by the barn door
+  g.updateMatrixWorld(true);
+  const p = g.localToWorld(new THREE.Vector3(1.6, 0, 4.5)), holder = new THREE.Group(); holder.position.copy(p); scene.add(holder);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: figure(), alphaTest: .5, side: THREE.DoubleSide })); m.scale.set(1.5, 3, 1); m.position.y = 1.5; m.userData = { h: 3, face: holder }; holder.add(m); RINGS.push(m);
+}
+
+// the rare part, humming away in the back of your vehicle
+export function falconPart(carGroup) { const g = new THREE.Group(), glow = new THREE.MeshBasicMaterial({ color: '#60d8ff' });
+  add(new THREE.CylinderGeometry(.34, .34, .9, 12), lam('#b8bcc4'), 0, 0, 0, g).rotation.z = Math.PI / 2;
+  for (const x of [-.3, 0, .3]) add(new THREE.TorusGeometry(.42, .07, 8, 18), glow, x, 0, 0, g).rotation.y = Math.PI / 2;
+  g.position.set(0, 1.9, -1.35); carGroup.add(g); return g; }

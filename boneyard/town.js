@@ -8,6 +8,7 @@ import { KIDS, FINE, ESCAPE, PAINTS, WEAPONS, SHOP, career, level, saveCareer, b
 import { engineSound, engineOff } from './engine.js';
 import { makeShark } from './shark.js';
 import { makeFalcon } from './falcon.js';
+import { jeffPlace } from './jeff.js';
 import { newDuel, duelTick, duelHtml } from './duel.js';
 import { makeMissions } from './missions.js';
 import { makeOnFoot } from './onfoot.js';
@@ -115,6 +116,7 @@ for (const id in P) { const p = P[id], l = id === 'whiffin' ? { ...at([1270, 764
   else if (id === 'victoria') { const stone = lam('#b8b0a0'), copper = lam('#4a9a82'); box(g, 20, 7, 7, stone, 0, 3.5, 0); for (const x of [-9, 0, 9]) add(new THREE.SphereGeometry(x ? 2.4 : 4, 14, 10, 0, 7, 0, 1.6), copper, x, 7, 0, g); sign(g, 'VICTORIA', '#2a2a30', '#ffe6a0', 9, 0, 4.4, 3.55); }
   else if (id === 'malahat') { box(g, 14, .4, 6, lam('#8a8578'), 0, .2, 0); for (let x = -7; x <= 7; x += 1.4) box(g, .15, 1.1, .15, lam('#d8d8d8'), x, .9, -2.9); box(g, 14, .12, .15, lam('#d8d8d8'), 0, 1.45, -2.9); sign(g, 'MALAHAT SUMMIT', '#1f5a3a', '#ffffff', 11, 0, 4.4, 1); box(g, 3, 2.2, 2, lam('#c8352a'), -4, 1.5, 1.6); sign(g, 'HOT DOGS', '#ffd54a', '#7a1f18', 3, -4, 3, 2.65); }
   else if (id === 'artfarm') artFarm(g, sign, person);
+  else if (id === 'cowichan') jeffPlace(g, sign, scene, RINGS);
   else { const look = { buffys: ['#e8dcc0', "BUFFY'S PUB", '#7a1f18'], village: ['#f4ead8', 'VILLAGE PIZZA', '#1f5a3a'], banners: ['#8a8578', "BANNER'S AUTO SHOP", '#101c3a'], megamart: ['#c9c6bd', 'MEGA MART', '#1a4a90'], barn: ['#c9c6bd', 'BUILDER BARN', '#c06a10'], millbay: ['#e8e0d0', 'MILL BAY MARKET', '#4a2a6a'], duncan: ['#d8c8b0', 'DUNCAN', '#7a2a4a'] }[id], big = id === 'megamart' || id === 'barn' ? 1.5 : 1;
     box(g, 11 * big, 4.5 * big, 6, lam(look[0]), 0, 2.25 * big, 0); box(g, 11.4 * big, .5, 6.4, lam(look[2]), 0, 4.6 * big, 0); box(g, 1.8, 2.4, .1, lam('#2a2018'), -3.4, 1.2, 3.05); sign(g, look[1], look[2], '#fff3d6', 9 * big, 0, 3.4 * big, 3.1); }
   // the yellow marker you drive into
@@ -122,7 +124,7 @@ for (const id in P) { const p = P[id], l = id === 'whiffin' ? { ...at([1270, 764
 }
 
 // ---------------- the country: forest, towns, hills, slash ----------------
-{ const TOWNS = [[P.village, 110], [P.megamart, 130], [P.barn, 110], [P.victoria, 170], [P.duncan, 110], [P.millbay, 60]];
+{ const TOWNS = [[P.village, 110], [P.megamart, 130], [P.barn, 110], [P.victoria, 170], [P.duncan, 110], [P.millbay, 60], [P.cowichan, 60]];
   const town = (x, z) => TOWNS.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r), places = Object.values(P);
   const taken = (x, z) => inWater(x, z) || places.some(p => Math.hypot(x - p.x, z - p.z) < 16 || Math.hypot(x - p.lot.x, z - p.lot.z) < 18);
   const spot = (near, far) => { const e = pick(EDGES), p = pick(e.pts), a = rnd(0, 7), d = rnd(near, far); return [p.x + Math.cos(a) * d, p.z + Math.sin(a) * d]; };
@@ -180,7 +182,7 @@ function seat(g, x, z, head) { const h = height(x, z); g.position.set(x, h, z); 
 const PLAYERS = [], COPS = [];
 const SHARK = makeShark({ scene, RINGS, height, HALF, audio: () => AC, cars: () => cars(), note: (...a) => note(...a) });
 const FALCON = makeFalcon({ scene, height, audio: () => AC, cars: () => cars(), note: (...a) => note(...a) });
-const JOBS = makeMissions({ duel: (me, foe) => newDuel(me, foe, () => AC), shark: SHARK, scene, EDGES, P, HALF, height, seat, roadDist, note: (...a) => note(...a), blip, COPS, goHome: k => goHome(k), RINGS, BOXES });
+const JOBS = makeMissions({ falcon: FALCON, duel: (me, foe) => newDuel(me, foe, () => AC), shark: SHARK, scene, EDGES, P, HALF, height, seat, roadDist, note: (...a) => note(...a), blip, COPS, goHome: k => goHome(k), RINGS, BOXES });
 const R = { state: 'lobby', time: 0 };
 const FOOT = makeOnFoot({ scene, P, EDGES, TRAFFIC, COPS, seat, collide: (c, ox, oz) => collide(c, ox, oz), note: (...a) => note(...a), blip, goHome: k => goHome(k), cars: () => cars() });
 function join(pad) { if (PLAYERS.length >= 4 || PLAYERS.some(p => p.pad === pad)) return; let n = 0; while (PLAYERS.some(p => p.n === n)) n++;
@@ -409,7 +411,7 @@ function padHelp() { const n = [...(navigator.getGamepads ? navigator.getGamepad
 for (const ev of ['gamepadconnected', 'gamepaddisconnected']) addEventListener(ev, () => { if (R.state === 'lobby') drawScreen(); });
 function drawScreen() { const s = $('#screen'); s.style.display = R.state === 'lobby' || R.state === 'paused' ? 'flex' : 'none';
   if (R.state === 'paused') { s.innerHTML = '<h1>Paused</h1><div class="help"><b>OPTIONS</b> to carry on · <b>○</b> to go back to the start</div>'; return; }
-  s.innerHTML = `<h1><img class="logo" src="art/logo.webp" alt="Boneyard Adventures, a Phantom Disturbance game" onerror="this.replaceWith('Boneyard Adventures')"><small>Jordan River to Duncan: get the party stuff, get it back to the bonfire, don't get caught</small></h1>
+  s.innerHTML = `<h1><img class="logo" src="art/logo.webp" alt="Boneyard Adventures, a Phantom Disturbance game" onerror="this.replaceWith('Boneyard Adventures')"><small>Jordan River to Cowichan Lake: get the party stuff, get it back to the bonfire, don't get caught</small></h1>
     ${padHelp()}
     <div class="slots">${[0, 1, 2, 3].map(n => { const p = PLAYERS.find(p => p.n === n); return p ? `<div class="slot" style="border-color:${RIDES[p.ride].col}"><b>P${n + 1} · <span style="color:#8fe07a">$${career(p.c).cash}</span></b><img src="${ART + p.c}.webp" alt=""><b>◀ ${NAME(p.c)} ▶</b><span>▲ ${RIDES[p.ride].name} ▼</span></div>` : `<div class="slot"><b>P${n + 1}</b><span class="help">Press <b>✕</b><br>to join</span><span></span></div>`; }).join('')}</div>
     <div class="help">Left / right: who you are · Up / down: your ride · <b>OPTIONS</b> start · <b>○</b> leave<br>
