@@ -6,6 +6,7 @@ import { RIDES, ride, keys, read, rumble, dropMesh } from './rides.js';
 import { ROADS, SEA, PLACES, BOUND, at } from './area.js';
 import { KIDS, FINE, ESCAPE, PAINTS, WEAPONS, career, level, saveCareer, pay } from './extras.js';
 import { makeMissions } from './missions.js';
+import { makeOnFoot } from './onfoot.js';
 import { artFarm, stopJam, JAM } from './artfarm.js';
 const CAST = ['stef', 'dylan', 'ross', 'joe', 'leanne', 'ryan', 'kaylee', 'kane', 'cayden', 'quin', 'jamie', 'imogen', 'tawni', 'danni'];
 const NAME = c => c[0].toUpperCase() + c.slice(1);
@@ -166,7 +167,7 @@ function trafficTick(dt) {
     t.head = Math.atan2((b.x - a.x) * t.dir, (b.z - a.z) * t.dir);
     t.x = a.x + (b.x - a.x) * f - Math.cos(t.head) * HALF * .5; t.z = a.z + (b.z - a.z) * f + Math.sin(t.head) * HALF * .5;
     seat(t.g, t.x, t.z, t.head);
-    for (const c of cars()) for (const end2 of [-1, 1]) { const dx = c.x - (t.x + Math.sin(t.head) * end2), dz = c.z - (t.z + Math.cos(t.head) * end2), d = Math.hypot(dx, dz); if (d < 2.1 && d > .001) { c.x += dx / d * (2.1 - d); c.z += dz / d * (2.1 - d); if (c.shield <= 0 && c.tcool <= R.time) { c.tcool = R.time + 1; const headOn = Math.cos(c.head - t.head) < 0; c.v *= headOn ? .15 : .55; if (headOn) c.stun = Math.max(c.stun, .8); c.boost = 0; note(c, headOn ? 'HEAD ON!' : 'WATCH IT!', 1.2); JOBS.knock(c); rumble(c.pl, 1, 300); blip(110, .25, 'square', .18); } } } }
+    for (const c of cars()) for (const end2 of [-1, 1]) { const dx = c.x - (t.x + Math.sin(t.head) * end2), dz = c.z - (t.z + Math.cos(t.head) * end2), d = Math.hypot(dx, dz); if (d < 2.1 && d > .001) { c.x += dx / d * (2.1 - d); c.z += dz / d * (2.1 - d); if (c.shield <= 0 && c.tcool <= R.time) { c.tcool = R.time + 1; const headOn = Math.cos(c.head - t.head) < 0; c.v *= headOn ? .15 : .55; if (headOn) c.stun = Math.max(c.stun, .8); c.boost = 0; note(c, headOn ? 'HEAD ON!' : 'WATCH IT!', 1.2); if (!c.foot && Math.abs(c.v) > 6) FOOT.addStar(c, 'CRUNCH!'); JOBS.knock(c); rumble(c.pl, 1, 300); blip(110, .25, 'square', .18); } } } }
 }
 // stand something on the ground, nose up or down with the slope
 function seat(g, x, z, head) { const h = height(x, z); g.position.set(x, h, z); g.rotation.order = 'YXZ'; g.rotation.y = head; g.rotation.x = -Math.atan((height(x + Math.sin(head) * 1.5, z + Math.cos(head) * 1.5) - height(x - Math.sin(head) * 1.5, z - Math.cos(head) * 1.5)) / 3); }
@@ -175,6 +176,7 @@ function seat(g, x, z, head) { const h = height(x, z); g.position.set(x, h, z); 
 const PLAYERS = [], COPS = [];
 const JOBS = makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, note: (...a) => note(...a), blip, COPS, goHome: k => goHome(k), RINGS, BOXES });
 const R = { state: 'lobby', time: 0 };
+const FOOT = makeOnFoot({ scene, P, EDGES, TRAFFIC, COPS, seat, collide: (c, ox, oz) => collide(c, ox, oz), note: (...a) => note(...a), blip, goHome: k => goHome(k), cars: () => cars() });
 function join(pad) { if (PLAYERS.length >= 4 || PLAYERS.some(p => p.pad === pad)) return; let n = 0; while (PLAYERS.some(p => p.n === n)) n++;
   PLAYERS.push({ n, pad, c: CAST.find(c => !PLAYERS.some(p => p.c === c)), ride: n % RIDES.length, prev: read(pad) || {}, car: null }); PLAYERS.sort((a, b) => a.n - b.n); blip(660); drawScreen(); }
 function nextList(c) { c.list = [...ITEMS].sort(() => Math.random() - .5).slice(0, 3).map(it => ({ it, got: false })); c.t = 0; }
@@ -187,7 +189,7 @@ function start() { if (!PLAYERS.length) return; const p = P.boneyard;
   for (const [n, e] of [1, 2, 3, 5, 5].entries()) { const m = ride(RIDES[1], '#e8e8ee'), lights = [-.35, .35].map((x, k) => add(new THREE.BoxGeometry(.55, .22, .35), basic(k ? '#2060ff' : '#ff2020'), x, 1.95, -.2, m)), at0 = Math.floor(EDGES[e].pts.length * (n === 4 ? .75 : .35)), p0 = EDGES[e].pts[at0];
     sign(m, 'RCMP', '#10182c', '#ffffff', 1.3, 0, .8, -1.77).rotation.y = Math.PI; const tag = new THREE.Group(); tag.visible = false; m.add(tag); for (const turn of [0, Math.PI]) { const face = sign(tag, 'CST. SUTHERLAND', '#ffd54a', '#10182c', 3.6, 0, 3.1, 0); face.rotation.y = turn; face.material.side = THREE.FrontSide; } scene.add(m); COPS.push({ tag, m, lights, e, k: at0, stun: 0, dir: 1, x: p0.x, z: p0.z, head: 0, v: 0, target: null, rest: 8 + n, t: 0 }); }
   R.state = 'drive'; R.time = 0; drawScreen(); layout(); }
-function quit() { stopJam(); DINNER.car = null; DINNER.wait = 0; leave(); SHAUNA.wait = 30; for (const pl of PLAYERS) if (pl.car) { JOBS.clear(pl.car); scene.remove(pl.car.g); pl.car = null; } for (const k of COPS) scene.remove(k.m); COPS.length = 0; for (const q of [...SHOTS, ...DROPS, ...BLASTS]) scene.remove(q.m); SHOTS = []; DROPS = []; BLASTS = []; R.state = 'lobby'; $('#big').hidden = true; drawScreen(); layout(); }
+function quit() { FOOT.reset(); stopJam(); DINNER.car = null; DINNER.wait = 0; leave(); SHAUNA.wait = 30; for (const pl of PLAYERS) if (pl.car) { JOBS.clear(pl.car); scene.remove(pl.car.g); pl.car = null; } for (const k of COPS) scene.remove(k.m); COPS.length = 0; for (const q of [...SHOTS, ...DROPS, ...BLASTS]) scene.remove(q.m); SHOTS = []; DROPS = []; BLASTS = []; R.state = 'lobby'; $('#big').hidden = true; drawScreen(); layout(); }
 const cars = () => PLAYERS.map(p => p.car).filter(Boolean);
 function note(c, s, t = 2) { c.note = s; c.noteT = t; }
 
@@ -198,6 +200,7 @@ function drive(c, dt, steer, gas, brake) {
   if (c.jam > 0) { // in the studio: parked until the song is over, ○ to head out early
     c.jam -= dt; if (c.ok && c.jam < JAM - 1) { c.jam = 0; c.ok = false; } c.v = 0; c.stun = Math.max(c.stun, .1); c.shield = Math.max(c.shield, .2); if (c.jam <= 0 && !cars().some(o => o.jam > 0)) stopJam(); }
   c.reload = Math.max(0, c.reload - dt); c.shield = Math.max(0, c.shield - dt); c.slow = Math.max(0, c.slow - dt); c.blind = Math.max(0, c.blind - dt);
+  if (c.foot) return FOOT.walk(c, dt, steer, gas, brake);
   if (c.stun > 0) { c.stun -= dt; gas = 0; brake = 0; steer = 0; }
   const road = nearRoad(c.x, c.z), off = road.d > HALF + .5 && !Object.values(P).some(p => Math.hypot(c.x - p.x, c.z - p.z) < 14);
   // highways are where you open it up
@@ -222,10 +225,11 @@ function hurt(o, fx, by) {
   if (o.shield > 0) return; const k = o.up ? 1 - .2 * o.up('bumper') : 1.6;
   if (fx === 'spin') { o.stun = 1.1 * k; o.v *= .35; } else if (fx === 'slow') { o.slow = 3 * k; o.v *= .5; o.stun = Math.max(o.stun, o.up ? 0 : 2); } else { o.blind = 3 * k; o.slow = 1.2 * k; o.stun = Math.max(o.stun, o.up ? 0 : 2.5); }
   if (o.up) { JOBS.knock(o); note(o, NAME(by.c) + ' GOT YOU!'); rumble(o.pl, 1, 350); note(by, 'GOT ' + NAME(o.c).toUpperCase() + '!'); } else note(by, o.name ? 'GOT ' + o.name.toUpperCase() + '!' : o.civ ? 'OOPS, WRONG CAR!' : 'GOT THE RCMP!'); blip(120, .25, 'square', .14);
+  if (o.lights) FOOT.addStar(by, 'YOU HIT THE RCMP!');
 }
 const victims = c => [...cars().filter(o => o !== c), ...COPS, ...TRAFFIC, ...cars().map(o => o.job && o.job.rival).filter(Boolean), ...(SHAUNA.target ? [SHAUNA] : [])];
 function shoot(c) {
-  if (c.reload > 0 || c.stun > 0) return; const w = WEAPONS[c.c]; c.reload = 9 * (1 - .18 * c.up('weapon')); note(c, w.call || w.name.toUpperCase() + '!'); blip(420, .15, 'sawtooth', .1);
+  if (c.reload > 0 || c.stun > 0 || c.foot) return; const w = WEAPONS[c.c]; c.reload = 9 * (1 - .18 * c.up('weapon')); note(c, w.call || w.name.toUpperCase() + '!'); blip(420, .15, 'sawtooth', .1);
   const fx = Math.sin(c.head), fz = Math.cos(c.head);
   if (w.kind === 'boost') c.boost = 2.5;
   else if (w.kind === 'shield') c.shield = 6;
@@ -263,13 +267,14 @@ function copTick(dt) {
   for (const k of COPS) { k.rest -= dt; k.lights.forEach((l, n) => l.visible = !k.target || (Math.floor(R.time * 8) + n) % 2 === 0);
     const c = k.target; k.tag.visible = !!(k.hot && k.lead);
     if (k.stun > 0) k.stun -= dt;
-    else if (!c) { cruise(k, dt); const sp = k.rest <= 0 && cars().find(c => c.v > 26 && R.time > c.heat && Math.hypot(c.x - k.x, c.z - k.z) < 18 && !COPS.some(o => o.target === c)); if (sp) { k.target = sp; k.t = 0; k.v = sp.v * .6; sp.heat = R.time + 30; note(sp, 'RCMP! GET OUT OF HERE!', 2.5); } }
-    else { k.t += dt; k.head += clamp(wrapA(Math.atan2(c.x - k.x, c.z - k.z) - k.head), -3 * dt, 3 * dt); k.v = Math.min(c.r.top * (k.hot ? .82 : 1.3), k.v + 10 * dt); k.x += Math.sin(k.head) * k.v * dt; k.z += Math.cos(k.head) * k.v * dt; SOLID.near(k.x, k.z, s => { if (s.tree) return; const d = Math.hypot(k.x - s.x, k.z - s.z); if (d < s.r + 1.3 && d > .001) { k.x = s.x + (k.x - s.x) / d * (s.r + 1.3); k.z = s.z + (k.z - s.z) / d * (s.r + 1.3); } });
+    else if (!c) { cruise(k, dt); const sp = k.rest <= 0 && cars().find(c => c.v > 26 && R.time > c.heat && Math.hypot(c.x - k.x, c.z - k.z) < 18 && !COPS.some(o => o.target === c)); if (sp) { k.target = sp; k.t = 0; k.v = sp.v * .6; sp.heat = R.time + 30; FOOT.addStar(sp, 'SPEEDING!'); } }
+    else { k.t += dt; k.head += clamp(wrapA(Math.atan2(c.x - k.x, c.z - k.z) - k.head), -3 * dt, 3 * dt); k.v = Math.min(c.r.top * (k.hot ? .82 : 1.05 + .07 * (c.stars || 0)), k.v + 10 * dt); k.x += Math.sin(k.head) * k.v * dt; k.z += Math.cos(k.head) * k.v * dt; SOLID.near(k.x, k.z, s => { if (s.tree) return; const d = Math.hypot(k.x - s.x, k.z - s.z); if (d < s.r + 1.3 && d > .001) { k.x = s.x + (k.x - s.x) / d * (s.r + 1.3); k.z = s.z + (k.z - s.z) / d * (s.r + 1.3); } });
       const d = Math.hypot(c.x - k.x, c.z - k.z);
       if (c.jam > 0) goHome(k);
-      else if (d < 2.8) { pay(c.c, -FINE); c.earned -= FINE; c.v = 0; const lost = c.job ? null : c.list.filter(l => l.got).pop(); if (lost) lost.got = false; note(c, 'BUSTED!  -$' + FINE + (lost ? '  and they took the ' + itemName(lost.it, c).toLowerCase() : ''), 3); blip(160, .5, 'square', .15); rumble(c.pl, 1, 600); JOBS.busted(c); goHome(k); }
+      else if (d < 2.8) { pay(c.c, -FINE); c.earned -= FINE; c.v = 0; const lost = c.job ? null : c.list.filter(l => l.got).pop(); if (lost) lost.got = false; note(c, 'BUSTED!  -$' + FINE + (lost ? '  and they took the ' + itemName(lost.it, c).toLowerCase() : ''), 3); blip(160, .5, 'square', .15); rumble(c.pl, 1, 600); JOBS.busted(c); goHome(k); FOOT.clearStars(c); }
       else if (k.hot && d > 70) { k.x = c.x - Math.sin(c.head) * 45; k.z = c.z - Math.cos(c.head) * 45; k.v = c.v * .6; }
-      else if (!k.hot && (k.t > 15 || d > 55)) { pay(c.c, ESCAPE); c.earned += ESCAPE; note(c, "YOU LOST 'EM!  +$" + ESCAPE); blip(880, .3); goHome(k); } }
+      else if (c.stars && !k.hot && d > 90) goHome(k);
+      else if (!c.stars && !k.hot && (k.t > 15 || d > 55)) { pay(c.c, ESCAPE); c.earned += ESCAPE; note(c, "YOU LOST 'EM!  +$" + ESCAPE); blip(880, .3); goHome(k); } }
     seat(k.m, k.x, k.z, k.head); }
 }
 
@@ -284,7 +289,7 @@ function nightTick(dt) {
   dark = clamp(dark + (night ? dt : -dt) / 4, 0, 1); scene.background.copy(DUSK).lerp(DARK, dark); scene.fog.color.copy(scene.background); sky.intensity = 1.9 - dark * 1.0; sun.intensity = 2.1 - dark * 1.8; DOME.material.color.copy(WHITE).lerp(NIGHTSKY, dark);
   let coming = null;
   for (const c of cars()) {
-    const parked = night && c.c === 'joe' && !c.job && Math.abs(c.v) < 1 && Math.hypot(c.x - P.whiffin.x, c.z - P.whiffin.z) < 40;
+    const parked = night && c.c === 'joe' && !c.foot && !c.job && Math.abs(c.v) < 1 && Math.hypot(c.x - P.whiffin.x, c.z - P.whiffin.z) < 40;
     c.parked = parked ? (c.parked || 0) + dt : 0;
     if (c.parked <= 3) continue;
     const left = 10 - c.parked; coming = c;
@@ -384,6 +389,8 @@ function drawScreen() { const s = $('#screen'); s.style.display = R.state === 'l
     <div class="slots">${[0, 1, 2, 3].map(n => { const p = PLAYERS.find(p => p.n === n); return p ? `<div class="slot" style="border-color:${RIDES[p.ride].col}"><b>P${n + 1} · <span style="color:#8fe07a">$${career(p.c).cash}</span></b><img src="${ART + p.c}.webp" alt=""><b>◀ ${NAME(p.c)} ▶</b><span>▲ ${RIDES[p.ride].name} ▼</span></div>` : `<div class="slot"><b>P${n + 1}</b><span class="help">Press <b>✕</b><br>to join</span><span></span></div>`; }).join('')}</div>
     <div class="help">Left / right: who you are · Up / down: your ride · <b>OPTIONS</b> start · <b>○</b> leave<br>
     Driving: <b>left stick</b> steer · <b>R2</b> (or ✕) gas · <b>L2</b> brake and reverse · <b>□</b> or <b>R1</b> your weapon · drive through <b>?</b> boxes to reload · <b>△</b> big map · yellow circles on the map are where you need to go<br>
+    <b>L1</b> (keyboard <b>E</b>) get out and walk, or borrow any car · cause trouble and you earn <b>★</b> · outrun the RCMP or get a respray at Banner's<br>
+    Money, upgrades and finished jobs <b>save by themselves</b> on this device<br>
     <b>Missions:</b> family members with blue rings have jobs for you · pull in and press <b>○</b><br>
     No controller? <b>Space</b> joins: WASD or arrows, Space weapon, Enter starts, T map.<br><small>Roads traced from © OpenStreetMap contributors · Music: "Sock Hop" by Kevin MacLeod (incompetech.com), CC BY 4.0</small></div><a href="./">← Back to the races</a>`; }
 function layout() { renderer.setSize(innerWidth, innerHeight); const hs = R.state === 'lobby' ? [] : cars(), n = hs.length, W = innerWidth, H = innerHeight;
@@ -408,11 +415,11 @@ function step(dt) {
   const input = new Map();
   for (const pl of PLAYERS) { const i = read(pl.pad); if (!i) continue; input.set(pl, i); const was = pl.was || pl.prev; const tap = k => i[k] && !was[k]; pl.was = i;
     if (R.state === 'lobby') { if (tap('l') || tap('r')) { let n = CAST.indexOf(pl.c); do n = (n + (tap('r') ? 1 : -1) + CAST.length) % CAST.length; while (PLAYERS.some(p => p !== pl && p.c === CAST[n])); pl.c = CAST[n]; blip(500, .05); drawScreen(); } if (tap('u') || tap('d')) { pl.ride = (pl.ride + (tap('u') ? 1 : RIDES.length - 1)) % RIDES.length; drawScreen(); } if (tap('b')) { location.href = './'; } else if (tap('start')) start(); }
-    else if (R.state === 'drive') { if (tap('start')) { R.state = 'paused'; drawScreen(); } else if (tap('y')) { R.state = 'map'; $('#big').hidden = false; } else if (tap('b') && pl.car) pl.car.ok = true; }
+    else if (R.state === 'drive') { if (tap('start')) { R.state = 'paused'; drawScreen(); } else if (tap('y')) { R.state = 'map'; $('#big').hidden = false; } else if (tap('b') && pl.car) pl.car.ok = true; else if (pl.car && tap(pl.pad < 0 ? 'next' : 'prev')) FOOT[pl.car.foot ? 'getIn' : 'getOut'](pl.car); }
     else if (R.state === 'map') { if (tap('y') || tap('b') || tap('start')) { R.state = 'drive'; $('#big').hidden = true; } }
     else if (R.state === 'paused') { if (tap('start')) { R.state = 'drive'; drawScreen(); } else if (tap('b')) quit(); } }
   if (R.state === 'drive') { R.time += dt;
-    for (const c of cars()) { const i = input.get(c.pl) || { steer: 0, gas: 0, brake: 0 }; if (i.fire) shoot(c); drive(c, dt, i.steer, i.gas, i.brake); errands(c, dt); JOBS.tick(c, dt, c.ok); c.ok = false; c.noteT -= dt; }
+    for (const c of cars()) { const i = input.get(c.pl) || { steer: 0, gas: 0, brake: 0 }; if (i.fire) shoot(c); drive(c, dt, i.steer, i.gas, i.brake); errands(c, dt); FOOT.tick(c, dt); JOBS.tick(c, dt, c.ok); c.ok = false; c.noteT -= dt; }
     const all = cars(); for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) { const p = all[a], q = all[b], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > .001) { const push = (2.4 - d) / 2; p.x -= dx / d * push; p.z -= dz / d * push; q.x += dx / d * push; q.z += dz / d * push; } }
     weaponTick(dt); trafficTick(dt); copTick(dt); for (const c of all) { seat(c.g, c.x, c.z, c.head); c.body.rotation.y = c.stun > 0 ? c.stun * 11 : 0; c.bubble.visible = c.shield > 0; }
     for (const b of BOXES) b.back -= dt; nightTick(dt); exTick(dt); dinnerTick(dt); }
@@ -428,15 +435,16 @@ function draw(dt) {
   renderer.setScissorTest(true); const hs = cars();
   if (!hs.length) { const p = P.boneyard.lot; title.position.set(p.x + Math.sin(clock * .1) * 34, 14, p.z + Math.cos(clock * .1) * 34); title.lookAt(p.x, 2, p.z); for (const id in P) P[id].ring.visible = false; view(title, [0, 0, innerWidth, innerHeight]); return; }
   const panes = document.querySelectorAll('.pane');
-  hs.forEach((c, i) => { c.camHead += wrapA(c.head - c.camHead) * Math.min(1, dt * 5); const bx = c.x - Math.sin(c.camHead) * 7.5, bz = c.z - Math.cos(c.camHead) * 7.5, ax = c.x + Math.sin(c.camHead) * 6, az = c.z + Math.cos(c.camHead) * 6; c.cam.position.set(bx, Math.max(height(bx, bz) + 2.2, height(c.x, c.z) + 3.9), bz); c.cam.lookAt(ax, height(ax, az) + 1.1, az);
+  hs.forEach((c, i) => { c.camHead += wrapA(c.head - c.camHead) * Math.min(1, dt * 5); const back = c.foot ? 5 : 7.5, bx = c.x - Math.sin(c.camHead) * back, bz = c.z - Math.cos(c.camHead) * back, ax = c.x + Math.sin(c.camHead) * 6, az = c.z + Math.cos(c.camHead) * 6; c.cam.position.set(bx, Math.max(height(bx, bz) + 2.2, height(c.x, c.z) + (c.foot ? 2.9 : 3.9)), bz); c.cam.lookAt(ax, height(ax, az) + 1.1, az);
     if (DINNER.car === c) { const h = height(DINNER.x, DINNER.z); c.cam.position.set(DINNER.x - DINNER.ux * 6 - DINNER.uz * 6, h + 3.6, DINNER.z - DINNER.uz * 6 + DINNER.ux * 6); c.cam.lookAt(DINNER.x, h + 1.6, DINNER.z); }
     const need = targets(c); for (const id in P) P[id].ring.visible = need.includes(id); for (const g of JOBS.givers) g.ring.visible = g.bang.visible = !c.job; view(c.cam, R.rects[i]);
     const el = panes[i]; if (!el) return; const t = nearestTarget(c), q = sel => el.querySelector(sel);
-    q('.who').textContent = `P${c.pl.n + 1} ${NAME(c.c)} · $${career(c.c).cash}`;
+    q('.who').textContent = `P${c.pl.n + 1} ${NAME(c.c)} · $${career(c.c).cash}${c.stars ? '  ' + '★'.repeat(c.stars) : ''}`;
     const o = q('.offer'); o.style.display = c.offer && R.state === 'drive' ? 'block' : 'none'; if (c.offer) o.innerHTML = `${NAME(c.offer.who)}: "${c.offer.ask}"<small>${c.offer.title} · $${(career(c.c).jobs || {})[c.offer.id] ? Math.round(c.offer.pay / 2) : c.offer.pay} · press ○ to take the job${c.pl.pad < 0 ? ' (Backspace)' : ''}</small>`;
     q('.list').innerHTML = c.job ? JOBS.list(c) : c.list.map(l => `<div class="${l.got ? 'got' : ''}">${l.got ? '✔' : '○'} ${itemName(l.it, c)} <small>(${l.it.at.map(id => P[id].name).join(' or ')})</small></div>`).join('');
     q('.way span').textContent = t.name + '  ' + Math.round(t.d) + ' m'; q('.way i').style.transform = `rotate(${-wrapA(Math.atan2(t.x - c.x, t.z - c.z) - c.camHead)}rad)`;
-    q('.note').textContent = c.noteT > 0 ? c.note : ''; q('.spd').textContent = Math.round(Math.abs(c.v) * 3.6) + ' km/h'; q('.arm').textContent = WEAPONS[c.c].name + (c.reload > 0 ? '  ' + Math.ceil(c.reload) : '  READY'); q('.arm').style.color = c.reload > 0 ? '#aaa' : '#8fe07a'; q('.splat').style.opacity = Math.min(1, c.blind);
+    q('.note').textContent = c.noteT > 0 ? c.note : ''; q('.spd').textContent = c.foot ? 'On foot' : Math.round(Math.abs(c.v) * 3.6) + ' km/h'; q('.arm').textContent = WEAPONS[c.c].name + (c.reload > 0 ? '  ' + Math.ceil(c.reload) : '  READY'); q('.arm').style.color = c.reload > 0 ? '#aaa' : '#8fe07a';
+    if (c.foot) { const n = FOOT.near(c), key = c.pl.pad < 0 ? 'E' : 'L1'; q('.arm').textContent = n ? key + (n.p ? ': get back in' : ': borrow this car') : 'Walk up to a car'; } q('.splat').style.opacity = Math.min(1, c.blind);
     drawMap(q('.radar'), [c], c);
     q('.jam').style.display = c.jam > 0 ? 'flex' : 'none'; if (c.jam > 0) q('.jam p').innerHTML = `Stef: "Welcome to the Art Farm! Grab the sticks and keep the beat."<small>+$${c.jamPay} · press ○ to head out${c.pl.pad < 0 ? ' (Backspace)' : ''}</small>`; });
   if (hs.length === 3) { const [x, y, w, h] = R.rects[3]; renderer.setViewport(x, innerHeight - y - h, w, h); renderer.setScissor(x, innerHeight - y - h, w, h); renderer.setClearColor('#1a1410'); renderer.clear(); }
@@ -444,4 +452,4 @@ function draw(dt) {
 }
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); draw(dt); requestAnimationFrame(frame); }
 drawScreen(); layout(); requestAnimationFrame(frame);
-if (/debug/.test(location.search)) window.DBG = { DINNER, SHAUNA, JOBS, R, PLAYERS, COPS, TRAFFIC, height, P, EDGES, SOLID, BOXES, inWater, roadDist, shoot, step, draw, cars };
+if (/debug/.test(location.search)) window.DBG = { FOOT, DINNER, SHAUNA, JOBS, R, PLAYERS, COPS, TRAFFIC, height, P, EDGES, SOLID, BOXES, inWater, roadDist, shoot, step, draw, cars };
