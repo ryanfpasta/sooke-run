@@ -20,7 +20,7 @@ import { makeMissions } from './missions.js';
 import { makeOnFoot } from './onfoot.js';
 import { artFarm, stopJam, JAM } from './artfarm.js';
 const CAST = ['stef', 'dylan', 'ross', 'joe', 'leanne', 'ryan', 'kaylee', 'kane', 'cayden', 'quin', 'jamie', 'imogen', 'tawni', 'danni'];
-const NAME = c => c[0].toUpperCase() + c.slice(1);
+const NAME = c => c === 'mom' ? 'Nanna' : c[0].toUpperCase() + c.slice(1);
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), $ = s => document.querySelector(s), basic = c => new THREE.MeshBasicMaterial({ color: c });
 const HALF = 5.5, TOW = 120, GAS = 40;
@@ -238,7 +238,7 @@ function start() { if (!PLAYERS.length) return; const p = P.boneyard;
   for (const [n, e] of [1, 2, 3, 5, 5].entries()) { const m = ride(RIDES[1], '#e8e8ee'), lights = [-.35, .35].map((x, k) => add(new THREE.BoxGeometry(.55, .22, .35), basic(k ? '#2060ff' : '#ff2020'), x, 1.95, -.2, m)), at0 = Math.floor(EDGES[e].pts.length * (n === 4 ? .75 : .35)), p0 = EDGES[e].pts[at0];
     sign(m, 'RCMP', '#10182c', '#ffffff', 1.3, 0, .8, -1.77).rotation.y = Math.PI; const tag = new THREE.Group(); tag.visible = false; m.add(tag); for (const turn of [0, Math.PI]) { const face = sign(tag, 'CST. SUTHERLAND', '#ffd54a', '#10182c', 3.6, 0, 3.1, 0); face.rotation.y = turn; face.material.side = THREE.FrontSide; } scene.add(m); COPS.push({ tag, m, lights, e, k: at0, stun: 0, dir: 1, x: p0.x, z: p0.z, head: 0, v: 0, target: null, rest: 8 + n, t: 0 }); }
   R.state = 'drive'; R.time = 0; drawScreen(); layout(); }
-function quit() { FINALE.reset(); stopDance(); $('#panes').hidden = false; EGG.reset(); FUN.reset(); SHARK.reset(); FALCON.reset(); for (const c of cars()) engineOff(c); FOOT.reset(); stopJam(); DINNER.car = null; DINNER.wait = 0; leave(); SHAUNA.wait = 30; for (const pl of PLAYERS) if (pl.car) { JOBS.clear(pl.car); scene.remove(pl.car.g); pl.car = null; } for (const k of COPS) scene.remove(k.m); COPS.length = 0; for (const q of [...SHOTS, ...DROPS, ...BLASTS]) scene.remove(q.m); SHOTS = []; DROPS = []; BLASTS = []; R.state = 'lobby'; $('#big').hidden = true; drawScreen(); layout(); }
+function quit() { FINALE.reset(); stopDance(); $('#panes').hidden = false; EGG.reset(); FUN.reset(); SHARK.reset(); FALCON.reset(); for (const c of cars()) engineOff(c); FOOT.reset(); stopJam(); DINNER.car = null; DINNER.wait = 0; leave(); SHAUNA.wait = 30; for (const pl of PLAYERS) if (pl.car) { JOBS.clear(pl.car); scene.remove(pl.car.g); pl.car = null; } for (const k of COPS) scene.remove(k.m); COPS.length = 0; for (const q of [...SHOTS, ...DROPS, ...BLASTS]) scene.remove(q.m); SHOTS = []; DROPS = []; BLASTS = []; R.state = 'lobby'; wasNight = false; dark = 0; paint(0); $('#big').hidden = true; drawScreen(); layout(); }
 const cars = () => PLAYERS.map(p => p.car).filter(Boolean);
 function note(c, s, t = 2) { c.note = s; c.noteT = t; }
 
@@ -471,7 +471,7 @@ function drawScreen() { const s = $('#screen'); s.style.display = R.state === 'l
     No controller? <b>Space</b> joins: WASD or arrows, Space weapon, Enter starts, T map.<br><small>Roads traced from © OpenStreetMap contributors · Music: "Sock Hop" by Kevin MacLeod (incompetech.com), CC BY 4.0</small></div><a href="./">← Back to the races</a>`; }
 function layout() { renderer.setSize(innerWidth, innerHeight); const hs = R.state === 'lobby' ? [] : cars(), n = hs.length, W = innerWidth, H = innerHeight;
   R.rects = n < 2 ? [[0, 0, W, H]] : n === 2 ? [[0, 0, W / 2, H], [W / 2, 0, W / 2, H]] : [[0, 0, W / 2, H / 2], [W / 2, 0, W / 2, H / 2], [0, H / 2, W / 2, H / 2], [W / 2, H / 2, W / 2, H / 2]];
-  $('#panes').innerHTML = hs.map((c, i) => { const [x, y, w, h] = R.rects[i]; return `<div class="pane" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="who"></div><div class="list"></div><div class="way"><span></span><i>▲</i></div><div class="note"></div><div class="offer job"></div><div class="pos"></div><div class="spd"></div><div class="arm"></div><div class="splat"></div><canvas class="radar" width="360" height="360"></canvas><div class="garage"></div><div class="memorial"></div><div class="duel"></div><div class="dance"></div><div class="jam"><img src="artfarm/jam.webp" alt="Jamming at Stef's Art Farm"><p></p></div></div>`; }).join(''); }
+  $('#panes').innerHTML = hs.map((c, i) => { const [x, y, w, h] = R.rects[i]; return `<div class="pane${w < 800 ? ' small' : ''}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="who"></div><div class="list"></div><div class="way"><span></span><i>▲</i></div><div class="note"></div><div class="offer job"></div><div class="pos"></div><div class="spd"></div><div class="arm"></div><div class="splat"></div><canvas class="radar" width="360" height="360"></canvas><div class="garage"></div><div class="memorial"></div><div class="duel"></div><div class="dance"></div><div class="jam"><img src="artfarm/jam.webp" alt="Jamming at Stef's Art Farm"><p></p></div></div>`; }).join(''); }
 addEventListener('resize', layout);
 
 // ---------------- every frame ----------------

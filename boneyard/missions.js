@@ -152,7 +152,7 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
     tick(c, dt, ok) {
       c.cool = Math.max(0, (c.cool || 0) - dt); c.knocked = Math.max(0, (c.knocked || 0) - dt); c.offer = null;
       const job = c.job;
-      if (!job) { if (c.cool > 0) return; const g = givers.find(g => Math.hypot(c.x - g.x, c.z - g.z) < 6); if (!g) return; const left = g.m.last ? before() : 0; c.offer = left ? { ...g.m, ask: 'Not yet! ' + left + ' more family ' + (left > 1 ? 'jobs' : 'job') + ' to do first, then come and see me.' } : g.m; if (ok && !left) accept(c, g); return; }
+      if (!job) { if (c.cool > 0) return; const g = givers.find(g => Math.hypot(c.x - g.x, c.z - g.z) < 6); if (!g) return; const left = g.m.last ? before() : 0; c.offer = left ? { ...g.m, ask: 'Not yet! ' + left + ' more family ' + (left > 1 ? 'jobs' : 'job') + ' to do first, then come and see me.' } : g.m; if (ok && !left) { if (c.foot) note(c, 'Hop back in your ride to take a job', 2); else accept(c, g); } return; }
       if (c.duel || c.dance) return;
       job.quit = Math.max(0, job.quit - dt);
       const lever = goal(job).slots && Math.abs(c.v) < 2 && Math.hypot(c.x - P[job.go].x, c.z - P[job.go].z) < 9;
@@ -169,6 +169,7 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
         if (r.at >= r.path.length - 1) return fail(c, 'RYAN GOT THERE FIRST'); }
       if (s.seek) { if (!c.foot) return; const i = job.hiding.findIndex(h => Math.hypot(c.x - h.x, c.z - h.z) < 3); if (i < 0) return;
         const [h] = job.hiding.splice(i, 1); shark.drop(h.s); blip(880, .15); blip(1320, .25); note(c, s.shout[h.n], 3); if (!job.hiding.length) advance(c); return; }
+      if (s.slots) return; // only the lever finishes this one, however you roll in
       const to = goalPlace(job); if (to && Math.hypot(c.x - to.x, c.z - to.z) < 6.5) { if (s.duel) { c.v = 0; c.duel = duel(c.c, c.c === job.m.who ? 'ryan' : job.m.who); } else if (s.dance) { c.v = 0; c.dance = newDance(c.c); } else advance(c); }
     },
     // what the screen says while a job is on
