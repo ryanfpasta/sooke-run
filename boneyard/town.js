@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { ART, lam, add, canvas, standee, fitted } from './tracks.js';
 import { RIDES, ride, keys, read, rumble, dropMesh } from './rides.js';
 import { ROADS, SEA, PLACES, BOUND, at } from './area.js';
-import { KIDS, FINE, ESCAPE, PAINTS, WEAPONS, SHOP, career, level, saveCareer, buy, pay, shopRows } from './extras.js';
+import { KIDS, FINE, ESCAPE, PAINTS, WEAPONS, SHOP, career, level, saveCareer, buy, pay, shopRows, familyBest, starTotal } from './extras.js';
 import { engineSound, engineOff } from './engine.js';
 import { makeShark } from './shark.js';
 import { makeFalcon } from './falcon.js';
@@ -16,7 +16,7 @@ import { jeffPlace } from './jeff.js';
 import { memorialHtml } from './memorial.js';
 import { newDuel, duelTick, duelHtml } from './duel.js';
 import { danceTick, danceHtml, stopDance } from './dance.js';
-import { makeMissions } from './missions.js';
+import { makeMissions, MISSIONS, starsText, clockText } from './missions.js';
 import { makeOnFoot } from './onfoot.js';
 import { artFarm, stopJam, JAM } from './artfarm.js';
 const CAST = ['stef', 'dylan', 'ross', 'joe', 'leanne', 'ryan', 'kaylee', 'kane', 'cayden', 'quin', 'jamie', 'imogen', 'tawni', 'danni'];
@@ -306,6 +306,8 @@ function weaponTick(dt) {
 
 // where this driver still has to go: the things not yet picked up, or the bonfire once they have them all
 const targets = c => { if (c.job) return c.job.go ? [c.job.go] : []; const left = c.list.filter(l => !l.got); return left.length ? left.flatMap(l => l.it.at) : ['boneyard']; };
+// the score to beat, on a job's offer card
+const bestLine = id => { const b = familyBest(id); if (!b) return ''; return `<br>${starsText(b.stars)} best: ${NAME(b.who)}${b.time && !['duel', 'dance'].includes(id) ? ' in ' + clockText(b.time) : ''}`; };
 const nearestTarget = c => (FINALE.ready && !c.job && !FUN.versus ? [{ ...P.boneyard, name: 'GRAND FINALE! Boneyard' }] : FUN.target(c) ? [FUN.target(c)] : c.job ? [JOBS.point(c)] : targets(c).map(id => P[id])).map(p => ({ x: p.x, z: p.z, name: p.name, d: Math.hypot(p.x - c.x, p.z - c.z) })).sort((a, b) => a.d - b.d)[0];
 function errands(c, dt) {
   if (c.job) return;
@@ -465,6 +467,7 @@ function drawScreen() { const s = $('#screen'); s.style.display = R.state === 'l
     Stop at <b>Banner's</b> and press <b>○</b> to upgrade your ride · engine sound starts once you click the page or press a key<br>
     D-pad <b>up</b> (keyboard H) horn · D-pad <b>down</b> (R) back on the road if you're stuck · on the <b>△</b> map: <b>□</b> starts a race, <b>✕</b> shark tag<br>
     Find the <b>golden dog treats</b> to unlock horns · finish <b>5</b> jobs, deliveries or games and there's a party at the Boneyard<br>
+    Every job earns up to <b>★★★</b>: be quick and don't bump. Press <b>○</b> right after to play it again<br>
     Do <b>every family job</b> to set off the <b>grand finale</b> · five <b>easter eggs</b> are hidden out there<br>
     Money, upgrades and finished jobs <b>save by themselves</b> on this device<br>
     <b>Missions:</b> family members with blue rings have jobs for you · pull in and press <b>○</b><br>
@@ -524,8 +527,8 @@ function draw(dt) {
     const need = targets(c); for (const id in P) P[id].ring.visible = need.includes(id); for (const g of JOBS.givers) g.ring.visible = g.bang.visible = !c.job; view(c.cam, R.rects[i]);
     const el = panes[i]; if (!el) return; const t = nearestTarget(c), q = sel => el.querySelector(sel);
     q('.who').textContent = `P${c.pl.n + 1} ${NAME(c.c)} · $${career(c.c).cash}${c.stars ? '  ' + '★'.repeat(c.stars) : ''}`;
-    const o = q('.offer'); o.style.display = c.offer && R.state === 'drive' ? 'block' : 'none'; if (c.offer) o.innerHTML = `${NAME(c.offer.who)}: "${c.offer.ask}"<small>${c.offer.title} · $${(career(c.c).jobs || {})[c.offer.id] ? Math.round(c.offer.pay / 2) : c.offer.pay} · press ○ to take the job${c.pl.pad < 0 ? ' (Backspace)' : ''}</small>`;
-    q('.list').innerHTML = FUN.list(c) || (c.job ? JOBS.list(c) : c.list.map(l => `<div class="${l.got ? 'got' : ''}">${l.got ? '✔' : '○'} ${itemName(l.it, c)} <small>(${l.it.at.map(id => P[id].name).join(' or ')})</small></div>`).join('')) + `<div><small>${FUN.meter()}  ${EGG.meter()}<br>${FINALE.meter()}</small></div>`;
+    const o = q('.offer'); o.style.display = c.offer && R.state === 'drive' ? 'block' : 'none'; if (c.offer) o.innerHTML = `${NAME(c.offer.who)}: "${c.offer.ask}"<small>${c.offer.title} · $${(career(c.c).jobs || {})[c.offer.id] ? Math.round(c.offer.pay / 2) : c.offer.pay} · press ○ to take the job${c.pl.pad < 0 ? ' (Backspace)' : ''}${bestLine(c.offer.id)}</small>`;
+    q('.list').innerHTML = FUN.list(c) || (c.job ? JOBS.list(c) : c.list.map(l => `<div class="${l.got ? 'got' : ''}">${l.got ? '✔' : '○'} ${itemName(l.it, c)} <small>(${l.it.at.map(id => P[id].name).join(' or ')})</small></div>`).join('')) + `<div><small>${FUN.meter()}  ${EGG.meter()}<br>${FINALE.meter()}<br>★ ${starTotal(MISSIONS.map(m => m.id))} of ${MISSIONS.length * 3} stars</small></div>`;
     q('.way span').textContent = t.name + '  ' + Math.round(t.d) + ' m'; q('.way i').style.transform = `rotate(${-wrapA(Math.atan2(t.x - c.x, t.z - c.z) - c.camHead)}rad)`;
     q('.note').textContent = c.noteT > 0 ? c.note : ''; q('.spd').textContent = c.foot ? 'On foot' : Math.round(Math.abs(c.v) * 3.6) + ' km/h'; q('.arm').textContent = WEAPONS[c.c].name + (c.reload > 0 ? '  ' + Math.ceil(c.reload) : '  READY'); q('.arm').style.color = c.reload > 0 ? '#aaa' : '#8fe07a';
     if (c.foot) { const n = FOOT.near(c), kb = c.pl.pad < 0, key = kb ? 'E' : 'L1'; q('.arm').textContent = (FOLK.closest(c, 3.5) ? (kb ? 'Backspace' : '○') + ': chat · ' : '') + (kb ? 'Space' : '□') + ': Force · ' + (kb ? 'X' : 'R1') + ': lightsaber' + (n ? ' · ' + key + (n.p ? ': get back in' : ': borrow car') : ''); q('.arm').style.color = '#8fe07a'; } q('.splat').style.opacity = Math.min(1, c.blind);

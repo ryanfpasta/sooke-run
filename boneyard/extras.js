@@ -49,6 +49,10 @@ export const level = (c, id) => career(c).up[id] || 0;
 export const shared = () => DB._fun || (DB._fun = { meter: 0, treats: [] });
 // how many different family jobs have been done, by anybody
 export const jobsDone = ids => ids.filter(id => Object.values(DB).some(k => k && k.jobs && k.jobs[id])).length;
+// job scores: everyone keeps their own best, and the family's best is what shows
+export function familyBest(id) { let best = null; for (const [who, k] of Object.entries(DB)) { const stars = k && k.stars && k.stars[id]; if (!stars) continue; const time = (k.best || {})[id];
+  if (!best || stars > best.stars || (stars === best.stars && time < best.time)) best = { who, stars, time }; } return best; }
+export const starTotal = ids => ids.reduce((n, id) => n + (familyBest(id)?.stars || 0), 0);
 export const saveCareer = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {} };
 function buyMod(c, m) { const k = career(c), mods = k.mods || (k.mods = {}); if (m.id !== 'paint' && mods[m.id] !== undefined) { mods[m.id] = !mods[m.id]; saveCareer(); return true; } // yours already: on or off
   if (k.cash < m.price) return false; k.cash -= m.price; if (m.id === 'paint') mods.paint = ((mods.paint || 0) + 1) % PAINTS.length; else mods[m.id] = true; saveCareer(); return true; }

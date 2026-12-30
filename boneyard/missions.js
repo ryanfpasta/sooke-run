@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { lam, add, standee } from './tracks.js';
 import { RIDES, ride, rumble } from './rides.js';
-import { career, saveCareer, pay, jobsDone } from './extras.js';
+import { career, saveCareer, pay, jobsDone, familyBest } from './extras.js';
 import { JAM, cargo, playJam } from './artfarm.js';
 import { falconPart } from './jeff.js';
 import { newDance, endDance } from './dance.js';
+import { LIVES } from './duel.js';
 import { REMEMBER, dogsSpeak } from './memorial.js';
 
 export const MISSIONS = [
@@ -72,6 +73,13 @@ export const MISSIONS = [
 const RING = '#40c8ff', NAME = c => c === 'mom' ? 'Nanna' : c[0].toUpperCase() + c.slice(1);
 // three pulls of the lever; the last one always pays
 const REELS = ['🍒 🔔 🍋   So close!', '7️⃣ 7️⃣ 🍋   Ooh, one more!', '7️⃣ 7️⃣ 7️⃣   JACKPOT!'];
+// ---------------- stars: beat the clock, or for the duel and the dance, make few mistakes ----------------
+export const starsText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+export const clockText = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+const skill = m => m.steps.some(s => s.duel || s.dance);
+export function starsFor(job) { if (skill(job.m)) return job.slips <= 1 ? 3 : job.slips <= 3 ? 2 : 1;
+  const quick = job.time <= job.par ? 3 : job.time <= job.par * 1.35 ? 2 : 1; return Math.max(1, quick - (job.bumped ? 1 : 0)); }
+const AGAIN = 10; // seconds to press ○ for another go
 // how many jobs still stand between you and the last one
 const before = () => { const ids = MISSIONS.filter(m => !m.last).map(m => m.id); return ids.length - jobsDone(ids); };
 // a cardboard tray of red cups in the back
@@ -105,6 +113,7 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
   const goal = job => job.m.steps[job.step];
   const goalPlace = job => job.go && P[job.go];
   function begin(c, job) { const s = goal(job); job.go = Array.isArray(s.go) ? s.go[Math.floor(Math.random() * s.go.length)] : s.go; job.left = null; job.knocks = s.knocks || 0; job.count = 0;
+    job.par += s.boxes ? 35 : s.slots ? 12 : s.seek ? 40 : job.go ? route(c, P[job.go]).length / 28 + 5 : 0;
     if (s.ghost) { const p = P[job.go]; job.waiting = shark.stand(p.x + 2.5, p.z + 2.5, 1.9, s.ghost); }
     // a dog who has passed glows beside the spot, showing the way
     if (s.guide) { const p = P[job.go]; job.guide = shark.stand(p.x - 2.5, p.z + 2.5, 2.2, s.guide); }
@@ -127,32 +136,44 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
       job.cops.forEach((k, n) => Object.assign(k, { target: c, hot: true, lead: n === 0, t: 0, v: 8, stun: 2.5 + n, head: c.head, x: c.x - fx * (22 + n * 9), z: c.z - fz * (22 + n * 9) })); }
     if (s.race) { const path = route(c, P[job.go]).path, g = new THREE.Group(); g.add(ride(RIDES[1], '#20242c', { flames: true })); const who = standee('ryan', 1.75, g.children[0]); who.position.set(0, 1.15, -.35); scene.add(g);
       job.rival = { g, who, path, at: 0, x: path[0].x, z: path[0].z, head: c.head, v: 0, stun: 3, slow: 0, blind: 0, shield: 0, name: 'Ryan' }; seat(g, job.rival.x, job.rival.z, c.head); } }
-  function accept(c, g) { c.job = { m: g.m, giver: g, step: 0, quit: 0 }; begin(c, c.job); note(c, g.m.title.toUpperCase() + '!', 2.5); blip(660, .15); blip(990, .3); }
+  function accept(c, g) { c.again = null; c.job = { m: g.m, giver: g, step: 0, quit: 0, time: 0, par: 0, slips: 0, bumped: false }; begin(c, c.job); note(c, g.m.title.toUpperCase() + '!', 2.5); blip(660, .15); blip(990, .3); }
   // sharks ride along in the back until the job is over
   function board(c, side) { const who = standee('shark', 1.6, c.g); who.position.set(side, 2.1, -1.35); (c.riders = c.riders || []).push(who); shark.bark(); }
   function clear(c) { const job = c.job; if (!job) return; for (const h of job.hiding || []) shark.drop(h.s); job.hiding = null; if (job.waiting) { shark.drop(job.waiting); job.waiting = null; } if (job.guide) { shark.drop(job.guide); job.guide = null; } for (const r of c.riders || []) r.removeFromParent(); c.riders = []; if (job.prop) job.prop.removeFromParent(); if (job.rival) scene.remove(job.rival.g);
     if (job.cops) for (const k of job.cops) if (k.hot) { k.hot = false; if (k.target === c) goHome(k); }
     if (c.dance) endDance(); c.job = null; c.duel = null; c.dance = null; }
-  function fail(c, why) { clear(c); note(c, 'JOB FAILED: ' + why, 3.5); blip(160, .5, 'square', .15); rumble(c.pl, 1, 500); c.cool = 4; }
-  function finish(c) { const m = c.job.m, k = career(c.c); k.jobs = k.jobs || {}; const cash = k.jobs[m.id] ? Math.round(m.pay / 2) : m.pay; k.jobs[m.id] = true; saveCareer(); done(m.id, c); pay(c.c, cash); c.earned += cash; clear(c);
+  function fail(c, why) { const g = c.job.giver; clear(c); const gaveUp = why === 'YOU GAVE UP'; if (!gaveUp) c.again = { g, t: AGAIN }; note(c, 'JOB FAILED: ' + why + (gaveUp ? '' : '\n○ to try again'), gaveUp ? 3.5 : 8); blip(160, .5, 'square', .15); rumble(c.pl, 1, 500); c.cool = 4; }
+  function finish(c) { const m = c.job.m, k = career(c.c); k.jobs = k.jobs || {}; const cash = k.jobs[m.id] ? Math.round(m.pay / 2) : m.pay; k.jobs[m.id] = true; saveCareer(); done(m.id, c); pay(c.c, cash); c.earned += cash;
+    const stars = starsFor(c.job), time = Math.round(c.job.time), was = familyBest(m.id), timed = !skill(m);
+    k.stars = k.stars || {}; k.best = k.best || {};
+    if (stars > (k.stars[m.id] || 0) || (stars === k.stars[m.id] && time < k.best[m.id])) { k.stars[m.id] = stars; k.best[m.id] = time; saveCareer(); }
+    const record = was && (stars > was.stars || (timed && stars === was.stars && time < was.time));
+    const hint = stars === 3 ? '' : timed ? '  (★★★ under ' + clockText(c.job.par) + ', no bumps)' : '  (★★★ with 1 mistake or fewer)';
+    const score = starsText(stars) + (timed ? '  ' + clockText(time) : '') + (record ? '  NEW FAMILY BEST!' : '') + hint;
+    c.again = { g: c.job.giver, t: AGAIN }; clear(c);
     if (m.id === 'sharks') for (const t of [0, .35, .7, 1.3]) shark.bark(t);
     if (m.id === 'falcon') falcon.fly(c);
     if (m.id === 'dogs') { c.remember = REMEMBER; c.v = 0; dogsSpeak(audio()); }
     if (m.jam) { c.jam = JAM; c.jamPay = cash; c.v = 0; playJam(); }
-    note(c, NAME(m.who) + ': "' + m.win + '"  +$' + cash, 4); blip(880, .5); rumble(c.pl, .5, 500); c.cool = 4; }
+    note(c, NAME(m.who) + ': "' + m.win + '"  +$' + cash + '\n' + score + '\n○ to play it again', 8); blip(880, .5); rumble(c.pl, .5, 500); c.cool = 4; }
   function advance(c) { const job = c.job; if (job.guide) { shark.drop(job.guide); job.guide = null; } if (job.waiting) { shark.drop(job.waiting); job.waiting = null; const s = goal(job); if (s.ghost || s.dog) { const who = standee(s.ghost || s.dog, 1.2, c.g); who.position.set(s.seat[0], 2, s.seat[1]); (c.riders = c.riders || []).push(who); blip(1320, .6); } else board(c, s.board); } if (job.prop) { job.prop.removeFromParent(); job.prop = null; } if (++job.step >= job.m.steps.length) return finish(c); begin(c, job); if (!goal(job).part) note(c, goal(job).say.toUpperCase() + '!', 2.5); blip(990, .2); }
 
   return {
     givers, route, accept,
     // a knock: fragile loads only put up with so many
-    knock(c) { const job = c.job; if (!job || !goal(job).knocks || c.knocked > 0) return; c.knocked = 1.5; if (--job.knocks <= 0) fail(c, goal(job).broke || 'BANG! THE FIREWORKS WENT OFF'); else note(c, 'CAREFUL!  ' + job.knocks + ' knocks left', 1.5); },
+    knock(c) { const job = c.job; if (!job || !goal(job).knocks || c.knocked > 0) return; c.knocked = 1.5; job.bumped = true; if (--job.knocks <= 0) fail(c, goal(job).broke || 'BANG! THE FIREWORKS WENT OFF'); else note(c, 'CAREFUL!  ' + job.knocks + ' knocks left', 1.5); },
     busted(c) { if (c.job && goal(c.job).chase) fail(c, 'SUTHERLAND GOT YOU'); },
     box(c) { const job = c.job; if (job && goal(job).boxes) { job.count++; blip(880, .2); if (job.count >= goal(job).boxes) advance(c); } },
     // one driver, one frame. ok: they just pressed the accept button
     tick(c, dt, ok) {
       c.cool = Math.max(0, (c.cool || 0) - dt); c.knocked = Math.max(0, (c.knocked || 0) - dt); c.offer = null;
       const job = c.job;
-      if (!job) { if (c.cool > 0) return; const g = givers.find(g => Math.hypot(c.x - g.x, c.z - g.z) < 6); if (!g) return; const left = g.m.last ? before() : 0; c.offer = left ? { ...g.m, ask: 'Not yet! ' + left + ' more family ' + (left > 1 ? 'jobs' : 'job') + ' to do first, then come and see me.' } : g.m; if (ok && !left) { if (c.foot) note(c, 'Hop back in your ride to take a job', 2); else accept(c, g); } return; }
+      if (!job) {
+        // another go: straight back to the start of the job just played. Not while its ending is still on.
+        const a = c.again; if (a && !(c.jam > 0) && !(c.remember > 0)) { a.t -= dt; const other = givers.find(o => o !== a.g && Math.hypot(c.x - o.x, c.z - o.z) < 6);
+          if (a.t <= 0) c.again = null; else if (ok && !other && !c.foot && a.t < AGAIN - 1.5 && Math.abs(c.v) < 4) { c.x = a.g.x; c.z = a.g.z; c.v = 0; accept(c, a.g); return; } }
+        if (c.cool > 0) return; const g = givers.find(g => Math.hypot(c.x - g.x, c.z - g.z) < 6); if (!g) return; const left = g.m.last ? before() : 0; c.offer = left ? { ...g.m, ask: 'Not yet! ' + left + ' more family ' + (left > 1 ? 'jobs' : 'job') + ' to do first, then come and see me.' } : g.m; if (ok && !left) { if (c.foot) note(c, 'Hop back in your ride to take a job', 2); else accept(c, g); } return; }
+      job.time += dt;
       if (c.duel || c.dance) return;
       job.quit = Math.max(0, job.quit - dt);
       const lever = goal(job).slots && Math.abs(c.v) < 2 && Math.hypot(c.x - P[job.go].x, c.z - P[job.go].z) < 9;
@@ -179,12 +200,13 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
       if (s.knocks) extra = '♥'.repeat(job.knocks);
       if (s.seek) extra = 'Found ' + (s.seek.length - job.hiding.length) + ' of ' + s.seek.length + (c.foot ? '' : ' · stop, then L1 (E) to get out');
       if (job.rival) { const mine = route(c, P[job.go]).length; let his = 0; for (let i = job.rival.at; i < job.rival.path.length - 1; i++) his += Math.hypot(job.rival.path[i + 1].x - job.rival.path[i].x, job.rival.path[i + 1].z - job.rival.path[i].z); extra = mine < his ? 'You are ahead' : 'Ryan is ' + Math.round(mine - his) + ' m ahead'; }
-      return `<div><b>${NAME(job.m.who)}: ${job.m.title}</b></div><div>○ ${s.say}${job.go ? ` <small>(${P[job.go].name})</small>` : ''}</div>${extra ? `<div>${extra}</div>` : ''}<div><small>Stop and press ○ twice to give up</small></div>`; },
+      const score = skill(job.m) ? '' : `<div><small>${clockText(job.time)} · ★★★ under ${clockText(job.par)}</small></div>`;
+      return `<div><b>${NAME(job.m.who)}: ${job.m.title}</b></div>${score}<div>○ ${s.say}${job.go ? ` <small>(${P[job.go].name})</small>` : ''}</div>${extra ? `<div>${extra}</div>` : ''}<div><small>Stop and press ○ twice to give up</small></div>`; },
     // where the arrow points
     point(c) { const hide = c.foot && c.job.hiding && c.job.hiding[0]; if (hide) return { x: hide.x, z: hide.z, name: 'Somebody is hiding' };
       const to = goalPlace(c.job); if (to) return to; let best = null; for (const b of BOXES) if (b.back <= 0) { const d = Math.hypot(b.x - c.x, b.z - c.z); if (!best || d < best.d) best = { d, x: b.x, z: b.z, name: 'Next box' }; } return best || { x: c.x, z: c.z, name: 'Boxes' }; },
     clear,
-    danceOver(c, won) { c.dance = null; endDance(); if (won) advance(c); else fail(c, 'KAYLEE OUT-DANCED YOU. Try again!'); },
-    duelOver(c, won) { c.duel = null; if (won) advance(c); else fail(c, 'THE FORCE WAS NOT WITH YOU'); },
+    danceOver(c, won) { if (c.job && c.dance) c.job.slips = c.dance.n - c.dance.hits; c.dance = null; endDance(); if (won) advance(c); else fail(c, 'KAYLEE OUT-DANCED YOU. Try again!'); },
+    duelOver(c, won) { if (c.job && c.duel) c.job.slips = LIVES - c.duel.lives; c.duel = null; if (won) advance(c); else fail(c, 'THE FORCE WAS NOT WITH YOU'); },
   };
 }
