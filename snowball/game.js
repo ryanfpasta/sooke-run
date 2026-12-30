@@ -163,12 +163,23 @@ function preview(p) { // the dotted line and the ring where your throw will land
 }
 
 // ---------------- screens ----------------
+// how to get a PlayStation controller talking to this computer; shrinks to one line once the browser sees one
+function padHelp(full) { const n = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean).length;
+  if (n && !full) return `<div class="pads ok">✔ ${n} controller${n > 1 ? 's' : ''} connected · press <b>✕</b> to join</div>`;
+  return `<div class="pads"><b>🎮 How to connect your PlayStation controller</b>
+    <ol><li><b>Easiest:</b> plug it into the computer with its USB cable, then skip to step 3.</li>
+    <li><b>Wireless:</b> with the controller off, hold <b>PS</b> + <b>Create</b> (PS5) or <b>PS</b> + <b>Share</b> (PS4) until its light flashes. On the computer open Bluetooth settings (Windows: <i>Settings › Bluetooth &amp; devices › Add device</i>; Mac: <i>System Settings › Bluetooth</i>) and pick <i>DualSense</i> or <i>Wireless Controller</i>.</li>
+    <li>Come back here and press <b>✕</b> on the controller. Do the same for each player, up to four.</li></ol>
+    <small><b>Also use it on a PS5 or PS4?</b> Wireless pairing here can take it off your console. To get it back, plug it into the console with the USB cable and press <b>PS</b>. A newer updated PS5 controller can remember both: pair this computer with <b>PS</b> + a spare face button (✕ ○ □ △) held until it flashes, instead of PS + Create.</small><br>
+    <small>Nothing happens? Click this page once, press ✕ again, or reload. Chrome and Edge work best.</small></div>`; }
+for (const ev of ['gamepadconnected', 'gamepaddisconnected']) addEventListener(ev, () => { if (R.state === 'lobby' || R.state === 'paused') drawScreen(); });
 function drawScreen() {
   const s = $('#screen'); s.style.display = R.state === 'play' ? 'none' : 'flex';
   const sound = soundOn() ? '' : '<div id="sound">For sound, click the screen or press a key once.</div>';
-  if (R.state === 'paused') s.innerHTML = '<h1>Paused</h1><div class="help"><b>OPTIONS</b> to carry on · <b>○</b> to go back to the start</div>' + sound;
+  if (R.state === 'paused') s.innerHTML = '<h1>Paused</h1><div class="help"><b>OPTIONS</b> to carry on · <b>○</b> to go back to the start<br>Another player wants in? Press <b>○</b>, then have them connect and press <b>✕</b></div>' + padHelp(true) + sound;
   else if (R.state === 'over') { s.style.background = '#0b143066'; s.innerHTML = `<h1 style="margin-top:34vh">${R.score[0]} - ${R.score[1]}</h1><div class="help" style="background:#0e1834e6;border-radius:12px;padding:8px 18px;color:#fff">${R.people.filter(p => p.human).map(p => `P${p.human.n + 1} ${NAME(p.c)}: ${p.hits} hits`).join(' · ')}<br><b>✕</b> rematch · <b>○</b> change players</div>`; return; }
   else if (R.state === 'lobby') s.innerHTML = `<h1>Snowball Fight<small>Couch Edition</small></h1>
+    ${padHelp()}
     <div class="slots">${[0, 1, 2, 3].map(n => { const p = PLAYERS.find(p => p.n === n); return p ? `<div class="slot t${p.team}"><b>P${n + 1}${p.pad < 0 ? ' (keys)' : ''}</b><img src="${ART + p.c}.webp" alt=""><b>◀ ${NAME(p.c)} ▶</b><span class="${p.team ? 'red' : 'blue'}">${p.team ? 'RED' : 'BLUE'} TEAM</span></div>` : `<div class="slot"><b>P${n + 1}</b><span class="help">Press <b>✕</b><br>to join</span><span></span></div>`; }).join('')}</div>
     <div class="help">Left / right: pick who you are · Up / down: change team · <b>△</b> computer players: <b>${LEVELS[R.level].name}</b> · <b>OPTIONS</b> start<br>
     In the fight: <b>left stick</b> move · <b>right stick</b> aim · hold <b>R2</b> for power, let go to throw · <b>L2</b> duck<br>
