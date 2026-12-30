@@ -9,7 +9,7 @@ export const PARTY = 5, TREATS = 20;
 const NAME = c => c[0].toUpperCase() + c.slice(1);
 const CHEERS = ['danni', 'dylan', 'imogen', 'jamie', 'leanne', 'ross', 'stef', 'tawni'];
 
-export function makeFun({ scene, P, EDGES, HALF, height, inWater, cars, note, blip, audio, shark, falcon }) {
+export function makeFun({ scene, P, EDGES, HALF, height, inWater, cars, note, blip, audio, shark, falcon, hold }) {
   // ---------------- back on the road ----------------
   function unstick(c) {
     if (c.unstuck > 0 || c.shop || c.duel || c.remember > 0 || c.jam > 0) return;
@@ -71,7 +71,7 @@ export function makeFun({ scene, P, EDGES, HALF, height, inWater, cars, note, bl
   function partyTick(dt) {
     const fire = P.boneyard;
     if (show > 0) { show -= dt; if (Math.random() < dt * 2.5) boom(fire.x, fire.z); return; }
-    const all = cars(); if (!due || vs || !all.length || !all.every(c => Math.hypot(c.x - fire.x, c.z - fire.z) < 18)) return;
+    const all = cars(); if (!due || vs || hold() || !all.length || !all.every(c => Math.hypot(c.x - fire.x, c.z - fire.z) < 18)) return;
     due = false; show = 14; shared().meter = 0; saveCareer(); boom(fire.x, fire.z, 8); falcon.fly(all[0]);
     for (const t of [0, .4, .8, 1.4, 2.2]) shark.bark(t);
     for (const c of all) { pay(c.c, 500); c.earned += 500; note(c, "THE GANG'S ALL HERE!  +$500", 8); rumble(c.pl, .8, 900); } }
@@ -107,7 +107,7 @@ export function makeFun({ scene, P, EDGES, HALF, height, inWater, cars, note, bl
 
   let clock = 0;
   return {
-    unstick, honk, cheer, race, tag,
+    unstick, honk, cheer, race, tag, boom, sparks: sparkTick,
     get versus() { return vs; }, get due() { return due; }, spots,
     tick(dt) { clock += dt;
       for (const c of cars()) { c.unstuck = Math.max(0, (c.unstuck || 0) - dt); c.honked = Math.max(0, (c.honked || 0) - dt); sniff(c); }

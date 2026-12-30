@@ -47,6 +47,8 @@ export const career = c => DB[c] || (DB[c] = { cash: 0, wins: 0, races: 0, up: {
 export const level = (c, id) => career(c).up[id] || 0;
 // things the whole family shares: golden treats found and the party meter
 export const shared = () => DB._fun || (DB._fun = { meter: 0, treats: [] });
+// how many different family jobs have been done, by anybody
+export const jobsDone = ids => ids.filter(id => Object.values(DB).some(k => k && k.jobs && k.jobs[id])).length;
 export const saveCareer = () => { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {} };
 function buyMod(c, m) { const k = career(c), mods = k.mods || (k.mods = {}); if (m.id !== 'paint' && mods[m.id] !== undefined) { mods[m.id] = !mods[m.id]; saveCareer(); return true; } // yours already: on or off
   if (k.cash < m.price) return false; k.cash -= m.price; if (m.id === 'paint') mods.paint = ((mods.paint || 0) + 1) % PAINTS.length; else mods[m.id] = true; saveCareer(); return true; }

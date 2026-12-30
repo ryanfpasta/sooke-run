@@ -9,6 +9,8 @@ import { engineSound, engineOff } from './engine.js';
 import { makeShark } from './shark.js';
 import { makeFalcon } from './falcon.js';
 import { makeFun } from './fun.js';
+import { makeEggs, eggSpots } from './eggs.js';
+import { makeFinale } from './finale.js';
 import { jeffPlace } from './jeff.js';
 import { memorialHtml } from './memorial.js';
 import { newDuel, duelTick, duelHtml } from './duel.js';
@@ -125,15 +127,18 @@ for (const id in P) { const p = P[id], l = id === 'whiffin' ? { ...at([1270, 764
   p.ring = add(new THREE.TorusGeometry(3.4, .3, 8, 32), basic('#ffd54a'), p.x, height(p.x, p.z) + .4, p.z, scene); p.ring.rotation.x = Math.PI / 2;
 }
 
+// room for the hidden things
+const HIDE = eggSpots({ at, EDGES, roadDist, inWater });
+
 // ---------------- the country: forest, towns, hills, slash ----------------
 { const TOWNS = [[P.village, 110], [P.megamart, 130], [P.barn, 110], [P.victoria, 170], [P.duncan, 110], [P.millbay, 60]];
   const town = (x, z) => TOWNS.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r), places = Object.values(P);
-  const taken = (x, z) => inWater(x, z) || Math.hypot(x - P.cowichan.x, z - P.cowichan.z) < 48 || places.some(p => Math.hypot(x - p.x, z - p.z) < 16 || Math.hypot(x - p.lot.x, z - p.lot.z) < 18);
+  const taken = (x, z) => inWater(x, z) || Math.hypot(x - HIDE.driveIn.x, z - HIDE.driveIn.z) < 40 || Math.hypot(x - HIDE.leanne.x, z - HIDE.leanne.z) < 8 || Math.hypot(x - P.cowichan.x, z - P.cowichan.z) < 48 || places.some(p => Math.hypot(x - p.x, z - p.z) < 16 || Math.hypot(x - p.lot.x, z - p.lot.z) < 18);
   const spot = (near, far) => { const e = pick(EDGES), p = pick(e.pts), a = rnd(0, 7), d = rnd(near, far); return [p.x + Math.cos(a) * d, p.z + Math.sin(a) * d]; };
   const trees = [], stumps = [], homes = [], hills = [], B = P.boneyard;
   for (let n = 0; n < 60000 && trees.length < 9000; n++) { const [x, z] = spot(9, 110); if (roadDist(x, z) < 9 || taken(x, z) || (town(x, z) && Math.random() < .93)) continue; if (Math.hypot(x - B.x, z - B.z) < 130) { if (stumps.length < 700) stumps.push([x, z]); } else trees.push([x, z]); }
   for (let n = 0; n < 6000 && homes.length < 420; n++) { const [p, r] = pick(TOWNS), a = rnd(0, 7), d = rnd(10, r), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (roadDist(x, z) < 13 || taken(x, z) || homes.some(h => Math.hypot(h[0] - x, h[1] - z) < 11)) continue; homes.push([x, z]); }
-  for (let n = 0; n < 3000 && hills.length < 130; n++) { const [x, z] = spot(90, 170); if (roadDist(x, z) < 75 || inWater(x, z) || inWater(x + 50, z) || inWater(x - 50, z) || inWater(x, z + 50) || inWater(x, z - 50) || town(x, z)) continue; hills.push([x, z]); }
+  for (let n = 0; n < 3000 && hills.length < 130; n++) { const [x, z] = spot(90, 170); if (roadDist(x, z) < 75 || inWater(x, z) || inWater(x + 50, z) || inWater(x - 50, z) || inWater(x, z + 50) || inWater(x, z - 50) || town(x, z) || Object.values(HIDE).some(h => Math.hypot(h.x - x, h.z - z) < 95)) continue; hills.push([x, z]); }
   const scatter = (geo, mat, list, y, lo, hi, tint) => { const m = new THREE.InstancedMesh(geo, mat, list.length), o = new THREE.Object3D(); list.forEach(([x, z], n) => { const k = rnd(lo, hi); o.position.set(x, y * k + height(x, z), z); o.rotation.y = rnd(0, 6.3); o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(n, o.matrix); if (tint) m.setColorAt(n, new THREE.Color(pick(tint))); }); m.frustumCulled = false; scene.add(m); };
   { // firs: a bare trunk under three ragged skirts, dark against the sky
     const sizes = trees.map(() => rnd(.6, 1.35)), o = new THREE.Object3D(), tints = ['#ffffff', '#d8c8e8', '#e8e0c8', '#b8c8c0'].map(c => new THREE.Color(c)), shade = trees.map(() => pick(tints));
@@ -185,7 +190,12 @@ const PLAYERS = [], COPS = [];
 const SHARK = makeShark({ scene, RINGS, height, HALF, audio: () => AC, cars: () => cars(), note: (...a) => note(...a) });
 const FALCON = makeFalcon({ scene, height, audio: () => AC, cars: () => cars(), note: (...a) => note(...a) });
 const JOBS = makeMissions({ audio: () => AC, falcon: FALCON, duel: (me, foe) => newDuel(me, foe, () => AC), shark: SHARK, scene, EDGES, P, HALF, height, seat, roadDist, note: (...a) => note(...a), blip, COPS, goHome: k => goHome(k), RINGS, BOXES, done: () => FUN.cheer() });
-const FUN = makeFun({ scene, P, EDGES, HALF, height, inWater, cars: () => cars(), note: (...a) => note(...a), blip, audio: () => AC, shark: SHARK, falcon: FALCON });
+const FUN = makeFun({ scene, P, EDGES, HALF, height, inWater, cars: () => cars(), note: (...a) => note(...a), blip, audio: () => AC, shark: SHARK, falcon: FALCON, hold: () => FINALE.ready });
+const EGG = makeEggs({ scene, P, height, spots: HIDE, inWater, cars: () => cars(), note: (...a) => note(...a), blip, audio: () => AC, shark: SHARK, boom: FUN.boom, refit: c => refit(c), sign, fire });
+const FINALE = makeFinale({ scene, EDGES, P, height, seat, cars: () => cars(), note: (...a) => note(...a), blip, shark: SHARK, falcon: FALCON, boom: FUN.boom, night: d => paint(d),
+  start: () => { R.state = 'finale'; EGG.pause(); stage(false); }, done: () => { R.state = 'drive'; paint(dark); stage(true); } });
+// clear the stage for the finale: no HUD, no drivers, no patrol cars, nobody standing about with a job
+function stage(on) { $('#panes').hidden = !on; for (const c of cars()) c.g.visible = on; for (const k of COPS) k.m.visible = on; for (const g of JOBS.givers) g.ring.visible = g.bang.visible = g.bang.parent.visible = on; if (!on) SHAUNA.m.visible = false; }
 const R = { state: 'lobby', time: 0 };
 const FOOT = makeOnFoot({ scene, P, EDGES, TRAFFIC, COPS, seat, collide: (c, ox, oz) => collide(c, ox, oz), note: (...a) => note(...a), blip, goHome: k => goHome(k), cars: () => cars() });
 function join(pad) { if (PLAYERS.length >= 4 || PLAYERS.some(p => p.pad === pad)) return; let n = 0; while (PLAYERS.some(p => p.n === n)) n++;
@@ -200,7 +210,7 @@ function start() { if (!PLAYERS.length) return; const p = P.boneyard;
   for (const [n, e] of [1, 2, 3, 5, 5].entries()) { const m = ride(RIDES[1], '#e8e8ee'), lights = [-.35, .35].map((x, k) => add(new THREE.BoxGeometry(.55, .22, .35), basic(k ? '#2060ff' : '#ff2020'), x, 1.95, -.2, m)), at0 = Math.floor(EDGES[e].pts.length * (n === 4 ? .75 : .35)), p0 = EDGES[e].pts[at0];
     sign(m, 'RCMP', '#10182c', '#ffffff', 1.3, 0, .8, -1.77).rotation.y = Math.PI; const tag = new THREE.Group(); tag.visible = false; m.add(tag); for (const turn of [0, Math.PI]) { const face = sign(tag, 'CST. SUTHERLAND', '#ffd54a', '#10182c', 3.6, 0, 3.1, 0); face.rotation.y = turn; face.material.side = THREE.FrontSide; } scene.add(m); COPS.push({ tag, m, lights, e, k: at0, stun: 0, dir: 1, x: p0.x, z: p0.z, head: 0, v: 0, target: null, rest: 8 + n, t: 0 }); }
   R.state = 'drive'; R.time = 0; drawScreen(); layout(); }
-function quit() { FUN.reset(); SHARK.reset(); FALCON.reset(); for (const c of cars()) engineOff(c); FOOT.reset(); stopJam(); DINNER.car = null; DINNER.wait = 0; leave(); SHAUNA.wait = 30; for (const pl of PLAYERS) if (pl.car) { JOBS.clear(pl.car); scene.remove(pl.car.g); pl.car = null; } for (const k of COPS) scene.remove(k.m); COPS.length = 0; for (const q of [...SHOTS, ...DROPS, ...BLASTS]) scene.remove(q.m); SHOTS = []; DROPS = []; BLASTS = []; R.state = 'lobby'; $('#big').hidden = true; drawScreen(); layout(); }
+function quit() { FINALE.reset(); $('#panes').hidden = false; EGG.reset(); FUN.reset(); SHARK.reset(); FALCON.reset(); for (const c of cars()) engineOff(c); FOOT.reset(); stopJam(); DINNER.car = null; DINNER.wait = 0; leave(); SHAUNA.wait = 30; for (const pl of PLAYERS) if (pl.car) { JOBS.clear(pl.car); scene.remove(pl.car.g); pl.car = null; } for (const k of COPS) scene.remove(k.m); COPS.length = 0; for (const q of [...SHOTS, ...DROPS, ...BLASTS]) scene.remove(q.m); SHOTS = []; DROPS = []; BLASTS = []; R.state = 'lobby'; $('#big').hidden = true; drawScreen(); layout(); }
 const cars = () => PLAYERS.map(p => p.car).filter(Boolean);
 function note(c, s, t = 2) { c.note = s; c.noteT = t; }
 
@@ -268,7 +278,7 @@ function weaponTick(dt) {
 
 // where this driver still has to go: the things not yet picked up, or the bonfire once they have them all
 const targets = c => { if (c.job) return c.job.go ? [c.job.go] : []; const left = c.list.filter(l => !l.got); return left.length ? left.flatMap(l => l.it.at) : ['boneyard']; };
-const nearestTarget = c => (FUN.target(c) ? [FUN.target(c)] : c.job ? [JOBS.point(c)] : targets(c).map(id => P[id])).map(p => ({ x: p.x, z: p.z, name: p.name, d: Math.hypot(p.x - c.x, p.z - c.z) })).sort((a, b) => a.d - b.d)[0];
+const nearestTarget = c => (FINALE.ready && !c.job && !FUN.versus ? [{ ...P.boneyard, name: 'GRAND FINALE! Boneyard' }] : FUN.target(c) ? [FUN.target(c)] : c.job ? [JOBS.point(c)] : targets(c).map(id => P[id])).map(p => ({ x: p.x, z: p.z, name: p.name, d: Math.hypot(p.x - c.x, p.z - c.z) })).sort((a, b) => a.d - b.d)[0];
 function errands(c, dt) {
   if (c.job) return;
   c.t += dt;
@@ -302,10 +312,11 @@ function copTick(dt) {
 const DAY = 150, NIGHT = 75, isNight = () => R.time % (DAY + NIGHT) >= DAY;
 const DUSK = new THREE.Color('#9a5a74'), DARK = new THREE.Color('#1c2440'), WHITE = new THREE.Color('#ffffff'), NIGHTSKY = new THREE.Color('#3a4478'); let dark = 0, wasNight = false;
 const towTruck = ride(RIDES[0], '#f0f0f0'); { for (const turn of [0, Math.PI]) { const face = sign(towTruck, 'SUTHERLAND TOWING', '#ffd54a', '#10182c', 4.4, 0, 3.2, 0); face.rotation.y = turn; face.material.side = THREE.FrontSide; } box(towTruck, .25, .25, 2.6, lam('#e0a020'), 0, 1.9, -2.4).rotation.x = -.5; } towTruck.visible = false; scene.add(towTruck);
+function paint(d) { scene.background.copy(DUSK).lerp(DARK, d); scene.fog.color.copy(scene.background); sky.intensity = 1.9 - d * 1.0; sun.intensity = 2.1 - d * 1.8; DOME.material.color.copy(WHITE).lerp(NIGHTSKY, d); }
 function nightTick(dt) {
   const night = isNight();
   if (night !== wasNight) { wasNight = night; for (const c of cars()) note(c, night ? (c.c === 'joe' ? "NIGHT! Don't leave it parked at Whiffin Spit" : 'NIGHT FALLS ON SOOKE') : 'MORNING', 3); }
-  dark = clamp(dark + (night ? dt : -dt) / 4, 0, 1); scene.background.copy(DUSK).lerp(DARK, dark); scene.fog.color.copy(scene.background); sky.intensity = 1.9 - dark * 1.0; sun.intensity = 2.1 - dark * 1.8; DOME.material.color.copy(WHITE).lerp(NIGHTSKY, dark);
+  dark = clamp(dark + (night ? dt : -dt) / 4, 0, 1); paint(dark);
   let coming = null;
   for (const c of cars()) {
     const parked = night && c.c === 'joe' && !c.foot && !c.job && Math.abs(c.v) < 1 && Math.hypot(c.x - P.whiffin.x, c.z - P.whiffin.z) < 40;
@@ -425,6 +436,7 @@ function drawScreen() { const s = $('#screen'); s.style.display = R.state === 'l
     Stop at <b>Banner's</b> and press <b>○</b> to upgrade your ride · engine sound starts once you click the page or press a key<br>
     D-pad <b>up</b> (keyboard H) horn · D-pad <b>down</b> (R) back on the road if you're stuck · on the <b>△</b> map: <b>□</b> starts a race, <b>✕</b> shark tag<br>
     Find the <b>golden dog treats</b> to unlock horns · finish <b>5</b> jobs, deliveries or games and there's a party at the Boneyard<br>
+    Do <b>every family job</b> to set off the <b>grand finale</b> · five <b>easter eggs</b> are hidden out there<br>
     Money, upgrades and finished jobs <b>save by themselves</b> on this device<br>
     <b>Missions:</b> family members with blue rings have jobs for you · pull in and press <b>○</b><br>
     No controller? <b>Space</b> joins: WASD or arrows, Space weapon, Enter starts, T map.<br><small>Roads traced from © OpenStreetMap contributors · Music: "Sock Hop" by Kevin MacLeod (incompetech.com), CC BY 4.0</small></div><a href="./">← Back to the races</a>`; }
@@ -452,18 +464,21 @@ function step(dt) {
   for (const pl of PLAYERS) { const i = read(pl.pad); if (!i) continue; input.set(pl, i); const was = pl.was || pl.prev; const tap = k => i[k] && !was[k]; pl.was = i;
     if (R.state === 'drive' && pl.car && !pl.car.shop && !pl.car.duel) { if (tap('horn')) FUN.honk(pl.car); if (tap('stuck')) FUN.unstick(pl.car); }
     if (R.state === 'lobby') { if (tap('l') || tap('r')) { let n = CAST.indexOf(pl.c); do n = (n + (tap('r') ? 1 : -1) + CAST.length) % CAST.length; while (PLAYERS.some(p => p !== pl && p.c === CAST[n])); pl.c = CAST[n]; blip(500, .05); drawScreen(); } if (tap('u') || tap('d')) { pl.ride = (pl.ride + (tap('u') ? 1 : RIDES.length - 1)) % RIDES.length; drawScreen(); } if (tap('b')) { location.href = './'; } else if (tap('start')) start(); }
-    else if (R.state === 'drive') { if (tap('start')) { R.state = 'paused'; drawScreen(); } else if (tap('y')) { R.state = 'map'; $('#big').hidden = false; } else if (pl.car && pl.car.remember > 0) { if (tap('b') && pl.car.remember < 12) pl.car.remember = 0; } else if (pl.car && pl.car.duel) pl.car.press = tap('l') ? 'l' : tap('r') ? 'r' : tap('u') ? 'u' : pl.car.press; else if (pl.car && pl.car.shop) shopTap(pl.car, tap); else if (tap('b') && pl.car && atBanners(pl.car)) { pl.car.shop = { pick: 0 }; pl.car.v = 0; blip(660, .1); } else if (tap('b') && pl.car) pl.car.ok = true; else if (pl.car && tap(pl.pad < 0 ? 'next' : 'prev')) FOOT[pl.car.foot ? 'getIn' : 'getOut'](pl.car); }
-    else if (R.state === 'map') { if (pl.car && (tap('sq') || tap('a'))) { R.state = 'drive'; $('#big').hidden = true; FUN[tap('sq') ? 'race' : 'tag'](pl.car); } else if (tap('y') || tap('b') || tap('start')) { R.state = 'drive'; $('#big').hidden = true; } }
+    else if (R.state === 'drive') { if (tap('start')) { R.state = 'paused'; drawScreen(); } else if (tap('y')) { R.state = 'map'; $('#big').hidden = false; } else if (pl.car && pl.car.remember > 0) { if (tap('b') && pl.car.remember < 12) pl.car.remember = 0; } else if (pl.car && pl.car.duel) pl.car.press = tap('l') ? 'l' : tap('r') ? 'r' : tap('u') ? 'u' : pl.car.press; else if (pl.car && pl.car.shop) shopTap(pl.car, tap); else if (tap('b') && pl.car && FINALE.seen && !pl.car.job && Math.hypot(pl.car.x - P.boneyard.x, pl.car.z - P.boneyard.z) < 7) FINALE.begin(); else if (tap('b') && pl.car && atBanners(pl.car)) { pl.car.shop = { pick: 0 }; pl.car.v = 0; blip(660, .1); } else if (tap('b') && pl.car) pl.car.ok = true; else if (pl.car && tap(pl.pad < 0 ? 'next' : 'prev')) FOOT[pl.car.foot ? 'getIn' : 'getOut'](pl.car); }
+    else if (R.state === 'finale') { if (FINALE.t > 3 && (tap('b') || tap('start'))) FINALE.end(); }
+    else if (R.state === 'map') { for (const k of ['u', 'd', 'l', 'r']) if (tap(k) && pl.car && EGG.code(k, pl.car)) { R.state = 'drive'; $('#big').hidden = true; }
+      if (pl.car && (tap('sq') || tap('a'))) { R.state = 'drive'; $('#big').hidden = true; FUN[tap('sq') ? 'race' : 'tag'](pl.car); } else if (tap('y') || tap('b') || tap('start')) { R.state = 'drive'; $('#big').hidden = true; } }
     else if (R.state === 'paused') { if (tap('start')) { R.state = 'drive'; drawScreen(); } else if (tap('b')) quit(); } }
   if (R.state === 'drive') { R.time += dt;
     for (const c of cars()) { let i = input.get(c.pl) || { steer: 0, gas: 0, brake: 0 }; if (c.shop) { i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); } if (c.remember > 0) { c.remember -= dt; i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); c.shield = Math.max(c.shield, .2); } if (c.duel) { i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); c.shield = Math.max(c.shield, .2); const won = duelTick(c.duel, dt, c.press, () => AC); c.press = null; if (won != null) JOBS.duelOver(c, won); } c.gas = i.gas; if (i.fire) shoot(c); drive(c, dt, i.steer, i.gas, i.brake); FOOT.tick(c, dt); if (FUN.versus) c.offer = null; else { errands(c, dt); JOBS.tick(c, dt, c.ok); } c.ok = false; c.noteT -= dt; }
     const all = cars(); for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) { const p = all[a], q = all[b], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > .001) { const push = (2.4 - d) / 2; p.x -= dx / d * push; p.z -= dz / d * push; q.x += dx / d * push; q.z += dz / d * push; } }
     weaponTick(dt); trafficTick(dt); copTick(dt); for (const c of all) { seat(c.g, c.x, c.z, c.head); c.body.rotation.y = c.stun > 0 ? c.stun * 11 : 0; c.bubble.visible = c.shield > 0; }
-    for (const b of BOXES) b.back -= dt; nightTick(dt); exTick(dt); dinnerTick(dt); FUN.tick(dt); }
+    for (const b of BOXES) b.back -= dt; nightTick(dt); exTick(dt); dinnerTick(dt); FUN.tick(dt); EGG.tick(dt); FINALE.check(); }
   if (R.state === 'drive') { SHARK.tick(dt); FALCON.tick(dt); }
+  if (R.state === 'finale') { R.time += dt; FINALE.tick(dt); FALCON.tick(dt); FUN.sparks(dt); }
   for (const c of cars()) engineSound(AC, c, R.state === 'drive' && !c.foot && !c.shop && !c.duel && !(c.remember > 0) && !(c.jam > 0));
   for (const g of JOBS.givers) { g.bang.rotation.y = clock * 3; g.bang.position.y = 4.4 + Math.sin(clock * 3) * .3; }
-  for (const b of BOXES) { b.m.visible = b.back <= 0; b.m.rotation.y = clock * 2; }
+  for (const b of BOXES) { b.m.visible = b.back <= 0 && R.state !== 'finale'; b.m.rotation.y = clock * 2; }
   const J = P.jordan;
   for (const w of WAVES) { const t = (w.ph + clock * .09) % 1, k = Math.sin(t * Math.PI); w.m.position.set(w.x, -.5 + k * 1.1, J.shore + 44 - t * 42); w.m.scale.set(k, 1, k); }
   for (const s of SURFERS) { s.holder.position.z = s.z + Math.sin(clock * .7 + s.ph) * 9; s.holder.position.y = .5 + Math.sin(clock * 2.2 + s.ph) * .45; }
@@ -472,6 +487,7 @@ function step(dt) {
 }
 function draw(dt) {
   renderer.setScissorTest(true); const hs = cars();
+  if (R.state === 'finale') { view(FINALE.cam, [0, 0, innerWidth, innerHeight]); return; }
   if (!hs.length) { const p = P.boneyard.lot; title.position.set(p.x + Math.sin(clock * .1) * 34, 14, p.z + Math.cos(clock * .1) * 34); title.lookAt(p.x, 2, p.z); for (const id in P) P[id].ring.visible = false; view(title, [0, 0, innerWidth, innerHeight]); return; }
   const panes = document.querySelectorAll('.pane');
   hs.forEach((c, i) => { c.camHead += wrapA(c.head - c.camHead) * Math.min(1, dt * 5); const back = c.foot ? 5 : 7.5, bx = c.x - Math.sin(c.camHead) * back, bz = c.z - Math.cos(c.camHead) * back, ax = c.x + Math.sin(c.camHead) * 6, az = c.z + Math.cos(c.camHead) * 6; c.cam.position.set(bx, Math.max(height(bx, bz) + 2.2, height(c.x, c.z) + (c.foot ? 2.9 : 3.9)), bz); c.cam.lookAt(ax, height(ax, az) + 1.1, az);
@@ -480,7 +496,7 @@ function draw(dt) {
     const el = panes[i]; if (!el) return; const t = nearestTarget(c), q = sel => el.querySelector(sel);
     q('.who').textContent = `P${c.pl.n + 1} ${NAME(c.c)} · $${career(c.c).cash}${c.stars ? '  ' + '★'.repeat(c.stars) : ''}`;
     const o = q('.offer'); o.style.display = c.offer && R.state === 'drive' ? 'block' : 'none'; if (c.offer) o.innerHTML = `${NAME(c.offer.who)}: "${c.offer.ask}"<small>${c.offer.title} · $${(career(c.c).jobs || {})[c.offer.id] ? Math.round(c.offer.pay / 2) : c.offer.pay} · press ○ to take the job${c.pl.pad < 0 ? ' (Backspace)' : ''}</small>`;
-    q('.list').innerHTML = FUN.list(c) || (c.job ? JOBS.list(c) : c.list.map(l => `<div class="${l.got ? 'got' : ''}">${l.got ? '✔' : '○'} ${itemName(l.it, c)} <small>(${l.it.at.map(id => P[id].name).join(' or ')})</small></div>`).join('')) + `<div><small>${FUN.meter()}</small></div>`;
+    q('.list').innerHTML = FUN.list(c) || (c.job ? JOBS.list(c) : c.list.map(l => `<div class="${l.got ? 'got' : ''}">${l.got ? '✔' : '○'} ${itemName(l.it, c)} <small>(${l.it.at.map(id => P[id].name).join(' or ')})</small></div>`).join('')) + `<div><small>${FUN.meter()}  ${EGG.meter()}<br>${FINALE.meter()}</small></div>`;
     q('.way span').textContent = t.name + '  ' + Math.round(t.d) + ' m'; q('.way i').style.transform = `rotate(${-wrapA(Math.atan2(t.x - c.x, t.z - c.z) - c.camHead)}rad)`;
     q('.note').textContent = c.noteT > 0 ? c.note : ''; q('.spd').textContent = c.foot ? 'On foot' : Math.round(Math.abs(c.v) * 3.6) + ' km/h'; q('.arm').textContent = WEAPONS[c.c].name + (c.reload > 0 ? '  ' + Math.ceil(c.reload) : '  READY'); q('.arm').style.color = c.reload > 0 ? '#aaa' : '#8fe07a';
     if (c.foot) { const n = FOOT.near(c), key = c.pl.pad < 0 ? 'E' : 'L1'; q('.arm').textContent = n ? key + (n.p ? ': get back in' : ': borrow this car') : 'Walk up to a car'; } q('.splat').style.opacity = Math.min(1, c.blind);
@@ -495,4 +511,4 @@ function draw(dt) {
 }
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); draw(dt); requestAnimationFrame(frame); }
 drawScreen(); layout(); requestAnimationFrame(frame);
-if (/debug/.test(location.search)) window.DBG = { FUN, SHARK, FALCON, FOOT, DINNER, SHAUNA, JOBS, R, PLAYERS, COPS, TRAFFIC, height, P, EDGES, SOLID, BOXES, inWater, roadDist, shoot, step, draw, cars };
+if (/debug/.test(location.search)) window.DBG = { EGG, FINALE, refit, FUN, SHARK, FALCON, FOOT, DINNER, SHAUNA, JOBS, R, PLAYERS, COPS, TRAFFIC, height, P, EDGES, SOLID, BOXES, inWater, roadDist, shoot, step, draw, cars };
