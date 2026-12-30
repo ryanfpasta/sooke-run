@@ -1,4 +1,4 @@
-// Family missions for Boneyard Town. Someone stands by the road with a blue ring: pull in, press ○, and
+// Family missions for Boneyard Adventures. Someone stands by the road with a blue ring: pull in, press ○, and
 // their job replaces your shopping list until it is done, failed or given up.
 import * as THREE from 'three';
 import { lam, add, standee } from './tracks.js';

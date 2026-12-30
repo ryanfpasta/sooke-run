@@ -1,4 +1,4 @@
-// Boneyard Town: an open map. Everyone gets a shopping list for the party, finds the places on the map,
+// Boneyard Adventures: an open map. Everyone gets a shopping list for the party, finds the places on the map,
 // picks the things up and hauls them back to the bonfire, while the RCMP patrol the roads.
 import * as THREE from 'three';
 import { ART, lam, add, canvas, standee, fitted } from './tracks.js';
@@ -369,7 +369,7 @@ function drawMap(cv, mine, around) { const g = cv.getContext('2d'), W = cv.width
 // ---------------- screens ----------------
 function drawScreen() { const s = $('#screen'); s.style.display = R.state === 'lobby' || R.state === 'paused' ? 'flex' : 'none';
   if (R.state === 'paused') { s.innerHTML = '<h1>Paused</h1><div class="help"><b>OPTIONS</b> to carry on · <b>○</b> to go back to the start</div>'; return; }
-  s.innerHTML = `<h1>Boneyard Town<small>Jordan River to Duncan: get the party stuff, get it back to the bonfire, don't get caught</small></h1>
+  s.innerHTML = `<h1>Boneyard Adventures<small>Jordan River to Duncan: get the party stuff, get it back to the bonfire, don't get caught</small></h1>
     <div class="slots">${[0, 1, 2, 3].map(n => { const p = PLAYERS.find(p => p.n === n); return p ? `<div class="slot" style="border-color:${RIDES[p.ride].col}"><b>P${n + 1} · <span style="color:#8fe07a">$${career(p.c).cash}</span></b><img src="${ART + p.c}.webp" alt=""><b>◀ ${NAME(p.c)} ▶</b><span>▲ ${RIDES[p.ride].name} ▼</span></div>` : `<div class="slot"><b>P${n + 1}</b><span class="help">Press <b>✕</b><br>to join</span><span></span></div>`; }).join('')}</div>
     <div class="help">Left / right: who you are · Up / down: your ride · <b>OPTIONS</b> start · <b>○</b> leave<br>
     Driving: <b>left stick</b> steer · <b>R2</b> (or ✕) gas · <b>L2</b> brake and reverse · <b>□</b> or <b>R1</b> your weapon · drive through <b>?</b> boxes to reload · <b>△</b> big map · yellow circles on the map are where you need to go<br>
