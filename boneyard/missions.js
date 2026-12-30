@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { lam, add, standee } from './tracks.js';
 import { RIDES, ride, rumble } from './rides.js';
-import { career, saveCareer, pay } from './extras.js';
+import { career, saveCareer, pay, jobsDone } from './extras.js';
 import { JAM, cargo, playJam } from './artfarm.js';
 import { falconPart } from './jeff.js';
 import { newDance, endDance } from './dance.js';
@@ -34,6 +34,14 @@ export const MISSIONS = [
   { id: 'dance', who: 'kaylee', at: 'victoria', title: 'Dance-off', pay: 500,
     ask: 'I made up a new dance! Meet me at the bonfire and see if you can keep up.', win: "You've got MOVES!",
     steps: [{ go: 'boneyard', say: 'Dance with Kaylee at the bonfire', dance: true }] },
+  // the big one: it opens once every other job has been done
+  { id: 'home', who: 'ryan', at: 'home', title: 'Everybody home', pay: 1500, last: true,
+    ask: 'This is the big one. Round everybody up and bring them home to our place on Kemp Lake Road.', win: 'Everybody is home. That is what it is all about.',
+    steps: [{ go: 'jordan', say: 'Pick up Dylan at Jordan River', dog: 'dylan', seat: [-.55, -1.5] },
+      { go: 'timmys', say: "Pick up Cayden after the shift at Timmy's", dog: 'cayden', seat: [.55, -1.5] },
+      { go: 'victoria', say: 'Pick up Kaylee from dance in Victoria', dog: 'kaylee', seat: [0, -1.75] },
+      { go: 'home', say: 'Bring everybody home' },
+      { go: 'home', say: 'Hide and seek! Get out and find all three', seek: ['dylan', 'cayden', 'kaylee'], shout: ['Dylan: "Found me! Behind the house, classic."', 'Cayden: "Aw, I was nearly asleep."', 'Kaylee: "You found me! I was practising."'] }] },
   { id: 'duel', who: 'cayden', at: 'banners', title: 'Duel at the bonfire', pay: 650,
     ask: "You? A Jedi? Prove it. Meet me at the Boneyard bonfire, and bring your lightsaber.", win: 'Okay… you are pretty good.',
     steps: [{ go: 'boneyard', say: 'Meet at the bonfire and duel', duel: true }] },
@@ -57,6 +65,8 @@ export const MISSIONS = [
     steps: [{ go: 'duncan', say: 'Beat Ryan to Duncan', race: true }] },
 ];
 const RING = '#40c8ff', NAME = c => c[0].toUpperCase() + c.slice(1);
+// how many jobs still stand between you and the last one
+const before = () => { const ids = MISSIONS.filter(m => !m.last).map(m => m.id); return ids.length - jobsDone(ids); };
 // a cardboard tray of red cups in the back
 function tray(carGroup) { const g = new THREE.Group(); add(new THREE.BoxGeometry(1.3, .12, .9), lam('#8a6a44'), 0, 0, 0, g);
   for (const x of [-.4, .4]) for (const z of [-.22, .22]) { add(new THREE.CylinderGeometry(.19, .14, .5, 12), lam('#c8202a'), x, .3, z, g); add(new THREE.CylinderGeometry(.21, .21, .07, 12), lam('#f4ecd8'), x, .58, z, g); }
@@ -94,6 +104,10 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
     if (s.cargo) job.prop = cargo(c.g);
     if (s.part) { job.prop = falconPart(c.g); note(c, 'Jeff: "Had it under the deck since forever. Go easy!"', 3.5); }
     if (s.tray) job.prop = tray(c.g);
+    if (s.seek) { // everyone piles out and hides round the yard: behind the house and off either side
+      for (const r of c.riders || []) r.removeFromParent(); c.riders = [];
+      const p = P[job.go], l = p.lot, d = Math.hypot(l.x - p.x, l.z - p.z) || 1, ux = (l.x - p.x) / d, uz = (l.z - p.z) / d;
+      job.hiding = [[11, 1], [3, 13], [9, -7]].map(([back, side], n) => { const x = l.x + ux * back - uz * side, z = l.z + uz * back + ux * side; return { n, x, z, s: shark.stand(x, z, 1.7, s.seek[n]) }; }); }
     if (s.board) { const p = P[job.go]; job.waiting = shark.stand(p.x + 2.5, p.z + 2.5, 2.6); }
     if (s.clock) job.left = Math.round(route(c, P[job.go]).length / 23 + 14);
     if (s.seconds) job.left = s.seconds;
@@ -108,11 +122,11 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
   function accept(c, g) { c.job = { m: g.m, giver: g, step: 0, quit: 0 }; begin(c, c.job); note(c, g.m.title.toUpperCase() + '!', 2.5); blip(660, .15); blip(990, .3); }
   // sharks ride along in the back until the job is over
   function board(c, side) { const who = standee('shark', 1.6, c.g); who.position.set(side, 2.1, -1.35); (c.riders = c.riders || []).push(who); shark.bark(); }
-  function clear(c) { const job = c.job; if (!job) return; if (job.waiting) { shark.drop(job.waiting); job.waiting = null; } if (job.guide) { shark.drop(job.guide); job.guide = null; } for (const r of c.riders || []) r.removeFromParent(); c.riders = []; if (job.prop) job.prop.removeFromParent(); if (job.rival) scene.remove(job.rival.g);
+  function clear(c) { const job = c.job; if (!job) return; for (const h of job.hiding || []) shark.drop(h.s); job.hiding = null; if (job.waiting) { shark.drop(job.waiting); job.waiting = null; } if (job.guide) { shark.drop(job.guide); job.guide = null; } for (const r of c.riders || []) r.removeFromParent(); c.riders = []; if (job.prop) job.prop.removeFromParent(); if (job.rival) scene.remove(job.rival.g);
     if (job.cops) for (const k of job.cops) if (k.hot) { k.hot = false; if (k.target === c) goHome(k); }
     if (c.dance) endDance(); c.job = null; c.duel = null; c.dance = null; }
   function fail(c, why) { clear(c); note(c, 'JOB FAILED: ' + why, 3.5); blip(160, .5, 'square', .15); rumble(c.pl, 1, 500); c.cool = 4; }
-  function finish(c) { const m = c.job.m, k = career(c.c); k.jobs = k.jobs || {}; const cash = k.jobs[m.id] ? Math.round(m.pay / 2) : m.pay; k.jobs[m.id] = true; saveCareer(); done(); pay(c.c, cash); c.earned += cash; clear(c);
+  function finish(c) { const m = c.job.m, k = career(c.c); k.jobs = k.jobs || {}; const cash = k.jobs[m.id] ? Math.round(m.pay / 2) : m.pay; k.jobs[m.id] = true; saveCareer(); done(m.id, c); pay(c.c, cash); c.earned += cash; clear(c);
     if (m.id === 'sharks') for (const t of [0, .35, .7, 1.3]) shark.bark(t);
     if (m.id === 'falcon') falcon.fly(c);
     if (m.id === 'dogs') { c.remember = REMEMBER; c.v = 0; dogsSpeak(audio()); }
@@ -130,7 +144,7 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
     tick(c, dt, ok) {
       c.cool = Math.max(0, (c.cool || 0) - dt); c.knocked = Math.max(0, (c.knocked || 0) - dt); c.offer = null;
       const job = c.job;
-      if (!job) { if (c.cool > 0) return; const g = givers.find(g => Math.hypot(c.x - g.x, c.z - g.z) < 6); if (!g) return; c.offer = g.m; if (ok) accept(c, g); return; }
+      if (!job) { if (c.cool > 0) return; const g = givers.find(g => Math.hypot(c.x - g.x, c.z - g.z) < 6); if (!g) return; const left = g.m.last ? before() : 0; c.offer = left ? { ...g.m, ask: 'Not yet! ' + left + ' more family ' + (left > 1 ? 'jobs' : 'job') + ' to do first, then come and see me.' } : g.m; if (ok && !left) accept(c, g); return; }
       if (c.duel || c.dance) return;
       job.quit = Math.max(0, job.quit - dt);
       if (ok && Math.abs(c.v) < 2) { if (job.quit > 0) return fail(c, 'YOU GAVE UP'); job.quit = 2.5; note(c, 'Press ○ again to give up the job', 2); }
@@ -143,6 +157,8 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
         seat(r.g, r.x, r.z, r.head);
         const dx = c.x - r.x, dz = c.z - r.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > .001) { c.x += dx / d * (2.4 - d); c.z += dz / d * (2.4 - d); }
         if (r.at >= r.path.length - 1) return fail(c, 'RYAN GOT THERE FIRST'); }
+      if (s.seek) { if (!c.foot) return; const i = job.hiding.findIndex(h => Math.hypot(c.x - h.x, c.z - h.z) < 3); if (i < 0) return;
+        const [h] = job.hiding.splice(i, 1); shark.drop(h.s); blip(880, .15); blip(1320, .25); note(c, s.shout[h.n], 3); if (!job.hiding.length) advance(c); return; }
       const to = goalPlace(job); if (to && Math.hypot(c.x - to.x, c.z - to.z) < 6.5) { if (s.duel) { c.v = 0; c.duel = duel(c.c, c.c === job.m.who ? 'ryan' : job.m.who); } else if (s.dance) { c.v = 0; c.dance = newDance(c.c); } else advance(c); }
     },
     // what the screen says while a job is on
@@ -150,10 +166,12 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
       if (job.left != null) extra = Math.ceil(job.left) + ' seconds';
       if (s.boxes) extra = job.count + ' of ' + s.boxes + ' · ' + extra;
       if (s.knocks) extra = '♥'.repeat(job.knocks);
+      if (s.seek) extra = 'Found ' + (s.seek.length - job.hiding.length) + ' of ' + s.seek.length + (c.foot ? '' : ' · stop, then L1 (E) to get out');
       if (job.rival) { const mine = route(c, P[job.go]).length; let his = 0; for (let i = job.rival.at; i < job.rival.path.length - 1; i++) his += Math.hypot(job.rival.path[i + 1].x - job.rival.path[i].x, job.rival.path[i + 1].z - job.rival.path[i].z); extra = mine < his ? 'You are ahead' : 'Ryan is ' + Math.round(mine - his) + ' m ahead'; }
       return `<div><b>${NAME(job.m.who)}: ${job.m.title}</b></div><div>○ ${s.say}${job.go ? ` <small>(${P[job.go].name})</small>` : ''}</div>${extra ? `<div>${extra}</div>` : ''}<div><small>Stop and press ○ twice to give up</small></div>`; },
     // where the arrow points
-    point(c) { const to = goalPlace(c.job); if (to) return to; let best = null; for (const b of BOXES) if (b.back <= 0) { const d = Math.hypot(b.x - c.x, b.z - c.z); if (!best || d < best.d) best = { d, x: b.x, z: b.z, name: 'Next box' }; } return best || { x: c.x, z: c.z, name: 'Boxes' }; },
+    point(c) { const hide = c.foot && c.job.hiding && c.job.hiding[0]; if (hide) return { x: hide.x, z: hide.z, name: 'Somebody is hiding' };
+      const to = goalPlace(c.job); if (to) return to; let best = null; for (const b of BOXES) if (b.back <= 0) { const d = Math.hypot(b.x - c.x, b.z - c.z); if (!best || d < best.d) best = { d, x: b.x, z: b.z, name: 'Next box' }; } return best || { x: c.x, z: c.z, name: 'Boxes' }; },
     clear,
     danceOver(c, won) { c.dance = null; endDance(); if (won) advance(c); else fail(c, 'KAYLEE OUT-DANCED YOU. Try again!'); },
     duelOver(c, won) { c.duel = null; if (won) advance(c); else fail(c, 'THE FORCE WAS NOT WITH YOU'); },

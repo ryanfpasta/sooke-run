@@ -9,6 +9,7 @@ import { engineSound, engineOff } from './engine.js';
 import { makeShark } from './shark.js';
 import { makeFalcon } from './falcon.js';
 import { makeFun } from './fun.js';
+import { makeFolk } from './folk.js';
 import { makeEggs, eggSpots } from './eggs.js';
 import { makeFinale } from './finale.js';
 import { jeffPlace } from './jeff.js';
@@ -120,6 +121,12 @@ for (const id in P) { const p = P[id], l = id === 'whiffin' ? { ...at([1270, 764
   else if (id === 'castle') { const stone = lam('#9a968c'); box(g, 10, 5, 6, stone, 0, 2.5, 0); for (const x of [-6, 6]) { add(new THREE.CylinderGeometry(1.7, 1.9, 8, 12), stone, x, 4, 0, g); add(new THREE.ConeGeometry(2.1, 2.4, 12), lam('#4a3a30'), x, 9.2, 0, g); } sign(g, 'THE CASTLE', '#2a2018', '#ffd54a', 8, 0, 3.8, 3.05); }
   else if (id === 'victoria') { const stone = lam('#b8b0a0'), copper = lam('#4a9a82'); box(g, 20, 7, 7, stone, 0, 3.5, 0); for (const x of [-9, 0, 9]) add(new THREE.SphereGeometry(x ? 2.4 : 4, 14, 10, 0, 7, 0, 1.6), copper, x, 7, 0, g); sign(g, 'VICTORIA', '#2a2a30', '#ffe6a0', 9, 0, 4.4, 3.55); }
   else if (id === 'malahat') { box(g, 14, .4, 6, lam('#8a8578'), 0, .2, 0); for (let x = -7; x <= 7; x += 1.4) box(g, .15, 1.1, .15, lam('#d8d8d8'), x, .9, -2.9); box(g, 14, .12, .15, lam('#d8d8d8'), 0, 1.45, -2.9); sign(g, 'MALAHAT SUMMIT', '#1f5a3a', '#ffffff', 11, 0, 4.4, 1); box(g, 3, 2.2, 2, lam('#c8352a'), -4, 1.5, 1.6); sign(g, 'HOT DOGS', '#ffd54a', '#7a1f18', 3, -4, 3, 2.65); }
+  else if (id === 'home') { // our place: the house, the deck, a fire in the yard and the sign at the junction
+    const wall = lam('#d8c8a8'), trim = lam('#5a3b24'), roof = lam('#3a4a5a'), lit = lam('#ffe6a8', { emissive: '#8a6a20' });
+    box(g, 11, 3.6, 6, wall, 0, 1.8, -2); for (const [s, a] of [[-1, .5], [1, -.5]]) box(g, 6.6, .3, 6.8, roof, s * 2.85, 5.1, -2).rotation.z = -a; box(g, 9, 1.6, 5.8, wall, 0, 4.2, -2);
+    box(g, 1.4, 2.5, .1, trim, 0, 1.25, 1.05); for (const x of [-3.6, 3.6]) { box(g, 2.2, 1.4, .1, trim, x, 2, 1.04); box(g, 1.9, 1.1, .1, lit, x, 2, 1.08); }
+    box(g, 12, .3, 2.6, trim, 0, .2, 2.3); for (const x of [-5.8, -2, 2, 5.8]) box(g, .2, 3, .2, trim, x, 1.6, 3.4); box(g, 12.2, .2, 2.8, roof, 0, 3.2, 2.4);
+    sign(g, 'HOME BASE', '#2a2018', '#ff8ac0', 7, 0, 7.6, .5); fire(l.x + uz * 9 - ux * 7, l.z - ux * 9 - uz * 7, .7); }
   else if (id === 'artfarm') artFarm(g, sign, person);
   else if (id === 'cowichan') jeffPlace(g, sign, scene, RINGS, (x, z) => roadDist(x, z) > 9 && !inWater(x, z) && !inWater(x, z - 4) && !inWater(x - 4, z), SOLID);
   else { const look = { buffys: ['#e8dcc0', "BUFFY'S PUB", '#7a1f18'], village: ['#f4ead8', 'VILLAGE PIZZA', '#1f5a3a'], banners: ['#8a8578', "BANNER'S AUTO SHOP", '#101c3a'], megamart: ['#c9c6bd', 'MEGA MART', '#1a4a90'], barn: ['#c9c6bd', 'BUILDER BARN', '#c06a10'], millbay: ['#e8e0d0', 'MILL BAY MARKET', '#4a2a6a'], duncan: ['#d8c8b0', 'DUNCAN', '#7a2a4a'], timmys: ['#e8dcc0', "TIMMY'S", '#8a1a1a'] }[id], big = id === 'megamart' || id === 'barn' ? 1.5 : 1;
@@ -134,7 +141,7 @@ const HIDE = eggSpots({ at, EDGES, roadDist, inWater });
 // ---------------- the country: forest, towns, hills, slash ----------------
 { const TOWNS = [[P.village, 110], [P.megamart, 130], [P.barn, 110], [P.victoria, 170], [P.duncan, 110], [P.millbay, 60]];
   const town = (x, z) => TOWNS.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r), places = Object.values(P);
-  const taken = (x, z) => inWater(x, z) || Math.hypot(x - HIDE.driveIn.x, z - HIDE.driveIn.z) < 40 || Math.hypot(x - HIDE.leanne.x, z - HIDE.leanne.z) < 8 || Math.hypot(x - P.cowichan.x, z - P.cowichan.z) < 48 || places.some(p => Math.hypot(x - p.x, z - p.z) < 16 || Math.hypot(x - p.lot.x, z - p.lot.z) < 18);
+  const taken = (x, z) => inWater(x, z) || Math.hypot(x - P.home.lot.x, z - P.home.lot.z) < 30 || Math.hypot(x - HIDE.driveIn.x, z - HIDE.driveIn.z) < 40 || Math.hypot(x - HIDE.leanne.x, z - HIDE.leanne.z) < 8 || Math.hypot(x - P.cowichan.x, z - P.cowichan.z) < 48 || places.some(p => Math.hypot(x - p.x, z - p.z) < 16 || Math.hypot(x - p.lot.x, z - p.lot.z) < 18);
   const spot = (near, far) => { const e = pick(EDGES), p = pick(e.pts), a = rnd(0, 7), d = rnd(near, far); return [p.x + Math.cos(a) * d, p.z + Math.sin(a) * d]; };
   const trees = [], stumps = [], homes = [], hills = [], B = P.boneyard;
   for (let n = 0; n < 60000 && trees.length < 9000; n++) { const [x, z] = spot(9, 110); if (roadDist(x, z) < 9 || taken(x, z) || (town(x, z) && Math.random() < .93)) continue; if (Math.hypot(x - B.x, z - B.z) < 130) { if (stumps.length < 700) stumps.push([x, z]); } else trees.push([x, z]); }
@@ -150,7 +157,7 @@ const HIDE = eggSpots({ at, EDGES, roadDist, inWater });
   for (const [x, z] of trees) SOLID.add({ x, z, r: .7, tree: true }); for (const [x, z] of homes) SOLID.add({ x, z, r: 3, tree: true });
   for (let k = 0; k < 8; k++) { const [x, z] = spot(10, 15); if (roadDist(x, z) > 8 && !taken(x, z) && Math.hypot(x - B.x, z - B.z) < 400) fire(x, z, .6); } }
 // highway signs
-for (const [p, text] of [[[250, 455], 'HWY 14  SOOKE ›'], [[1006, 712], '‹ JORDAN RIVER'], [[1735, 408], 'SOOKE ROAD'], [[1812, 60], 'GOLDSTREAM PARK'], [[1800, -150], 'THE MALAHAT'], [[1700, -985], 'DUNCAN ›'], [[2140, 205], 'VICTORIA ›']]) {
+for (const [p, text] of [[[250, 455], 'HWY 14  SOOKE ›'], [[1018, 668], 'KEMP LAKE RD'], [[990, 712], 'OTTER POINT RD'], [[1006, 712], '‹ JORDAN RIVER'], [[1735, 408], 'SOOKE ROAD'], [[1812, 60], 'GOLDSTREAM PARK'], [[1800, -150], 'THE MALAHAT'], [[1700, -985], 'DUNCAN ›'], [[2140, 205], 'VICTORIA ›']]) {
   const q = at(p), l = lot(q), k = 9 / 22, g = new THREE.Group(); g.position.set(q.x + (l.x - q.x) * k, height(q.x + (l.x - q.x) * k, q.z + (l.z - q.z) * k), q.z + (l.z - q.z) * k); g.rotation.y = Math.atan2(q.x - l.x, q.z - l.z); scene.add(g); box(g, .3, 3.4, .3, lam('#8a8d90'), 0, 1.7, 0); sign(g, text, '#1f5a3a', '#ffffff', 7, 0, 3.9, .2); }
 
 // ---------------- MarioKart bits: boxes on the road that reload your weapon and give a kick ----------------
@@ -190,7 +197,7 @@ function seat(g, x, z, head) { const h = height(x, z); g.position.set(x, h, z); 
 const PLAYERS = [], COPS = [];
 const SHARK = makeShark({ scene, RINGS, height, HALF, audio: () => AC, cars: () => cars(), note: (...a) => note(...a) });
 const FALCON = makeFalcon({ scene, height, audio: () => AC, cars: () => cars(), note: (...a) => note(...a) });
-const JOBS = makeMissions({ audio: () => AC, falcon: FALCON, duel: (me, foe) => newDuel(me, foe, () => AC), shark: SHARK, scene, EDGES, P, HALF, height, seat, roadDist, note: (...a) => note(...a), blip, COPS, goHome: k => goHome(k), RINGS, BOXES, done: () => FUN.cheer() });
+const JOBS = makeMissions({ audio: () => AC, falcon: FALCON, duel: (me, foe) => newDuel(me, foe, () => AC), shark: SHARK, scene, EDGES, P, HALF, height, seat, roadDist, note: (...a) => note(...a), blip, COPS, goHome: k => goHome(k), RINGS, BOXES, done: (id, c) => { FUN.cheer(); if (id === 'home') { FUN.boom(c.x, c.z, 10); FALCON.fly(c); for (const t of [0, .5, 1, 1.7]) SHARK.bark(t); } } });
 const FUN = makeFun({ scene, P, EDGES, HALF, height, inWater, cars: () => cars(), note: (...a) => note(...a), blip, audio: () => AC, shark: SHARK, falcon: FALCON, hold: () => FINALE.ready });
 const EGG = makeEggs({ scene, P, height, spots: HIDE, inWater, cars: () => cars(), note: (...a) => note(...a), blip, audio: () => AC, shark: SHARK, boom: FUN.boom, refit: c => refit(c), sign, fire });
 const FINALE = makeFinale({ scene, EDGES, P, height, seat, cars: () => cars(), note: (...a) => note(...a), blip, shark: SHARK, falcon: FALCON, boom: FUN.boom, night: d => paint(d),
@@ -199,6 +206,7 @@ const FINALE = makeFinale({ scene, EDGES, P, height, seat, cars: () => cars(), n
 function stage(on) { $('#panes').hidden = !on; for (const c of cars()) c.g.visible = on; for (const k of COPS) k.m.visible = on; for (const g of JOBS.givers) g.ring.visible = g.bang.visible = g.bang.parent.visible = on; if (!on) SHAUNA.m.visible = false; }
 const R = { state: 'lobby', time: 0 };
 const FOOT = makeOnFoot({ scene, P, EDGES, TRAFFIC, COPS, seat, collide: (c, ox, oz) => collide(c, ox, oz), note: (...a) => note(...a), blip, goHome: k => goHome(k), cars: () => cars() });
+const FOLK = makeFolk({ scene, P, EDGES, HALF, height, inWater, roadDist, RINGS, TRAFFIC, COPS, cars: () => cars(), note: (...a) => note(...a), blip, audio: () => AC, addStar: (c, why) => FOOT.addStar(c, why) });
 function join(pad) { if (PLAYERS.length >= 4 || PLAYERS.some(p => p.pad === pad)) return; let n = 0; while (PLAYERS.some(p => p.n === n)) n++;
   PLAYERS.push({ n, pad, c: CAST.find(c => !PLAYERS.some(p => p.c === c)), ride: n % RIDES.length, prev: read(pad) || {}, car: null }); PLAYERS.sort((a, b) => a.n - b.n); blip(660); drawScreen(); }
 function nextList(c) { c.list = [...ITEMS].sort(() => Math.random() - .5).slice(0, 3).map(it => ({ it, got: false })); c.t = 0; }
@@ -434,6 +442,7 @@ function drawScreen() { const s = $('#screen'); s.style.display = R.state === 'l
     <div class="help">Left / right: who you are · Up / down: your ride · <b>OPTIONS</b> start · <b>○</b> leave<br>
     Driving: <b>left stick</b> steer · <b>R2</b> (or ✕) gas · <b>L2</b> brake and reverse · <b>□</b> or <b>R1</b> your weapon · drive through <b>?</b> boxes to reload · <b>△</b> big map · yellow circles on the map are where you need to go<br>
     <b>L1</b> (keyboard <b>E</b>) get out and walk, or borrow any car · cause trouble and you earn <b>★</b> · outrun the RCMP or get a respray at Banner's<br>
+    On foot: <b>○</b> chat to people · <b>□</b> (Space) Force push · <b>R1</b> (X) lightsaber<br>
     Stop at <b>Banner's</b> and press <b>○</b> to upgrade your ride · engine sound starts once you click the page or press a key<br>
     D-pad <b>up</b> (keyboard H) horn · D-pad <b>down</b> (R) back on the road if you're stuck · on the <b>△</b> map: <b>□</b> starts a race, <b>✕</b> shark tag<br>
     Find the <b>golden dog treats</b> to unlock horns · finish <b>5</b> jobs, deliveries or games and there's a party at the Boneyard<br>
@@ -471,10 +480,10 @@ function step(dt) {
       if (pl.car && (tap('sq') || tap('a'))) { R.state = 'drive'; $('#big').hidden = true; FUN[tap('sq') ? 'race' : 'tag'](pl.car); } else if (tap('y') || tap('b') || tap('start')) { R.state = 'drive'; $('#big').hidden = true; } }
     else if (R.state === 'paused') { if (tap('start')) { R.state = 'drive'; drawScreen(); } else if (tap('b')) quit(); } }
   if (R.state === 'drive') { R.time += dt;
-    for (const c of cars()) { let i = input.get(c.pl) || { steer: 0, gas: 0, brake: 0 }; if (c.shop) { i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); } if (c.remember > 0) { c.remember -= dt; i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); c.shield = Math.max(c.shield, .2); } if (c.duel) { i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); c.shield = Math.max(c.shield, .2); const won = duelTick(c.duel, dt, c.press, () => AC); c.press = null; if (won != null) JOBS.duelOver(c, won); } if (c.dance) { i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); c.shield = Math.max(c.shield, .2); const won = danceTick(c.dance, dt, c.press, c.pl); c.press = null; if (won != null) JOBS.danceOver(c, won); } c.gas = i.gas; if (i.fire) shoot(c); drive(c, dt, i.steer, i.gas, i.brake); FOOT.tick(c, dt); if (FUN.versus) c.offer = null; else { errands(c, dt); JOBS.tick(c, dt, c.ok); } c.ok = false; c.noteT -= dt; }
+    for (const c of cars()) { let i = input.get(c.pl) || { steer: 0, gas: 0, brake: 0 }; if (c.shop) { i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); } if (c.remember > 0) { c.remember -= dt; i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); c.shield = Math.max(c.shield, .2); } if (c.duel) { i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); c.shield = Math.max(c.shield, .2); const won = duelTick(c.duel, dt, c.press, () => AC); c.press = null; if (won != null) JOBS.duelOver(c, won); } if (c.dance) { i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); c.shield = Math.max(c.shield, .2); const won = danceTick(c.dance, dt, c.press, c.pl); c.press = null; if (won != null) JOBS.danceOver(c, won); } c.gas = i.gas; if (i.fire) shoot(c); drive(c, dt, i.steer, i.gas, i.brake); FOOT.tick(c, dt); FOLK.play(c, dt, i, c.was || {}); c.was = i; if (FUN.versus) c.offer = null; else { errands(c, dt); JOBS.tick(c, dt, c.ok); } c.ok = false; c.noteT -= dt; }
     const all = cars(); for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) { const p = all[a], q = all[b], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > .001) { const push = (2.4 - d) / 2; p.x -= dx / d * push; p.z -= dz / d * push; q.x += dx / d * push; q.z += dz / d * push; } }
     weaponTick(dt); trafficTick(dt); copTick(dt); for (const c of all) { seat(c.g, c.x, c.z, c.head); c.body.rotation.y = c.stun > 0 ? c.stun * 11 : 0; c.bubble.visible = c.shield > 0; }
-    for (const b of BOXES) b.back -= dt; nightTick(dt); exTick(dt); dinnerTick(dt); FUN.tick(dt); EGG.tick(dt); FINALE.check(); }
+    for (const b of BOXES) b.back -= dt; nightTick(dt); exTick(dt); dinnerTick(dt); FOLK.tick(dt); FUN.tick(dt); EGG.tick(dt); FINALE.check(); }
   if (R.state === 'drive') { SHARK.tick(dt); FALCON.tick(dt); }
   if (R.state === 'finale') { R.time += dt; FINALE.tick(dt); FALCON.tick(dt); FUN.sparks(dt); }
   for (const c of cars()) engineSound(AC, c, R.state === 'drive' && !c.foot && !c.shop && !c.duel && !c.dance && !(c.remember > 0) && !(c.jam > 0));
@@ -500,7 +509,7 @@ function draw(dt) {
     q('.list').innerHTML = FUN.list(c) || (c.job ? JOBS.list(c) : c.list.map(l => `<div class="${l.got ? 'got' : ''}">${l.got ? '✔' : '○'} ${itemName(l.it, c)} <small>(${l.it.at.map(id => P[id].name).join(' or ')})</small></div>`).join('')) + `<div><small>${FUN.meter()}  ${EGG.meter()}<br>${FINALE.meter()}</small></div>`;
     q('.way span').textContent = t.name + '  ' + Math.round(t.d) + ' m'; q('.way i').style.transform = `rotate(${-wrapA(Math.atan2(t.x - c.x, t.z - c.z) - c.camHead)}rad)`;
     q('.note').textContent = c.noteT > 0 ? c.note : ''; q('.spd').textContent = c.foot ? 'On foot' : Math.round(Math.abs(c.v) * 3.6) + ' km/h'; q('.arm').textContent = WEAPONS[c.c].name + (c.reload > 0 ? '  ' + Math.ceil(c.reload) : '  READY'); q('.arm').style.color = c.reload > 0 ? '#aaa' : '#8fe07a';
-    if (c.foot) { const n = FOOT.near(c), key = c.pl.pad < 0 ? 'E' : 'L1'; q('.arm').textContent = n ? key + (n.p ? ': get back in' : ': borrow this car') : 'Walk up to a car'; } q('.splat').style.opacity = Math.min(1, c.blind);
+    if (c.foot) { const n = FOOT.near(c), kb = c.pl.pad < 0, key = kb ? 'E' : 'L1'; q('.arm').textContent = (FOLK.closest(c, 3.5) ? (kb ? 'Backspace' : '○') + ': chat · ' : '') + (kb ? 'Space' : '□') + ': Force · ' + (kb ? 'X' : 'R1') + ': lightsaber' + (n ? ' · ' + key + (n.p ? ': get back in' : ': borrow car') : ''); q('.arm').style.color = '#8fe07a'; } q('.splat').style.opacity = Math.min(1, c.blind);
     drawMap(q('.radar'), [c], c);
     const shop = q('.garage'), html = c.shop ? `<b>Banner's Auto Shop</b><span>$${career(c.c).cash}</span>${shopRows(c.c, c.shop.pick)}<small>▲ ▼ choose · ○${c.pl.pad < 0 ? ' (Backspace)' : ''} drive off</small>` : atBanners(c) ? `<b>Banner's Auto Shop</b><small>press ○${c.pl.pad < 0 ? ' (Backspace)' : ''} to shop for upgrades</small>` : '';
     shop.style.display = html && R.state === 'drive' ? 'flex' : 'none'; if (shop.innerHTML !== html) shop.innerHTML = html;
@@ -513,4 +522,4 @@ function draw(dt) {
 }
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); draw(dt); requestAnimationFrame(frame); }
 drawScreen(); layout(); requestAnimationFrame(frame);
-if (/debug/.test(location.search)) window.DBG = { EGG, FINALE, refit, FUN, SHARK, FALCON, FOOT, DINNER, SHAUNA, JOBS, R, PLAYERS, COPS, TRAFFIC, height, P, EDGES, SOLID, BOXES, inWater, roadDist, shoot, step, draw, cars };
+if (/debug/.test(location.search)) window.DBG = { FOLK, EGG, FINALE, refit, FUN, SHARK, FALCON, FOOT, DINNER, SHAUNA, JOBS, R, PLAYERS, COPS, TRAFFIC, height, P, EDGES, SOLID, BOXES, inWater, roadDist, shoot, step, draw, cars };

@@ -9,7 +9,7 @@ export const BOUND = { x0: -1350, x1: 1180, z0: -1200, z1: 920 };
 export const ROADS = [
   // Highway 14, the west coast road: Port Renfrew side, Jordan River, Shirley, Otter Point
   { a: 'west', b: 'fork', pts: [[10, 330], [40, 395], [60, 400], [110, 418], [135, 415], [140, 385], [170, 395], [200, 420], [230, 445], [270, 470], [310, 485], [330, 500], [350, 535], [380, 548], [420, 545], [460, 540], [480, 555], [520, 550], [560, 560], [600, 575], [645, 580], [665, 575], [670, 540], [700, 545], [725, 560], [735, 590], [740, 615], [760, 625], [790, 635], [810, 650], [840, 665], [870, 690], [890, 720], [910, 745], [930, 738]] },
-  { a: 'fork', b: 'sooke', pts: [[930, 738], [950, 735], [990, 715], [1030, 705], [1060, 678], [1100, 670], [1140, 672], [1180, 665], [1201, 648]] },
+  { a: 'fork', b: 'otterw', pts: [[930, 738], [950, 735], [990, 715]] },
   // Sooke Road round the basin to Langford
   { a: 'sooke', b: 'langford', pts: [[1201, 648], [1266, 625], [1306, 597], [1341, 590], [1376, 580], [1416, 560], [1446, 550], [1471, 560], [1481, 585], [1506, 590], [1536, 560], [1566, 545], [1601, 535], [1621, 555], [1646, 560], [1666, 540], [1706, 520], [1711, 480], [1716, 430], [1746, 400], [1786, 390], [1846, 370], [1906, 360], [1945, 330], [1955, 290], [1930, 250]] },
   // Highway 1 into town, and the old way round through Colwood
@@ -29,6 +29,12 @@ export const ROADS = [
   // Tillicum Road, down to the Art Farm by the Gorge
   { a: 'tillicum', b: 'artfarm', quiet: 1, pts: [[2320, 222], [2332, 240], [2338, 262]] },
   { a: 'sooke', b: 'spit', gravel: 1, pts: [[1201, 648], [1192, 672], [1187, 700], [1190, 722], [1200, 737], [1226, 748], [1256, 759]] },
+  { a: 'otterw', b: 'ottere', pts: [[990, 715], [1030, 705], [1060, 678]] },
+  { a: 'ottere', b: 'sooke', pts: [[1060, 678], [1100, 670], [1140, 672], [1180, 665], [1201, 648]] },
+  // Otter Point Road loops up off the highway; Kemp Lake Road leaves it at the top
+  { a: 'otterw', b: 'kemp', pts: [[990, 715], [995, 692], [1018, 668]] },
+  { a: 'kemp', b: 'ottere', pts: [[1018, 668], [1042, 662], [1060, 678]] },
+  { a: 'kemp', b: 'lake', quiet: 1, pts: [[1018, 668], [1008, 650], [990, 640], [968, 645]] },
 ];
 
 export const SEA = [
@@ -52,6 +58,7 @@ export const PLACES = {
   banners: { name: "Banner's Auto", p: [1306, 597], col: '#4a7ad0', lab: [-10, -24] },
   whiffin: { name: 'Whiffin Spit', p: [1256, 759], col: '#e0c080', lab: [36, 30] },
   timmys: { name: "Timmy's", p: [1254, 630], col: '#c8202a', lab: [-4, -22] },
+  home: { name: 'Home Base', p: [1004, 648], col: '#ff5aa0', lab: [-58, -10] },
   buffys: { name: "Buffy's", p: [1100, 670], col: '#e05a48', lab: [-54, 4] },
   megamart: { name: 'Mega Mart', p: [1940, 252], col: '#3a8ad8', lab: [30, -24] },
   barn: { name: 'Builder Barn', p: [1990, 330], col: '#e08a20', lab: [6, 32] },
