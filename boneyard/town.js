@@ -383,9 +383,19 @@ function drawMap(cv, mine, around) { const g = cv.getContext('2d'), W = cv.width
   if (!around) { g.font = '600 15px system-ui'; g.textAlign = 'right'; g.fillStyle = '#d8c8aa'; g.fillText('Traced from © OpenStreetMap contributors', W - 12, H - 12); } }
 
 // ---------------- screens ----------------
+// how to get a PlayStation controller talking to this computer; shrinks to one line once the browser sees one
+function padHelp() { const n = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean).length;
+  if (n) return `<div class="pads ok">✔ ${n} controller${n > 1 ? 's' : ''} connected · press <b>✕</b> to join</div>`;
+  return `<div class="pads"><b>🎮 How to connect your PlayStation controller</b>
+    <ol><li><b>Easiest:</b> plug it into the computer with its USB cable, then skip to step 3.</li>
+    <li><b>Wireless:</b> with the controller off, hold <b>PS</b> + <b>Create</b> (PS5) or <b>PS</b> + <b>Share</b> (PS4) until its light flashes. On the computer open Bluetooth settings (Windows: <i>Settings › Bluetooth &amp; devices › Add device</i>; Mac: <i>System Settings › Bluetooth</i>) and pick <i>DualSense</i> or <i>Wireless Controller</i>.</li>
+    <li>Come back here and press <b>✕</b> on the controller. Do the same for each player, up to four.</li></ol>
+    <small>Nothing happens? Click this page once, press ✕ again, or reload. Chrome and Edge work best.</small></div>`; }
+for (const ev of ['gamepadconnected', 'gamepaddisconnected']) addEventListener(ev, () => { if (R.state === 'lobby') drawScreen(); });
 function drawScreen() { const s = $('#screen'); s.style.display = R.state === 'lobby' || R.state === 'paused' ? 'flex' : 'none';
   if (R.state === 'paused') { s.innerHTML = '<h1>Paused</h1><div class="help"><b>OPTIONS</b> to carry on · <b>○</b> to go back to the start</div>'; return; }
   s.innerHTML = `<h1><img class="logo" src="art/logo.webp" alt="Boneyard Adventures, a Phantom Disturbance game" onerror="this.replaceWith('Boneyard Adventures')"><small>Jordan River to Duncan: get the party stuff, get it back to the bonfire, don't get caught</small></h1>
+    ${padHelp()}
     <div class="slots">${[0, 1, 2, 3].map(n => { const p = PLAYERS.find(p => p.n === n); return p ? `<div class="slot" style="border-color:${RIDES[p.ride].col}"><b>P${n + 1} · <span style="color:#8fe07a">$${career(p.c).cash}</span></b><img src="${ART + p.c}.webp" alt=""><b>◀ ${NAME(p.c)} ▶</b><span>▲ ${RIDES[p.ride].name} ▼</span></div>` : `<div class="slot"><b>P${n + 1}</b><span class="help">Press <b>✕</b><br>to join</span><span></span></div>`; }).join('')}</div>
     <div class="help">Left / right: who you are · Up / down: your ride · <b>OPTIONS</b> start · <b>○</b> leave<br>
     Driving: <b>left stick</b> steer · <b>R2</b> (or ✕) gas · <b>L2</b> brake and reverse · <b>□</b> or <b>R1</b> your weapon · drive through <b>?</b> boxes to reload · <b>△</b> big map · yellow circles on the map are where you need to go<br>
