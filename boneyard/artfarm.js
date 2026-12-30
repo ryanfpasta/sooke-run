@@ -30,7 +30,7 @@ export function artFarm(g, sign, person) {
 
 // the kit strapped on behind the driver
 export function cargo(car) { const g = new THREE.Group(); drum(g, .5, .5, 0, 1.2, -1.75, '#a02420'); drum(g, .36, .35, -.75, 1.15, -1.6, '#a02420'); drum(g, .32, .28, .75, 1.12, -1.6, '#c8ccd0');
-  add(new THREE.CylinderGeometry(.55, .55, .05, 18), lam('#e0b030', { emissive: '#403008' }), .95, 1.55, -1.9, g).rotation.z = .4; car.add(g); return g; }
+  add(new THREE.CylinderGeometry(.55, .55, .05, 18), lam('#e0b030', { emissive: '#403008' }), .95, 1.55, -1.9, g).rotation.z = .4; g.position.y = .18; car.add(g); return g; }
 
 // the jam: Stef says hello, then Sock Hop
 export const JAM = 14;

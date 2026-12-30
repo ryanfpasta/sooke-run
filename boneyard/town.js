@@ -53,11 +53,17 @@ function blip(f, d = .15, type = 'triangle', g = .12) { if (!AC || AC.state !== 
 
 // ---------------- the world ----------------
 const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); document.body.prepend(renderer.domElement);
-const scene = new THREE.Scene(); scene.background = new THREE.Color('#c8b49a'); scene.fog = new THREE.Fog('#c8b49a', 90, 290);
-const sky = new THREE.HemisphereLight('#ffe8c8', '#5a4632', 2.2); scene.add(sky); const sun = new THREE.DirectionalLight('#ffc27a', 1.4); sun.position.set(-8, 6, 3); scene.add(sun);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#9a5a74'); scene.fog = new THREE.Fog('#9a5a74', 80, 300);
+const sky = new THREE.HemisphereLight('#e8c0e8', '#6a4030', 1.9); scene.add(sky); const sun = new THREE.DirectionalLight('#ff9a4a', 2.1); sun.position.set(-8, 6, 3); scene.add(sun);
 const speckle = (base, cols, n) => (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.beginPath(); g.arc(rnd(0, w), rnd(0, h), rnd(1, 5), 0, 7); g.fill(); } };
+// the logo's evening: purple overhead, orange along the trees, long streaks of cloud. It travels with the camera.
+const DOME = new THREE.Mesh(new THREE.SphereGeometry(450, 32, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false, map: canvas(1024, 512, (g, w, h) => {
+  const v = g.createLinearGradient(0, 0, 0, h * .52); for (const [at0, c] of [[0, '#251c44'], [.4, '#57316a'], [.68, '#a2476e'], [.85, '#e8704e'], [.94, '#ffad55'], [1, '#9a5a74']]) v.addColorStop(at0, c); g.fillStyle = v; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#9a5a74'; g.fillRect(0, h * .52, w, h);
+  for (let i = 0; i < 70; i++) { const y = rnd(h * .2, h * .46), x = rnd(0, w), len = rnd(40, 190); g.fillStyle = ['#ff9a6a66', '#d8608866', '#3c255a77', '#ffc08055'][i % 4]; for (const dx of [-w, 0, w]) { g.beginPath(); g.ellipse(x + dx, y, len, rnd(2, 7), -.03, 0, 7); g.fill(); } } }) }));
+DOME.renderOrder = -1; scene.add(DOME);
 const flat = (geo, mat, x, y, z) => { const m = add(geo, mat, x, y, z, scene); m.rotation.x = -Math.PI / 2; return m; };
-const grass = canvas(512, 512, speckle('#55663c', ['#48592f', '#647446', '#6e5a3c', '#3f522a'], 2600)); grass.repeat.set(260, 260);
+const grass = canvas(512, 512, speckle('#54503a', ['#43442f', '#6a5c3c', '#7a5438', '#384230'], 2600)); grass.repeat.set(260, 260);
 // the ground: fine squares where the hills are, big ones everywhere else
 { const lines = (from, to) => [-2100, -1400, -800, ...Array.from({ length: Math.ceil((to - from) / 6) + 1 }, (_, i) => from + i * 6), 800, 1400, 2100].filter((v, i, a) => !i || v > a[i - 1]);
   const xs = lines(110, 500), zs = lines(-440, 240), pos = [], uv = [], idx = [], W = xs.length;
@@ -66,7 +72,7 @@ const grass = canvas(512, 512, speckle('#55663c', ['#48592f', '#647446', '#6e5a3
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); add(g, lam('#ffffff', { map: grass }), 0, 0, 0, scene); }
 const water = lam('#3a7290', { side: THREE.DoubleSide, emissive: '#0c2636' });
 for (const poly of SHORES) flat(new THREE.ShapeGeometry(new THREE.Shape(poly.map(p => new THREE.Vector2(p.x, -p.z)))), water, 0, -.02, 0);
-const gravel = lam('#ffffff', { map: canvas(256, 256, speckle('#a8998a', ['#8f8174', '#c2b5a4', '#7a6e62'], 1400)), side: THREE.DoubleSide });
+const gravel = lam('#ffffff', { map: canvas(256, 256, speckle('#a8805e', ['#8a6448', '#c49c74', '#6e5040'], 1400)), side: THREE.DoubleSide });
 const paved = lam('#ffffff', { map: canvas(256, 256, (g, w, h) => { speckle('#4a4c52', ['#404248', '#55575e', '#3a3c42'], 1500)(g, w, h); g.fillStyle = '#f2c230'; g.fillRect(w / 2 - 4, 0, 8, h * .55); }), side: THREE.DoubleSide });
 EDGES.forEach((e, n) => { const pos = [], uv = [], idx = [], y = .01 + n * .0015; let run = 0;
   e.pts.forEach((p, i) => { const a = e.pts[Math.max(0, i - 1)], b = e.pts[Math.min(e.pts.length - 1, i + 1)], d = Math.hypot(b.x - a.x, b.z - a.z), sx = -(b.z - a.z) / d * HALF, sz = (b.x - a.x) / d * HALF; if (i) run += Math.hypot(p.x - a.x, p.z - a.z);
@@ -78,7 +84,9 @@ EDGES.forEach((e, n) => { const pos = [], uv = [], idx = [], y = .01 + n * .0015
 const SOLID = grid(), FLAMES = [], RINGS = [], WAVES = [], SURFERS = [];
 const box = (g, w, h, d, m, x, y, z) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, g);
 function sign(g, text, bg, fg, w, x, y, z) { const t = canvas(1024, 256, c => { c.fillStyle = bg; c.fillRect(0, 0, 1024, 256); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 120px system-ui,sans-serif'; c.fillText(text, 512, 132, 980); }); return add(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }), x, y, z, g); }
+const GLOW = new THREE.SpriteMaterial({ map: canvas(128, 128, g => { const v = g.createRadialGradient(64, 64, 4, 64, 64, 64); v.addColorStop(0, '#ffd070cc'); v.addColorStop(.35, '#ff701866'); v.addColorStop(1, '#ff500000'); g.fillStyle = v; g.fillRect(0, 0, 128, 128); }), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
 function fire(x, z, k) { const g = new THREE.Group(); g.position.set(x, height(x, z), z); g.scale.setScalar(k); scene.add(g); for (let n = 0; n < 4; n++) box(g, 2.2, .18, 1.6, lam('#a8824e'), 0, .12 + n * .28, 0).rotation.y = n * .7;
+  const glow = new THREE.Sprite(GLOW); glow.position.y = 1.6; glow.scale.setScalar(9); g.add(glow);
   for (let n = 0; n < 5; n++) { const f = add(new THREE.ConeGeometry(.5 - n * .05, 2, 7), basic(['#ff5a10', '#ffa020', '#ffd850'][n % 3]), rnd(-.5, .5), 2, rnd(-.5, .5), g); f.userData.ph = rnd(0, 6); FLAMES.push(f); } }
 // a building goes on whichever side of the pull-in is clear of road and water
 function lot(p) { let best = null; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = p.x + Math.cos(a) * 22, z = p.z + Math.sin(a) * 22; let room = Math.min(roadDist(x, z), 30); for (const d of [-9, 9]) room = Math.min(room, roadDist(x + d, z), roadDist(x, z + d)); if (inWater(x, z)) room -= 40; if (!best || room > best.room) best = { room, x, z }; } return best; }
@@ -118,9 +126,12 @@ for (const id in P) { const p = P[id], l = id === 'whiffin' ? { ...at([1270, 764
   for (let n = 0; n < 6000 && homes.length < 420; n++) { const [p, r] = pick(TOWNS), a = rnd(0, 7), d = rnd(10, r), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (roadDist(x, z) < 13 || taken(x, z) || homes.some(h => Math.hypot(h[0] - x, h[1] - z) < 11)) continue; homes.push([x, z]); }
   for (let n = 0; n < 3000 && hills.length < 130; n++) { const [x, z] = spot(90, 170); if (roadDist(x, z) < 75 || inWater(x, z) || inWater(x + 50, z) || inWater(x - 50, z) || inWater(x, z + 50) || inWater(x, z - 50) || town(x, z)) continue; hills.push([x, z]); }
   const scatter = (geo, mat, list, y, lo, hi, tint) => { const m = new THREE.InstancedMesh(geo, mat, list.length), o = new THREE.Object3D(); list.forEach(([x, z], n) => { const k = rnd(lo, hi); o.position.set(x, y * k + height(x, z), z); o.rotation.y = rnd(0, 6.3); o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(n, o.matrix); if (tint) m.setColorAt(n, new THREE.Color(pick(tint))); }); m.frustumCulled = false; scene.add(m); };
-  scatter(new THREE.ConeGeometry(2.2, 9, 7), lam('#24422c'), trees, 4.5, .6, 1.35); scatter(new THREE.CylinderGeometry(.6, .75, .9, 8), lam('#a8804e'), stumps, .45, .6, 1.3);
+  { // firs: a bare trunk under three ragged skirts, dark against the sky
+    const sizes = trees.map(() => rnd(.6, 1.35)), o = new THREE.Object3D(), tints = ['#ffffff', '#d8c8e8', '#e8e0c8', '#b8c8c0'].map(c => new THREE.Color(c)), shade = trees.map(() => pick(tints));
+    for (const [geo, colour, y] of [[new THREE.CylinderGeometry(.22, .4, 3, 5), '#3a2420', 1.5], [new THREE.ConeGeometry(2.5, 4.6, 7), '#1e3230', 4.2], [new THREE.ConeGeometry(1.9, 4, 7), '#24393a', 6.4], [new THREE.ConeGeometry(1.2, 3.4, 7), '#2c4244', 8.5]]) {
+      const m = new THREE.InstancedMesh(geo, lam(colour), trees.length); trees.forEach(([x, z], n) => { const k = sizes[n]; o.position.set(x, y * k + height(x, z), z); o.rotation.y = n * 1.7 + y; o.scale.setScalar(k); o.updateMatrix(); m.setMatrixAt(n, o.matrix); m.setColorAt(n, shade[n]); }); m.frustumCulled = false; scene.add(m); } } scatter(new THREE.CylinderGeometry(.6, .75, .9, 8), lam('#a8804e'), stumps, .45, .6, 1.3);
   scatter(new THREE.BoxGeometry(5, 3.4, 6), lam('#ffffff'), homes, 1.7, .8, 1.2, ['#d8cfc0', '#8aa0b8', '#c89078', '#9a5a48', '#7a8a6a', '#e8dcc0']);
-  scatter(new THREE.ConeGeometry(48, 34, 9), lam('#2c4a34'), hills, 16, .7, 1.4);
+  scatter(new THREE.ConeGeometry(48, 34, 9), lam('#35304e'), hills, 16, .7, 1.4);
   for (const [x, z] of trees) SOLID.add({ x, z, r: .7, tree: true }); for (const [x, z] of homes) SOLID.add({ x, z, r: 3, tree: true });
   for (let k = 0; k < 8; k++) { const [x, z] = spot(10, 15); if (roadDist(x, z) > 8 && !taken(x, z) && Math.hypot(x - B.x, z - B.z) < 400) fire(x, z, .6); } }
 // highway signs
@@ -265,12 +276,12 @@ function copTick(dt) {
 // ---------------- night, and no overnight parking ----------------
 // Night comes round every few minutes. Joe's car left standing at Whiffin Spit after dark gets towed.
 const DAY = 150, NIGHT = 75, isNight = () => R.time % (DAY + NIGHT) >= DAY;
-const DUSK = new THREE.Color('#c8b49a'), DARK = new THREE.Color('#1c2440'); let dark = 0, wasNight = false;
+const DUSK = new THREE.Color('#9a5a74'), DARK = new THREE.Color('#1c2440'), WHITE = new THREE.Color('#ffffff'), NIGHTSKY = new THREE.Color('#3a4478'); let dark = 0, wasNight = false;
 const towTruck = ride(RIDES[0], '#f0f0f0'); { for (const turn of [0, Math.PI]) { const face = sign(towTruck, 'SUTHERLAND TOWING', '#ffd54a', '#10182c', 4.4, 0, 3.2, 0); face.rotation.y = turn; face.material.side = THREE.FrontSide; } box(towTruck, .25, .25, 2.6, lam('#e0a020'), 0, 1.9, -2.4).rotation.x = -.5; } towTruck.visible = false; scene.add(towTruck);
 function nightTick(dt) {
   const night = isNight();
   if (night !== wasNight) { wasNight = night; for (const c of cars()) note(c, night ? (c.c === 'joe' ? "NIGHT! Don't leave it parked at Whiffin Spit" : 'NIGHT FALLS ON SOOKE') : 'MORNING', 3); }
-  dark = clamp(dark + (night ? dt : -dt) / 4, 0, 1); scene.background.copy(DUSK).lerp(DARK, dark); scene.fog.color.copy(scene.background); sky.intensity = 2.2 - dark * 1.2; sun.intensity = 1.4 - dark * 1.2;
+  dark = clamp(dark + (night ? dt : -dt) / 4, 0, 1); scene.background.copy(DUSK).lerp(DARK, dark); scene.fog.color.copy(scene.background); sky.intensity = 1.9 - dark * 1.0; sun.intensity = 2.1 - dark * 1.8; DOME.material.color.copy(WHITE).lerp(NIGHTSKY, dark);
   let coming = null;
   for (const c of cars()) {
     const parked = night && c.c === 'joe' && !c.job && Math.abs(c.v) < 1 && Math.hypot(c.x - P.whiffin.x, c.z - P.whiffin.z) < 40;
@@ -369,7 +380,7 @@ function drawMap(cv, mine, around) { const g = cv.getContext('2d'), W = cv.width
 // ---------------- screens ----------------
 function drawScreen() { const s = $('#screen'); s.style.display = R.state === 'lobby' || R.state === 'paused' ? 'flex' : 'none';
   if (R.state === 'paused') { s.innerHTML = '<h1>Paused</h1><div class="help"><b>OPTIONS</b> to carry on · <b>○</b> to go back to the start</div>'; return; }
-  s.innerHTML = `<h1>Boneyard Adventures<small>Jordan River to Duncan: get the party stuff, get it back to the bonfire, don't get caught</small></h1>
+  s.innerHTML = `<h1><img class="logo" src="art/logo.webp" alt="Boneyard Adventures, a Phantom Disturbance game" onerror="this.replaceWith('Boneyard Adventures')"><small>Jordan River to Duncan: get the party stuff, get it back to the bonfire, don't get caught</small></h1>
     <div class="slots">${[0, 1, 2, 3].map(n => { const p = PLAYERS.find(p => p.n === n); return p ? `<div class="slot" style="border-color:${RIDES[p.ride].col}"><b>P${n + 1} · <span style="color:#8fe07a">$${career(p.c).cash}</span></b><img src="${ART + p.c}.webp" alt=""><b>◀ ${NAME(p.c)} ▶</b><span>▲ ${RIDES[p.ride].name} ▼</span></div>` : `<div class="slot"><b>P${n + 1}</b><span class="help">Press <b>✕</b><br>to join</span><span></span></div>`; }).join('')}</div>
     <div class="help">Left / right: who you are · Up / down: your ride · <b>OPTIONS</b> start · <b>○</b> leave<br>
     Driving: <b>left stick</b> steer · <b>R2</b> (or ✕) gas · <b>L2</b> brake and reverse · <b>□</b> or <b>R1</b> your weapon · drive through <b>?</b> boxes to reload · <b>△</b> big map · yellow circles on the map are where you need to go<br>
@@ -388,7 +399,7 @@ function view(cam, [x, y, w, h]) { renderer.setViewport(x, innerHeight - y - h, 
   for (const c of cars()) { const r = c.job && c.job.rival; if (r) { r.who.rotation.y = wrapA(Math.atan2(cam.position.x - r.x, cam.position.z - r.z) - r.head); fitted(r.who); } }
   SHAUNA.who.rotation.y = wrapA(Math.atan2(cam.position.x - SHAUNA.x, cam.position.z - SHAUNA.z) - SHAUNA.head);
   for (const t of TRAFFIC) t.g.visible = Math.abs(t.x - cam.position.x) < 300 && Math.abs(t.z - cam.position.z) < 300;
-  renderer.render(scene, cam); }
+  DOME.position.copy(cam.position); renderer.render(scene, cam); }
 let clock = 0, last = performance.now();
 function step(dt) {
   clock += dt;
