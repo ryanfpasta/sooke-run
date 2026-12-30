@@ -97,7 +97,7 @@ function fire(x, z, k) { const g = new THREE.Group(); g.position.set(x, height(x
 // a building goes on whichever side of the pull-in is clear of road and water
 function lot(p) { let best = null; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = p.x + Math.cos(a) * 22, z = p.z + Math.sin(a) * 22; let room = Math.min(roadDist(x, z), 30); for (const d of [-9, 9]) room = Math.min(room, roadDist(x + d, z), roadDist(x, z + d)); if (inWater(x, z)) room -= 40; if (!best || room > best.room) best = { room, x, z }; } return best; }
 function person(who, x, z, h = 1.8, y = 0) { const holder = new THREE.Group(); holder.position.set(x, y, z); scene.add(holder); const m = standee(who, h, holder); m.userData.face = holder; RINGS.push(m); return holder; }
-for (const id in P) { const p = P[id], l = id === 'whiffin' ? { ...at([1270, 764]) } : lot(p), ux = (l.x - p.x) / 22, uz = (l.z - p.z) / 22, g = new THREE.Group(); p.lot = l;
+for (const id in P) { const p = P[id], l = id === 'whiffin' ? { ...at([1270, 764]) } : id === 'cowichan' ? { ...at([130, -1696]) } : lot(p), ux = (l.x - p.x) / 22, uz = (l.z - p.z) / 22, g = new THREE.Group(); p.lot = l;
   g.position.set(l.x, height(l.x, l.z), l.z); g.rotation.y = Math.atan2(-ux, -uz); scene.add(g); if (!['boneyard', 'jordan', 'whiffin'].includes(id)) SOLID.add({ x: l.x, z: l.z, r: 8 });
   flat(new THREE.CircleGeometry(8, 24), lam(id === 'jordan' || id === 'whiffin' ? '#cdbb90' : '#8a7a66'), p.x + ux * 6, height(p.x, p.z) + .04, p.z + uz * 6);
   if (id === 'boneyard') { fire(p.x + ux * 15, p.z + uz * 15, 1.5); for (const [n, who] of ['ross', 'leanne', 'joe', 'kane', 'danni', 'jamie'].entries()) { const a = n / 6 * Math.PI * 2; person(who, p.x + ux * 15 + Math.cos(a) * 4.5, p.z + uz * 15 + Math.sin(a) * 4.5); } sign(g, 'THE BONEYARD', '#2a2018', '#ff9a3a', 11, 0, 5, 0); for (const x of [-5, 5]) box(g, .4, 6, .4, lam('#5a3b24'), x, 3, -.1); }
@@ -124,9 +124,9 @@ for (const id in P) { const p = P[id], l = id === 'whiffin' ? { ...at([1270, 764
 }
 
 // ---------------- the country: forest, towns, hills, slash ----------------
-{ const TOWNS = [[P.village, 110], [P.megamart, 130], [P.barn, 110], [P.victoria, 170], [P.duncan, 110], [P.millbay, 60], [P.cowichan, 60]];
+{ const TOWNS = [[P.village, 110], [P.megamart, 130], [P.barn, 110], [P.victoria, 170], [P.duncan, 110], [P.millbay, 60]];
   const town = (x, z) => TOWNS.some(([p, r]) => Math.hypot(x - p.x, z - p.z) < r), places = Object.values(P);
-  const taken = (x, z) => inWater(x, z) || places.some(p => Math.hypot(x - p.x, z - p.z) < 16 || Math.hypot(x - p.lot.x, z - p.lot.z) < 18);
+  const taken = (x, z) => inWater(x, z) || Math.hypot(x - P.cowichan.x, z - P.cowichan.z) < 48 || places.some(p => Math.hypot(x - p.x, z - p.z) < 16 || Math.hypot(x - p.lot.x, z - p.lot.z) < 18);
   const spot = (near, far) => { const e = pick(EDGES), p = pick(e.pts), a = rnd(0, 7), d = rnd(near, far); return [p.x + Math.cos(a) * d, p.z + Math.sin(a) * d]; };
   const trees = [], stumps = [], homes = [], hills = [], B = P.boneyard;
   for (let n = 0; n < 60000 && trees.length < 9000; n++) { const [x, z] = spot(9, 110); if (roadDist(x, z) < 9 || taken(x, z) || (town(x, z) && Math.random() < .93)) continue; if (Math.hypot(x - B.x, z - B.z) < 130) { if (stumps.length < 700) stumps.push([x, z]); } else trees.push([x, z]); }

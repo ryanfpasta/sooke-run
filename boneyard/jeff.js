@@ -18,6 +18,13 @@ export function jeffPlace(g, sign, scene, RINGS) {
   for (const [x, z, n] of [[7, 1, 4], [8.4, 2.6, 2], [-10, 2, 3]]) for (let k = 0; k < n; k++) add(new THREE.TorusGeometry(.7, .28, 8, 16), tyre, x, .3 + k * .5, z, g).rotation.x = Math.PI / 2;
   for (let k = 0; k < 14; k++) { const x = 6 + (k * 37 % 50) / 10, z = -2 + (k * 23 % 40) / 10; const m = box(g, .5 + k % 3 * .3, .4 + k % 2 * .4, .8, [rust, tin, dark][k % 3], x, .4 + (k % 4) * .25, z); m.rotation.set(k * .3, k, k * .2); }
   const dish = add(new THREE.SphereGeometry(1.8, 18, 8, 0, 7, 0, .9), lam('#c8ccd0', { side: THREE.DoubleSide }), 10, 2.6, 0, g); dish.rotation.x = -2.2; box(g, .2, 2, .2, dark, 10, 1, 0);
+  // the lake front: a beach, a long dock out the back, a boat tied up and a canoe pulled ashore
+  const wood = lam('#8a5a30'), white = lam('#f0ece0');
+  box(g, 26, .06, 5, lam('#cdbb90'), 0, .03, -8.5);
+  box(g, 2.6, .3, 17, wood, -13, .4, -14); for (let z = -9; z >= -22; z -= 3.2) for (const x of [-14.2, -11.8]) box(g, .3, 1.2, .3, dark, x, .4, z);
+  box(g, 6, .3, 2.6, wood, -13, .4, -22);
+  box(g, 2.2, .8, 5, white, -17.5, .45, -18); box(g, 2.25, .2, 5.05, red, -17.5, .75, -18); box(g, 1.6, .7, 1.4, lam('#9fc4d8'), -17.5, 1.2, -17);
+  const canoe = add(new THREE.SphereGeometry(1, 12, 8), lam('#2a7a4a'), -9, .35, -9, g); canoe.scale.set(2.4, .35, .6); canoe.rotation.y = .4;
   // Jeff himself, by the barn door
   g.updateMatrixWorld(true);
   const p = g.localToWorld(new THREE.Vector3(1.6, 0, 4.5)), holder = new THREE.Group(); holder.position.copy(p); scene.add(holder);
