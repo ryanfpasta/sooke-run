@@ -19,6 +19,9 @@ export const MISSIONS = [
   { id: 'jam', who: 'stef', at: 'boneyard', title: 'Jam at the Art Farm', pay: 550,
     ask: "Jam night at my Art Farm! Run the drum kit over to Tillicum Road for me. Three good knocks and it's firewood.", win: 'Welcome to the Art Farm!', jam: true,
     steps: [{ go: 'artfarm', say: 'Haul the drum kit to the Art Farm', knocks: 3, cargo: true, broke: 'CRASH! THAT WAS THE DRUM KIT' }] },
+  { id: 'sharks', who: 'shark', at: 'buffys', title: 'Shark Bark Choir', pay: 500,
+    ask: 'M ũ! (A choir needs three sharks. Fetch my two buddies and get us all to the bonfire.)', win: 'M ũ! M ũ! M ũ!',
+    steps: [{ go: 'whiffin', say: 'Pick up a shark at Whiffin Spit', board: -.55 }, { go: 'jordan', say: 'Pick up a shark at Jordan River', board: .55 }, { go: 'boneyard', say: 'Take the choir to the bonfire' }] },
   { id: 'heat', who: 'joe', at: 'whiffin', title: 'Just like old times', pay: 450,
     ask: "It's Constable Sutherland! Been after me since I was a kid. Get to the Boneyard, and whatever you do, don't stop!", win: 'HA! Still can\'t catch me, Sutherland!',
     steps: [{ go: 'boneyard', say: 'Outrun Constable Sutherland to the Boneyard', chase: true }] },
@@ -31,7 +34,7 @@ export const MISSIONS = [
 ];
 const RING = '#40c8ff', NAME = c => c[0].toUpperCase() + c.slice(1);
 
-export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, note, blip, COPS, goHome, RINGS, BOXES }) {
+export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, note, blip, COPS, goHome, RINGS, BOXES, shark }) {
   // ---------------- the roads as one web of points, for measuring trips and driving the rival ----------------
   const pts = [], nodes = {};
   for (const e of EDGES) e.pts.forEach((p, i) => { const q = { x: p.x, z: p.z, gravel: e.gravel, next: [] }; if (i) { q.next.push(pts[pts.length - 1]); pts[pts.length - 1].next.push(q); } pts.push(q);
@@ -58,6 +61,7 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
   const goalPlace = job => job.go && P[job.go];
   function begin(c, job) { const s = goal(job); job.go = Array.isArray(s.go) ? s.go[Math.floor(Math.random() * s.go.length)] : s.go; job.left = null; job.knocks = s.knocks || 0; job.count = 0;
     if (s.cargo) job.prop = cargo(c.g);
+    if (s.board) { const p = P[job.go]; job.waiting = shark.stand(p.x + 2.5, p.z + 2.5, 2.6); }
     if (s.clock) job.left = Math.round(route(c, P[job.go]).length / 23 + 14);
     if (s.seconds) job.left = s.seconds;
     if (s.dog) { const p = P[job.go]; job.prop = dropMesh('dog'); job.prop.scale.setScalar(2.2); job.prop.position.set(p.x, height(p.x, p.z), p.z); scene.add(job.prop); }
@@ -69,14 +73,17 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
     if (s.race) { const path = route(c, P[job.go]).path, g = new THREE.Group(); g.add(ride(RIDES[1], '#20242c', { flames: true })); const who = standee('ryan', 1.75, g.children[0]); who.position.set(0, 1.15, -.35); scene.add(g);
       job.rival = { g, who, path, at: 0, x: path[0].x, z: path[0].z, head: c.head, v: 0, stun: 3, slow: 0, blind: 0, shield: 0, name: 'Ryan' }; seat(g, job.rival.x, job.rival.z, c.head); } }
   function accept(c, g) { c.job = { m: g.m, giver: g, step: 0, quit: 0 }; begin(c, c.job); note(c, g.m.title.toUpperCase() + '!', 2.5); blip(660, .15); blip(990, .3); }
-  function clear(c) { const job = c.job; if (!job) return; if (job.prop) job.prop.removeFromParent(); if (job.rival) scene.remove(job.rival.g);
+  // sharks ride along in the back until the job is over
+  function board(c, side) { const who = standee('shark', 1.6, c.g); who.position.set(side, 2.1, -1.35); (c.riders = c.riders || []).push(who); shark.bark(); }
+  function clear(c) { const job = c.job; if (!job) return; if (job.waiting) { shark.drop(job.waiting); job.waiting = null; } for (const r of c.riders || []) r.removeFromParent(); c.riders = []; if (job.prop) job.prop.removeFromParent(); if (job.rival) scene.remove(job.rival.g);
     if (job.cops) for (const k of job.cops) if (k.hot) { k.hot = false; if (k.target === c) goHome(k); }
     c.job = null; }
   function fail(c, why) { clear(c); note(c, 'JOB FAILED: ' + why, 3.5); blip(160, .5, 'square', .15); rumble(c.pl, 1, 500); c.cool = 4; }
   function finish(c) { const m = c.job.m, k = career(c.c); k.jobs = k.jobs || {}; const cash = k.jobs[m.id] ? Math.round(m.pay / 2) : m.pay; k.jobs[m.id] = true; saveCareer(); pay(c.c, cash); c.earned += cash; clear(c);
+    if (m.id === 'sharks') for (const t of [0, .35, .7, 1.3]) shark.bark(t);
     if (m.jam) { c.jam = JAM; c.jamPay = cash; c.v = 0; playJam(); }
     note(c, NAME(m.who) + ': "' + m.win + '"  +$' + cash, 4); blip(880, .5); rumble(c.pl, .5, 500); c.cool = 4; }
-  function advance(c) { const job = c.job; if (job.prop) { job.prop.removeFromParent(); job.prop = null; } if (++job.step >= job.m.steps.length) return finish(c); begin(c, job); note(c, goal(job).say.toUpperCase() + '!', 2.5); blip(990, .2); }
+  function advance(c) { const job = c.job; if (job.waiting) { shark.drop(job.waiting); job.waiting = null; board(c, goal(job).board); } if (job.prop) { job.prop.removeFromParent(); job.prop = null; } if (++job.step >= job.m.steps.length) return finish(c); begin(c, job); note(c, goal(job).say.toUpperCase() + '!', 2.5); blip(990, .2); }
 
   return {
     givers, route, accept,

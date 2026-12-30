@@ -6,6 +6,7 @@ import { RIDES, ride, keys, read, rumble, dropMesh } from './rides.js';
 import { ROADS, SEA, PLACES, BOUND, at } from './area.js';
 import { KIDS, FINE, ESCAPE, PAINTS, WEAPONS, SHOP, career, level, saveCareer, buy, pay, shopRows } from './extras.js';
 import { engineSound, engineOff } from './engine.js';
+import { makeShark } from './shark.js';
 import { makeMissions } from './missions.js';
 import { makeOnFoot } from './onfoot.js';
 import { artFarm, stopJam, JAM } from './artfarm.js';
@@ -175,7 +176,8 @@ function seat(g, x, z, head) { const h = height(x, z); g.position.set(x, h, z); 
 
 // ---------------- the cars and the players ----------------
 const PLAYERS = [], COPS = [];
-const JOBS = makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, note: (...a) => note(...a), blip, COPS, goHome: k => goHome(k), RINGS, BOXES });
+const SHARK = makeShark({ scene, RINGS, height, HALF, audio: () => AC, cars: () => cars(), note: (...a) => note(...a) });
+const JOBS = makeMissions({ shark: SHARK, scene, EDGES, P, HALF, height, seat, roadDist, note: (...a) => note(...a), blip, COPS, goHome: k => goHome(k), RINGS, BOXES });
 const R = { state: 'lobby', time: 0 };
 const FOOT = makeOnFoot({ scene, P, EDGES, TRAFFIC, COPS, seat, collide: (c, ox, oz) => collide(c, ox, oz), note: (...a) => note(...a), blip, goHome: k => goHome(k), cars: () => cars() });
 function join(pad) { if (PLAYERS.length >= 4 || PLAYERS.some(p => p.pad === pad)) return; let n = 0; while (PLAYERS.some(p => p.n === n)) n++;
@@ -190,7 +192,7 @@ function start() { if (!PLAYERS.length) return; const p = P.boneyard;
   for (const [n, e] of [1, 2, 3, 5, 5].entries()) { const m = ride(RIDES[1], '#e8e8ee'), lights = [-.35, .35].map((x, k) => add(new THREE.BoxGeometry(.55, .22, .35), basic(k ? '#2060ff' : '#ff2020'), x, 1.95, -.2, m)), at0 = Math.floor(EDGES[e].pts.length * (n === 4 ? .75 : .35)), p0 = EDGES[e].pts[at0];
     sign(m, 'RCMP', '#10182c', '#ffffff', 1.3, 0, .8, -1.77).rotation.y = Math.PI; const tag = new THREE.Group(); tag.visible = false; m.add(tag); for (const turn of [0, Math.PI]) { const face = sign(tag, 'CST. SUTHERLAND', '#ffd54a', '#10182c', 3.6, 0, 3.1, 0); face.rotation.y = turn; face.material.side = THREE.FrontSide; } scene.add(m); COPS.push({ tag, m, lights, e, k: at0, stun: 0, dir: 1, x: p0.x, z: p0.z, head: 0, v: 0, target: null, rest: 8 + n, t: 0 }); }
   R.state = 'drive'; R.time = 0; drawScreen(); layout(); }
-function quit() { for (const c of cars()) engineOff(c); FOOT.reset(); stopJam(); DINNER.car = null; DINNER.wait = 0; leave(); SHAUNA.wait = 30; for (const pl of PLAYERS) if (pl.car) { JOBS.clear(pl.car); scene.remove(pl.car.g); pl.car = null; } for (const k of COPS) scene.remove(k.m); COPS.length = 0; for (const q of [...SHOTS, ...DROPS, ...BLASTS]) scene.remove(q.m); SHOTS = []; DROPS = []; BLASTS = []; R.state = 'lobby'; $('#big').hidden = true; drawScreen(); layout(); }
+function quit() { SHARK.reset(); for (const c of cars()) engineOff(c); FOOT.reset(); stopJam(); DINNER.car = null; DINNER.wait = 0; leave(); SHAUNA.wait = 30; for (const pl of PLAYERS) if (pl.car) { JOBS.clear(pl.car); scene.remove(pl.car.g); pl.car = null; } for (const k of COPS) scene.remove(k.m); COPS.length = 0; for (const q of [...SHOTS, ...DROPS, ...BLASTS]) scene.remove(q.m); SHOTS = []; DROPS = []; BLASTS = []; R.state = 'lobby'; $('#big').hidden = true; drawScreen(); layout(); }
 const cars = () => PLAYERS.map(p => p.car).filter(Boolean);
 function note(c, s, t = 2) { c.note = s; c.noteT = t; }
 
@@ -423,7 +425,8 @@ addEventListener('resize', layout);
 const title = new THREE.PerspectiveCamera(60, 1, .3, 500);
 function view(cam, [x, y, w, h]) { renderer.setViewport(x, innerHeight - y - h, w, h); renderer.setScissor(x, innerHeight - y - h, w, h); cam.aspect = w / h; cam.fov = cam.aspect < 1 ? 75 : 62; cam.updateProjectionMatrix();
   for (const m of RINGS) { m.rotation.y = Math.atan2(cam.position.x - m.userData.face.position.x, cam.position.z - m.userData.face.position.z); fitted(m); }
-  for (const c of cars()) { c.who.rotation.y = wrapA(Math.atan2(cam.position.x - c.x, cam.position.z - c.z) - c.head); fitted(c.who); }
+  for (const c of cars()) { c.who.rotation.y = wrapA(Math.atan2(cam.position.x - c.x, cam.position.z - c.z) - c.head); fitted(c.who);
+    for (const r of c.riders || []) { r.rotation.y = c.who.rotation.y; r.visible = !c.foot; fitted(r); } }
   for (const c of cars()) { const r = c.job && c.job.rival; if (r) { r.who.rotation.y = wrapA(Math.atan2(cam.position.x - r.x, cam.position.z - r.z) - r.head); fitted(r.who); } }
   SHAUNA.who.rotation.y = wrapA(Math.atan2(cam.position.x - SHAUNA.x, cam.position.z - SHAUNA.z) - SHAUNA.head);
   for (const t of TRAFFIC) t.g.visible = Math.abs(t.x - cam.position.x) < 300 && Math.abs(t.z - cam.position.z) < 300;
@@ -444,6 +447,7 @@ function step(dt) {
     const all = cars(); for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) { const p = all[a], q = all[b], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > .001) { const push = (2.4 - d) / 2; p.x -= dx / d * push; p.z -= dz / d * push; q.x += dx / d * push; q.z += dz / d * push; } }
     weaponTick(dt); trafficTick(dt); copTick(dt); for (const c of all) { seat(c.g, c.x, c.z, c.head); c.body.rotation.y = c.stun > 0 ? c.stun * 11 : 0; c.bubble.visible = c.shield > 0; }
     for (const b of BOXES) b.back -= dt; nightTick(dt); exTick(dt); dinnerTick(dt); }
+  if (R.state === 'drive') SHARK.tick(dt);
   for (const c of cars()) engineSound(AC, c, R.state === 'drive' && !c.foot && !c.shop && !(c.jam > 0));
   for (const g of JOBS.givers) { g.bang.rotation.y = clock * 3; g.bang.position.y = 4.4 + Math.sin(clock * 3) * .3; }
   for (const b of BOXES) { b.m.visible = b.back <= 0; b.m.rotation.y = clock * 2; }
@@ -476,4 +480,4 @@ function draw(dt) {
 }
 function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; step(dt); draw(dt); requestAnimationFrame(frame); }
 drawScreen(); layout(); requestAnimationFrame(frame);
-if (/debug/.test(location.search)) window.DBG = { FOOT, DINNER, SHAUNA, JOBS, R, PLAYERS, COPS, TRAFFIC, height, P, EDGES, SOLID, BOXES, inWater, roadDist, shoot, step, draw, cars };
+if (/debug/.test(location.search)) window.DBG = { SHARK, FOOT, DINNER, SHAUNA, JOBS, R, PLAYERS, COPS, TRAFFIC, height, P, EDGES, SOLID, BOXES, inWater, roadDist, shoot, step, draw, cars };
