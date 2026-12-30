@@ -390,6 +390,7 @@ function padHelp() { const n = [...(navigator.getGamepads ? navigator.getGamepad
     <ol><li><b>Easiest:</b> plug it into the computer with its USB cable, then skip to step 3.</li>
     <li><b>Wireless:</b> with the controller off, hold <b>PS</b> + <b>Create</b> (PS5) or <b>PS</b> + <b>Share</b> (PS4) until its light flashes. On the computer open Bluetooth settings (Windows: <i>Settings › Bluetooth &amp; devices › Add device</i>; Mac: <i>System Settings › Bluetooth</i>) and pick <i>DualSense</i> or <i>Wireless Controller</i>.</li>
     <li>Come back here and press <b>✕</b> on the controller. Do the same for each player, up to four.</li></ol>
+    <small><b>Also use it on a PS5 or PS4?</b> Wireless pairing here can take it off your console. To get it back, plug it into the console with the USB cable and press <b>PS</b>. A newer updated PS5 controller can remember both: pair this computer with <b>PS</b> + a spare face button (✕ ○ □ △) held until it flashes, instead of PS + Create.</small><br>
     <small>Nothing happens? Click this page once, press ✕ again, or reload. Chrome and Edge work best.</small></div>`; }
 for (const ev of ['gamepadconnected', 'gamepaddisconnected']) addEventListener(ev, () => { if (R.state === 'lobby') drawScreen(); });
 function drawScreen() { const s = $('#screen'); s.style.display = R.state === 'lobby' || R.state === 'paused' ? 'flex' : 'none';
