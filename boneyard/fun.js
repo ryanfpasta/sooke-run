@@ -58,8 +58,8 @@ export function makeFun({ scene, P, EDGES, HALF, height, inWater, cars, note, bl
   const round = new THREE.CanvasTexture(dot);
   function boom(x, z, n = 1) { for (let k = 0; k < n; k++) { const col = ['#ff4040', '#ffd54a', '#40c8ff', '#8fe07a', '#ff6ad0'][Math.floor(Math.random() * 5)], g = new THREE.BufferGeometry(), v = [], pos = new Float32Array(90 * 3);
     for (let i = 0; i < 90; i++) { const a = Math.random() * 7, u = Math.random() * 2 - 1, r = Math.sqrt(1 - u * u); v.push([Math.cos(a) * r, u, Math.sin(a) * r]); }
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ color: col, map: round, size: .6, fog: false, transparent: true, depthWrite: false })); m.frustumCulled = false;
-    m.position.set(x + Math.random() * 24 - 12, height(x, z) + 17 + Math.random() * 9, z + Math.random() * 24 - 12); m.visible = false; scene.add(m); SPARKS.push({ m, v, t: -k * .45 }); } }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ color: col, map: round, size: .8, fog: false, transparent: true, depthWrite: false })); m.frustumCulled = false;
+    m.position.set(x + Math.random() * 24 - 12, height(x, z) + 9 + Math.random() * 6, z + Math.random() * 24 - 12); m.visible = false; scene.add(m); SPARKS.push({ m, v, t: -k * .45 }); } }
   function sparkTick(dt) { for (let i = SPARKS.length - 1; i >= 0; i--) { const q = SPARKS[i], was = q.t; q.t += dt; if (q.t < 0) continue; if (was < 0 || (was === 0 && q.t > 0)) { q.m.visible = true; blip(120 + Math.random() * 90, .35, 'sawtooth', .09); }
     const a = q.m.geometry.attributes.position, r = 9 * (1 - (1 - Math.min(1, q.t / 1.2)) ** 2); q.v.forEach((d, j) => a.setXYZ(j, d[0] * r, d[1] * r - q.t * q.t * 1.4, d[2] * r)); a.needsUpdate = true; q.m.material.opacity = Math.max(0, 1 - q.t / 1.8);
     if (q.t > 1.8) { scene.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); SPARKS.splice(i, 1); } } }
