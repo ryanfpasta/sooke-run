@@ -6,6 +6,7 @@ import { RIDES, ride, rumble, dropMesh } from './rides.js';
 import { career, saveCareer, pay } from './extras.js';
 import { JAM, cargo, playJam } from './artfarm.js';
 import { falconPart } from './jeff.js';
+import { REMEMBER, dogsSpeak } from './memorial.js';
 
 export const MISSIONS = [
   { id: 'pizza', who: 'leanne', at: 'village', title: 'Cold pizza', pay: 350,
@@ -29,6 +30,12 @@ export const MISSIONS = [
   { id: 'falcon', who: 'dylan', at: 'barn', title: 'A part for the Falcon', pay: 850,
     ask: "The Falcon's hyperdrive is shot. Only one person has that part: Jeff, out at Cowichan Lake.", win: 'She flies! Punch it!',
     steps: [{ go: 'cowichan', say: 'See Jeff about the part, out at Cowichan Lake' }, { go: 'boneyard', say: 'Get the part to the Boneyard. It is fragile!', part: true, knocks: 3, broke: 'CRUNCH! THAT PART WAS ONE OF A KIND' }] },
+  { id: 'dogs', who: 'stef', at: 'artfarm', title: 'Always with us', pay: 300,
+    ask: 'Nootka, Sabian and Darby. Light a lantern for each of them, then bring them home to the fire.', win: 'Good dogs. The best.',
+    steps: [{ go: 'whiffin', say: 'Light a lantern for Nootka at Whiffin Spit', ghost: 'nootkag', seat: [-.65, -1.35] },
+      { go: 'jordan', say: 'Light a lantern for Sabian at Jordan River', ghost: 'sabiang', seat: [.65, -1.35] },
+      { go: 'castle', say: 'Light a lantern for Darby at the Castle', ghost: 'darbyg', seat: [0, -1.75] },
+      { go: 'boneyard', say: 'Bring them home to the bonfire', remember: true }] },
   { id: 'heat', who: 'joe', at: 'whiffin', title: 'Just like old times', pay: 450,
     ask: "It's Constable Sutherland! Been after me since I was a kid. Get to the Boneyard, and whatever you do, don't stop!", win: 'HA! Still can\'t catch me, Sutherland!',
     steps: [{ go: 'boneyard', say: 'Outrun Constable Sutherland to the Boneyard', chase: true }] },
@@ -41,7 +48,7 @@ export const MISSIONS = [
 ];
 const RING = '#40c8ff', NAME = c => c[0].toUpperCase() + c.slice(1);
 
-export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, note, blip, COPS, goHome, RINGS, BOXES, shark, duel, falcon }) {
+export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, note, blip, COPS, goHome, RINGS, BOXES, shark, duel, falcon, audio }) {
   // ---------------- the roads as one web of points, for measuring trips and driving the rival ----------------
   const pts = [], nodes = {};
   for (const e of EDGES) e.pts.forEach((p, i) => { const q = { x: p.x, z: p.z, gravel: e.gravel, next: [] }; if (i) { q.next.push(pts[pts.length - 1]); pts[pts.length - 1].next.push(q); } pts.push(q);
@@ -67,6 +74,7 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
   const goal = job => job.m.steps[job.step];
   const goalPlace = job => job.go && P[job.go];
   function begin(c, job) { const s = goal(job); job.go = Array.isArray(s.go) ? s.go[Math.floor(Math.random() * s.go.length)] : s.go; job.left = null; job.knocks = s.knocks || 0; job.count = 0;
+    if (s.ghost) { const p = P[job.go]; job.waiting = shark.stand(p.x + 2.5, p.z + 2.5, 1.9, s.ghost); }
     if (s.cargo) job.prop = cargo(c.g);
     if (s.part) { job.prop = falconPart(c.g); note(c, 'Jeff: "Had it under the deck since forever. Go easy!"', 3.5); }
     if (s.board) { const p = P[job.go]; job.waiting = shark.stand(p.x + 2.5, p.z + 2.5, 2.6); }
@@ -90,9 +98,10 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
   function finish(c) { const m = c.job.m, k = career(c.c); k.jobs = k.jobs || {}; const cash = k.jobs[m.id] ? Math.round(m.pay / 2) : m.pay; k.jobs[m.id] = true; saveCareer(); pay(c.c, cash); c.earned += cash; clear(c);
     if (m.id === 'sharks') for (const t of [0, .35, .7, 1.3]) shark.bark(t);
     if (m.id === 'falcon') falcon.fly(c);
+    if (m.id === 'dogs') { c.remember = REMEMBER; c.v = 0; dogsSpeak(audio()); }
     if (m.jam) { c.jam = JAM; c.jamPay = cash; c.v = 0; playJam(); }
     note(c, NAME(m.who) + ': "' + m.win + '"  +$' + cash, 4); blip(880, .5); rumble(c.pl, .5, 500); c.cool = 4; }
-  function advance(c) { const job = c.job; if (job.waiting) { shark.drop(job.waiting); job.waiting = null; board(c, goal(job).board); } if (job.prop) { job.prop.removeFromParent(); job.prop = null; } if (++job.step >= job.m.steps.length) return finish(c); begin(c, job); if (!goal(job).part) note(c, goal(job).say.toUpperCase() + '!', 2.5); blip(990, .2); }
+  function advance(c) { const job = c.job; if (job.waiting) { shark.drop(job.waiting); job.waiting = null; const s = goal(job); if (s.ghost) { const who = standee(s.ghost, 1.2, c.g); who.position.set(s.seat[0], 2, s.seat[1]); (c.riders = c.riders || []).push(who); blip(1320, .6); } else board(c, s.board); } if (job.prop) { job.prop.removeFromParent(); job.prop = null; } if (++job.step >= job.m.steps.length) return finish(c); begin(c, job); if (!goal(job).part) note(c, goal(job).say.toUpperCase() + '!', 2.5); blip(990, .2); }
 
   return {
     givers, route, accept,

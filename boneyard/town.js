@@ -9,6 +9,7 @@ import { engineSound, engineOff } from './engine.js';
 import { makeShark } from './shark.js';
 import { makeFalcon } from './falcon.js';
 import { jeffPlace } from './jeff.js';
+import { memorialHtml } from './memorial.js';
 import { newDuel, duelTick, duelHtml } from './duel.js';
 import { makeMissions } from './missions.js';
 import { makeOnFoot } from './onfoot.js';
@@ -182,7 +183,7 @@ function seat(g, x, z, head) { const h = height(x, z); g.position.set(x, h, z); 
 const PLAYERS = [], COPS = [];
 const SHARK = makeShark({ scene, RINGS, height, HALF, audio: () => AC, cars: () => cars(), note: (...a) => note(...a) });
 const FALCON = makeFalcon({ scene, height, audio: () => AC, cars: () => cars(), note: (...a) => note(...a) });
-const JOBS = makeMissions({ falcon: FALCON, duel: (me, foe) => newDuel(me, foe, () => AC), shark: SHARK, scene, EDGES, P, HALF, height, seat, roadDist, note: (...a) => note(...a), blip, COPS, goHome: k => goHome(k), RINGS, BOXES });
+const JOBS = makeMissions({ audio: () => AC, falcon: FALCON, duel: (me, foe) => newDuel(me, foe, () => AC), shark: SHARK, scene, EDGES, P, HALF, height, seat, roadDist, note: (...a) => note(...a), blip, COPS, goHome: k => goHome(k), RINGS, BOXES });
 const R = { state: 'lobby', time: 0 };
 const FOOT = makeOnFoot({ scene, P, EDGES, TRAFFIC, COPS, seat, collide: (c, ox, oz) => collide(c, ox, oz), note: (...a) => note(...a), blip, goHome: k => goHome(k), cars: () => cars() });
 function join(pad) { if (PLAYERS.length >= 4 || PLAYERS.some(p => p.pad === pad)) return; let n = 0; while (PLAYERS.some(p => p.n === n)) n++;
@@ -286,7 +287,7 @@ function copTick(dt) {
     else if (!c) { cruise(k, dt); const sp = k.rest <= 0 && cars().find(c => c.v > 26 && R.time > c.heat && Math.hypot(c.x - k.x, c.z - k.z) < 18 && !COPS.some(o => o.target === c)); if (sp) { k.target = sp; k.t = 0; k.v = sp.v * .6; sp.heat = R.time + 30; FOOT.addStar(sp, 'SPEEDING!'); } }
     else { k.t += dt; k.head += clamp(wrapA(Math.atan2(c.x - k.x, c.z - k.z) - k.head), -3 * dt, 3 * dt); k.v = Math.min(c.r.top * (k.hot ? .82 : 1.05 + .07 * (c.stars || 0)), k.v + 10 * dt); k.x += Math.sin(k.head) * k.v * dt; k.z += Math.cos(k.head) * k.v * dt; SOLID.near(k.x, k.z, s => { if (s.tree) return; const d = Math.hypot(k.x - s.x, k.z - s.z); if (d < s.r + 1.3 && d > .001) { k.x = s.x + (k.x - s.x) / d * (s.r + 1.3); k.z = s.z + (k.z - s.z) / d * (s.r + 1.3); } });
       const d = Math.hypot(c.x - k.x, c.z - k.z);
-      if (c.jam > 0 || c.duel) goHome(k);
+      if (c.jam > 0 || c.duel || c.remember > 0) goHome(k);
       else if (d < 2.8) { pay(c.c, -FINE); c.earned -= FINE; c.v = 0; const lost = c.job ? null : c.list.filter(l => l.got).pop(); if (lost) lost.got = false; note(c, 'BUSTED!  -$' + FINE + (lost ? '  and they took the ' + itemName(lost.it, c).toLowerCase() : ''), 3); blip(160, .5, 'square', .15); rumble(c.pl, 1, 600); JOBS.busted(c); goHome(k); FOOT.clearStars(c); }
       else if (k.hot && d > 70) { k.x = c.x - Math.sin(c.head) * 45; k.z = c.z - Math.cos(c.head) * 45; k.v = c.v * .6; }
       else if (c.stars && !k.hot && d > 90) goHome(k);
@@ -423,7 +424,7 @@ function drawScreen() { const s = $('#screen'); s.style.display = R.state === 'l
     No controller? <b>Space</b> joins: WASD or arrows, Space weapon, Enter starts, T map.<br><small>Roads traced from © OpenStreetMap contributors · Music: "Sock Hop" by Kevin MacLeod (incompetech.com), CC BY 4.0</small></div><a href="./">← Back to the races</a>`; }
 function layout() { renderer.setSize(innerWidth, innerHeight); const hs = R.state === 'lobby' ? [] : cars(), n = hs.length, W = innerWidth, H = innerHeight;
   R.rects = n < 2 ? [[0, 0, W, H]] : n === 2 ? [[0, 0, W / 2, H], [W / 2, 0, W / 2, H]] : [[0, 0, W / 2, H / 2], [W / 2, 0, W / 2, H / 2], [0, H / 2, W / 2, H / 2], [W / 2, H / 2, W / 2, H / 2]];
-  $('#panes').innerHTML = hs.map((c, i) => { const [x, y, w, h] = R.rects[i]; return `<div class="pane" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="who"></div><div class="list"></div><div class="way"><span></span><i>▲</i></div><div class="note"></div><div class="offer job"></div><div class="pos"></div><div class="spd"></div><div class="arm"></div><div class="splat"></div><canvas class="radar" width="360" height="360"></canvas><div class="garage"></div><div class="duel"></div><div class="jam"><img src="artfarm/jam.webp" alt="Jamming at Stef's Art Farm"><p></p></div></div>`; }).join(''); }
+  $('#panes').innerHTML = hs.map((c, i) => { const [x, y, w, h] = R.rects[i]; return `<div class="pane" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="who"></div><div class="list"></div><div class="way"><span></span><i>▲</i></div><div class="note"></div><div class="offer job"></div><div class="pos"></div><div class="spd"></div><div class="arm"></div><div class="splat"></div><canvas class="radar" width="360" height="360"></canvas><div class="garage"></div><div class="memorial"></div><div class="duel"></div><div class="jam"><img src="artfarm/jam.webp" alt="Jamming at Stef's Art Farm"><p></p></div></div>`; }).join(''); }
 addEventListener('resize', layout);
 
 // ---------------- every frame ----------------
@@ -444,16 +445,16 @@ function step(dt) {
   const input = new Map();
   for (const pl of PLAYERS) { const i = read(pl.pad); if (!i) continue; input.set(pl, i); const was = pl.was || pl.prev; const tap = k => i[k] && !was[k]; pl.was = i;
     if (R.state === 'lobby') { if (tap('l') || tap('r')) { let n = CAST.indexOf(pl.c); do n = (n + (tap('r') ? 1 : -1) + CAST.length) % CAST.length; while (PLAYERS.some(p => p !== pl && p.c === CAST[n])); pl.c = CAST[n]; blip(500, .05); drawScreen(); } if (tap('u') || tap('d')) { pl.ride = (pl.ride + (tap('u') ? 1 : RIDES.length - 1)) % RIDES.length; drawScreen(); } if (tap('b')) { location.href = './'; } else if (tap('start')) start(); }
-    else if (R.state === 'drive') { if (tap('start')) { R.state = 'paused'; drawScreen(); } else if (tap('y')) { R.state = 'map'; $('#big').hidden = false; } else if (pl.car && pl.car.duel) pl.car.press = tap('l') ? 'l' : tap('r') ? 'r' : tap('u') ? 'u' : pl.car.press; else if (pl.car && pl.car.shop) shopTap(pl.car, tap); else if (tap('b') && pl.car && atBanners(pl.car)) { pl.car.shop = { pick: 0 }; pl.car.v = 0; blip(660, .1); } else if (tap('b') && pl.car) pl.car.ok = true; else if (pl.car && tap(pl.pad < 0 ? 'next' : 'prev')) FOOT[pl.car.foot ? 'getIn' : 'getOut'](pl.car); }
+    else if (R.state === 'drive') { if (tap('start')) { R.state = 'paused'; drawScreen(); } else if (tap('y')) { R.state = 'map'; $('#big').hidden = false; } else if (pl.car && pl.car.remember > 0) { if (tap('b') && pl.car.remember < 12) pl.car.remember = 0; } else if (pl.car && pl.car.duel) pl.car.press = tap('l') ? 'l' : tap('r') ? 'r' : tap('u') ? 'u' : pl.car.press; else if (pl.car && pl.car.shop) shopTap(pl.car, tap); else if (tap('b') && pl.car && atBanners(pl.car)) { pl.car.shop = { pick: 0 }; pl.car.v = 0; blip(660, .1); } else if (tap('b') && pl.car) pl.car.ok = true; else if (pl.car && tap(pl.pad < 0 ? 'next' : 'prev')) FOOT[pl.car.foot ? 'getIn' : 'getOut'](pl.car); }
     else if (R.state === 'map') { if (tap('y') || tap('b') || tap('start')) { R.state = 'drive'; $('#big').hidden = true; } }
     else if (R.state === 'paused') { if (tap('start')) { R.state = 'drive'; drawScreen(); } else if (tap('b')) quit(); } }
   if (R.state === 'drive') { R.time += dt;
-    for (const c of cars()) { let i = input.get(c.pl) || { steer: 0, gas: 0, brake: 0 }; if (c.shop) { i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); } if (c.duel) { i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); c.shield = Math.max(c.shield, .2); const won = duelTick(c.duel, dt, c.press, () => AC); c.press = null; if (won != null) JOBS.duelOver(c, won); } c.gas = i.gas; if (i.fire) shoot(c); drive(c, dt, i.steer, i.gas, i.brake); errands(c, dt); FOOT.tick(c, dt); JOBS.tick(c, dt, c.ok); c.ok = false; c.noteT -= dt; }
+    for (const c of cars()) { let i = input.get(c.pl) || { steer: 0, gas: 0, brake: 0 }; if (c.shop) { i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); } if (c.remember > 0) { c.remember -= dt; i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); c.shield = Math.max(c.shield, .2); } if (c.duel) { i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); c.shield = Math.max(c.shield, .2); const won = duelTick(c.duel, dt, c.press, () => AC); c.press = null; if (won != null) JOBS.duelOver(c, won); } c.gas = i.gas; if (i.fire) shoot(c); drive(c, dt, i.steer, i.gas, i.brake); errands(c, dt); FOOT.tick(c, dt); JOBS.tick(c, dt, c.ok); c.ok = false; c.noteT -= dt; }
     const all = cars(); for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) { const p = all[a], q = all[b], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > .001) { const push = (2.4 - d) / 2; p.x -= dx / d * push; p.z -= dz / d * push; q.x += dx / d * push; q.z += dz / d * push; } }
     weaponTick(dt); trafficTick(dt); copTick(dt); for (const c of all) { seat(c.g, c.x, c.z, c.head); c.body.rotation.y = c.stun > 0 ? c.stun * 11 : 0; c.bubble.visible = c.shield > 0; }
     for (const b of BOXES) b.back -= dt; nightTick(dt); exTick(dt); dinnerTick(dt); }
   if (R.state === 'drive') { SHARK.tick(dt); FALCON.tick(dt); }
-  for (const c of cars()) engineSound(AC, c, R.state === 'drive' && !c.foot && !c.shop && !c.duel && !(c.jam > 0));
+  for (const c of cars()) engineSound(AC, c, R.state === 'drive' && !c.foot && !c.shop && !c.duel && !(c.remember > 0) && !(c.jam > 0));
   for (const g of JOBS.givers) { g.bang.rotation.y = clock * 3; g.bang.position.y = 4.4 + Math.sin(clock * 3) * .3; }
   for (const b of BOXES) { b.m.visible = b.back <= 0; b.m.rotation.y = clock * 2; }
   const J = P.jordan;
@@ -480,6 +481,7 @@ function draw(dt) {
     const shop = q('.garage'), html = c.shop ? `<b>Banner's Auto Shop</b><span>$${career(c.c).cash}</span>${shopRows(c.c, c.shop.pick)}<small>▲ ▼ choose · ○${c.pl.pad < 0 ? ' (Backspace)' : ''} drive off</small>` : atBanners(c) ? `<b>Banner's Auto Shop</b><small>press ○${c.pl.pad < 0 ? ' (Backspace)' : ''} to shop for upgrades</small>` : '';
     shop.style.display = html && R.state === 'drive' ? 'flex' : 'none'; if (shop.innerHTML !== html) shop.innerHTML = html;
     const fight = q('.duel'), bout = c.duel ? duelHtml(c.duel, c.pl.pad < 0) : ''; fight.style.display = bout ? 'flex' : 'none'; if (fight.innerHTML !== bout) fight.innerHTML = bout;
+    const still = q('.memorial'), words = c.remember > 0 ? memorialHtml(c.pl.pad < 0) : ''; still.style.display = words ? 'flex' : 'none'; if (still.dataset.on !== String(!!words)) { still.innerHTML = words; still.dataset.on = String(!!words); }
     q('.jam').style.display = c.jam > 0 ? 'flex' : 'none'; if (c.jam > 0) q('.jam p').innerHTML = `Stef: "Welcome to the Art Farm! Grab the sticks and keep the beat."<small>+$${c.jamPay} · press ○ to head out${c.pl.pad < 0 ? ' (Backspace)' : ''}</small>`; });
   if (hs.length === 3) { const [x, y, w, h] = R.rects[3]; renderer.setViewport(x, innerHeight - y - h, w, h); renderer.setScissor(x, innerHeight - y - h, w, h); renderer.setClearColor('#1a1410'); renderer.clear(); }
   if (R.state === 'map') drawMap($('#big'), hs);

@@ -12,7 +12,7 @@ export function makeFalcon({ scene, height, audio, cars, note }) {
     g.gain.setValueAtTime(.001, now); g.gain.exponentialRampToValueAtTime(.5, now + 1.4); g.gain.exponentialRampToValueAtTime(.001, now + 3.9); s.connect(f); f.connect(g); g.connect(AC.destination); s.start(); }
   function fly(c) { const fx = Math.sin(c.head), fz = Math.cos(c.head); holder.position.set(c.x - fx * 25, height(c.x, c.z) + 11, c.z - fz * 25); holder.rotation.y = c.head + Math.PI; holder.userData.v = { x: fx * 32, z: fz * 32 }; holder.visible = true; t = 0; whoosh(); note(c, 'THE FALCON!', 1.5); }
   function tick(dt) {
-    if (!holder.visible) { wait -= dt; const out = cars().filter(c => !c.shop && !c.duel && !(c.jam > 0)); if (wait <= 0 && out.length) { fly(out[Math.floor(Math.random() * out.length)]); wait = 35 + Math.random() * 35; } return; }
+    if (!holder.visible) { wait -= dt; const out = cars().filter(c => !c.shop && !c.duel && !(c.remember > 0) && !(c.jam > 0)); if (wait <= 0 && out.length) { fly(out[Math.floor(Math.random() * out.length)]); wait = 35 + Math.random() * 35; } return; }
     t += dt; holder.position.x += holder.userData.v.x * dt; holder.position.z += holder.userData.v.z * dt; holder.position.y += dt * .8; holder.rotation.z = Math.sin(t * 1.6) * .18;
     if (t > 5) holder.visible = false;
   }
