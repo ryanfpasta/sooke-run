@@ -12,9 +12,11 @@ export const MISSIONS = [
   { id: 'pizza', who: 'leanne', at: 'village', title: 'Cold pizza', pay: 350,
     ask: "Pizza's going cold, innit! Get it out to Dylan at Jordan River.", win: 'Still warm. Lovely, innit!',
     steps: [{ go: 'jordan', say: 'Get the pizza to Jordan River', clock: 1 }] },
-  { id: 'nootka', who: 'stef', at: 'jordan', title: 'Find Garry', pay: 450, // id kept so saved progress still counts
-    ask: 'Garry took off after something. Somebody saw him up-island. Bring my boy back to me.', win: 'Good boy! Well, good driver.',
-    steps: [{ go: ['barn', 'millbay', 'megamart'], say: 'Find Garry', dog: 'garry', seat: [0, -1.5] }, { go: 'jordan', say: 'Take Garry back to Stef' }] },
+  { id: 'nootka', who: 'stef', at: 'jordan', title: 'Round up the dogs', pay: 550, // id kept so saved progress still counts
+    ask: 'Garry and Mezzi took off up-island. Watch for a blue glow: the old pack will show you the way.', win: 'The whole pack. Good dogs, all of you.',
+    steps: [{ go: ['barn', 'millbay', 'megamart'], say: 'Follow Nootka to Garry', dog: 'garry', guide: 'nootkag', seat: [-.55, -1.5] },
+      { go: ['castle', 'buffys', 'village'], say: 'Follow Sabian to Mezzi', dog: 'mezzi', guide: 'sabiang', seat: [.55, -1.5] },
+      { go: 'jordan', say: 'Take Garry and Mezzi home. Darby is waiting', guide: 'darbyg' }] },
   { id: 'fireworks', who: 'stef', at: 'castle', title: 'Handle with care', pay: 500,
     ask: 'Get the fireworks from Victoria to the fire. Three good knocks and they go off early.', win: "Not one singed eyebrow. Light 'em up!",
     steps: [{ go: 'victoria', say: 'Pick up the fireworks in Victoria', knocks: 3 }, { go: 'boneyard', say: 'Take them gently to the Boneyard', knocks: 3 }] },
@@ -75,6 +77,8 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
   const goalPlace = job => job.go && P[job.go];
   function begin(c, job) { const s = goal(job); job.go = Array.isArray(s.go) ? s.go[Math.floor(Math.random() * s.go.length)] : s.go; job.left = null; job.knocks = s.knocks || 0; job.count = 0;
     if (s.ghost) { const p = P[job.go]; job.waiting = shark.stand(p.x + 2.5, p.z + 2.5, 1.9, s.ghost); }
+    // a dog who has passed glows beside the spot, showing the way
+    if (s.guide) { const p = P[job.go]; job.guide = shark.stand(p.x - 2.5, p.z + 2.5, 2.2, s.guide); }
     if (s.cargo) job.prop = cargo(c.g);
     if (s.part) { job.prop = falconPart(c.g); note(c, 'Jeff: "Had it under the deck since forever. Go easy!"', 3.5); }
     if (s.board) { const p = P[job.go]; job.waiting = shark.stand(p.x + 2.5, p.z + 2.5, 2.6); }
@@ -91,7 +95,7 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
   function accept(c, g) { c.job = { m: g.m, giver: g, step: 0, quit: 0 }; begin(c, c.job); note(c, g.m.title.toUpperCase() + '!', 2.5); blip(660, .15); blip(990, .3); }
   // sharks ride along in the back until the job is over
   function board(c, side) { const who = standee('shark', 1.6, c.g); who.position.set(side, 2.1, -1.35); (c.riders = c.riders || []).push(who); shark.bark(); }
-  function clear(c) { const job = c.job; if (!job) return; if (job.waiting) { shark.drop(job.waiting); job.waiting = null; } for (const r of c.riders || []) r.removeFromParent(); c.riders = []; if (job.prop) job.prop.removeFromParent(); if (job.rival) scene.remove(job.rival.g);
+  function clear(c) { const job = c.job; if (!job) return; if (job.waiting) { shark.drop(job.waiting); job.waiting = null; } if (job.guide) { shark.drop(job.guide); job.guide = null; } for (const r of c.riders || []) r.removeFromParent(); c.riders = []; if (job.prop) job.prop.removeFromParent(); if (job.rival) scene.remove(job.rival.g);
     if (job.cops) for (const k of job.cops) if (k.hot) { k.hot = false; if (k.target === c) goHome(k); }
     c.job = null; c.duel = null; }
   function fail(c, why) { clear(c); note(c, 'JOB FAILED: ' + why, 3.5); blip(160, .5, 'square', .15); rumble(c.pl, 1, 500); c.cool = 4; }
@@ -101,7 +105,7 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
     if (m.id === 'dogs') { c.remember = REMEMBER; c.v = 0; dogsSpeak(audio()); }
     if (m.jam) { c.jam = JAM; c.jamPay = cash; c.v = 0; playJam(); }
     note(c, NAME(m.who) + ': "' + m.win + '"  +$' + cash, 4); blip(880, .5); rumble(c.pl, .5, 500); c.cool = 4; }
-  function advance(c) { const job = c.job; if (job.waiting) { shark.drop(job.waiting); job.waiting = null; const s = goal(job); if (s.ghost || s.dog) { const who = standee(s.ghost || s.dog, 1.2, c.g); who.position.set(s.seat[0], 2, s.seat[1]); (c.riders = c.riders || []).push(who); blip(1320, .6); } else board(c, s.board); } if (job.prop) { job.prop.removeFromParent(); job.prop = null; } if (++job.step >= job.m.steps.length) return finish(c); begin(c, job); if (!goal(job).part) note(c, goal(job).say.toUpperCase() + '!', 2.5); blip(990, .2); }
+  function advance(c) { const job = c.job; if (job.guide) { shark.drop(job.guide); job.guide = null; } if (job.waiting) { shark.drop(job.waiting); job.waiting = null; const s = goal(job); if (s.ghost || s.dog) { const who = standee(s.ghost || s.dog, 1.2, c.g); who.position.set(s.seat[0], 2, s.seat[1]); (c.riders = c.riders || []).push(who); blip(1320, .6); } else board(c, s.board); } if (job.prop) { job.prop.removeFromParent(); job.prop = null; } if (++job.step >= job.m.steps.length) return finish(c); begin(c, job); if (!goal(job).part) note(c, goal(job).say.toUpperCase() + '!', 2.5); blip(990, .2); }
 
   return {
     givers, route, accept,
