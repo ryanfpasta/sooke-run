@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { ART, TRACKS, build, destroy, standee, fitted, lam, add } from './tracks.js';
 import { makeCity } from './city.js';
 import { RIDES, ride, keys, read, rumble, dropMesh } from './rides.js';
-import { WEAPONS, UPGRADES, PRIZE, ERRAND, FINE, ESCAPE, KIDS, DEAL_PRICE, LUCK, GOODS, POP, PAINTS, MODS, SHOP, career, level, saveCareer, buy, pay } from './extras.js';
+import { WEAPONS, UPGRADES, PRIZE, ERRAND, FINE, ESCAPE, KIDS, DEAL_PRICE, LUCK, GOODS, POP, PAINTS, MODS, SHOP, career, level, saveCareer, buy, pay, shopRows } from './extras.js';
+import { engineSound, engineQuiet, engineOff } from './engine.js';
 const CAST = ['stef', 'dylan', 'ross', 'joe', 'leanne', 'ryan', 'kaylee', 'kane', 'cayden', 'quin', 'jamie', 'imogen', 'tawni', 'danni'];
 const NAME = c => c[0].toUpperCase() + c.slice(1);
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -19,9 +20,8 @@ function unlock() { if (!AC) AC = new (window.AudioContext || window.webkitAudio
 addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
 const soundOn = () => AC && AC.state === 'running';
 function blip(f, d = .1, type = 'triangle', g = .12) { if (!soundOn()) return; const o = AC.createOscillator(), v = AC.createGain(); o.type = type; o.frequency.value = f; v.gain.setValueAtTime(g, AC.currentTime); v.gain.exponentialRampToValueAtTime(.001, AC.currentTime + d); o.connect(v); v.connect(AC.destination); o.start(); o.stop(AC.currentTime + d); }
-function engine(car) { if (!soundOn()) return; if (!car.eng) { const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0; o.connect(f); f.connect(g); g.connect(AC.destination); o.start(); car.eng = { o, g }; }
-  car.eng.o.frequency.setTargetAtTime(45 + Math.abs(car.v) * 4.2 + car.human.n * 3, AC.currentTime, .06); car.eng.g.gain.setTargetAtTime(R.state === 'race' || R.state === 'count' ? .035 : 0, AC.currentTime, .1); }
-function hush() { for (const c of R.cars) if (c.eng) c.eng.g.gain.value = 0; }
+function engine(car) { car.n = car.human.n; engineSound(AC, car, R.state === 'race' || R.state === 'count'); }
+function hush() { for (const c of R.cars) engineQuiet(c); }
 
 // ---------------- the scene and the track ----------------
 const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); document.body.prepend(renderer.domElement);
@@ -35,7 +35,7 @@ function makeCar(c, rideIx, human, slot, col) {
   const r = RIDES[rideIx], mods = human ? career(c).mods || {} : {}; col = PAINTS[mods.paint || 0][1] || col; const g = new THREE.Group(), body = ride(r, col, mods); g.add(body); scene.add(g);
   const who = standee(c, 1.75, body); who.position.set(0, (r.id === 'quad' ? 1.35 : 1.15) + (mods.lift ? .28 : 0), r.id === 'quad' ? -.2 : -.35);
   const i = (T.N - 6 - Math.floor(slot / 2) * 6) % T.N, p = T.at(i, slot % 2 ? 2.4 : -2.4), head = Math.atan2(T.DIR[i].x, T.DIR[i].z);
-  const car = { c, r, human, g, body, who, x: p.x, z: p.z, head, move: head, v: 0, i, prog: i - T.N, lap: 0, up: id => human ? level(c, id) : 0, reload: 4, stun: 0, slow: 0, blind: 0, shield: 0, got: new Set(), tcool: 0, offered: new Set(), offer: null, fx: null, spent: 0, fines: 0, escapes: 0, drift: 0, boost: 0, bounce: 0, bounceV: 0, spin: 0, hole: null, done: 0, rank: slot + 1, col, line: rnd(-2.6, 2.6), skill: rnd(.95, 1.03), wrong: 0 };
+  const car = { c, r, mods, human, g, body, who, x: p.x, z: p.z, head, move: head, v: 0, i, prog: i - T.N, lap: 0, up: id => human ? level(c, id) : 0, reload: 4, stun: 0, slow: 0, blind: 0, shield: 0, got: new Set(), tcool: 0, offered: new Set(), offer: null, fx: null, spent: 0, fines: 0, escapes: 0, drift: 0, boost: 0, bounce: 0, bounceV: 0, spin: 0, hole: null, done: 0, rank: slot + 1, col, line: rnd(-2.6, 2.6), skill: rnd(.95, 1.03), wrong: 0 };
   car.bubble = add(new THREE.SphereGeometry(2.4, 16, 12), new THREE.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: .25, depthWrite: false }), 0, 1, 0, g); car.bubble.visible = false;
   if (human) { car.cam = new THREE.PerspectiveCamera(65, 1, .3, 420); car.camHead = head; }
   place(car); return car; }
@@ -50,7 +50,7 @@ const banner = (s, t = 1.5) => { R.bannerT = t; $('#banner').textContent = s; };
 function join(pad) { if (PLAYERS.length >= 4 || PLAYERS.some(p => p.pad === pad)) return; let n = 0; while (PLAYERS.some(p => p.n === n)) n++;
   const c = CAST.find(c => !PLAYERS.some(p => p.c === c)); PLAYERS.push({ n, pad, c, garage: false, pick: 0, ride: n % RIDES.length, prev: read(pad) || {}, note: '', noteT: 0 }); PLAYERS.sort((a, b) => a.n - b.n); blip(660); drawScreen(); }
 function nextChar(pl, d) { let i = CAST.indexOf(pl.c); do i = (i + d + CAST.length) % CAST.length; while (PLAYERS.some(p => p !== pl && p.c === CAST[i])); pl.c = CAST[i]; blip(500, .05); drawScreen(); }
-function clearCars() { hush(); for (const c of R.cars) { scene.remove(c.g); if (c.eng) c.eng.o.stop(); } R.cars = []; }
+function clearCars() { hush(); for (const c of R.cars) { scene.remove(c.g); engineOff(c); } R.cars = []; }
 function start() { if (!PLAYERS.length) return; clearCars(); clearStuff(); setTrack(trackIx); PLAYERS.forEach(p => p.garage = false);
   const free = CAST.filter(c => !PLAYERS.some(p => p.c === c)).sort(() => Math.random() - .5), bots = FIELD - PLAYERS.length;
   for (let k = 0; k < bots; k++) R.cars.push(makeCar(free[k], k % RIDES.length, null, k, ['#777c84', '#a86a9a', '#2f8f88', '#c9c2ae', '#6a4a8a', '#8a3030'][k]));
@@ -145,9 +145,9 @@ function drive(c, dt, steer, gas, brake) {
   const near = T.nearest(c.x, c.z, c.i, 14), off = near.d > T.HALF + .3 && !T.STOPS.some(s => Math.hypot(c.x - s.x, c.z - s.z) < 5.5);
   const top = c.r.top * (1 + .04 * c.up('engine')) * (off ? .55 + .06 * c.up('tyres') : 1) * (inMud ? .5 : 1) * (c.slow > 0 ? .55 : 1) * pace + (c.boost > 0 ? 7 : 0);
   if (brake > .2 && c.v > 9 && gas > .2 && Math.abs(steer) > .35) { if (!c.drift) c.driftDir = Math.sign(steer); c.drift += dt; } // hold both and steer to slide round
-  else { if (c.drift > .8 && brake <= .2) { c.boost = Math.min(1.4, c.drift * .7); note(c, 'BOOST!'); blip(520, .25, 'sawtooth', .08); } c.drift = 0; }
-  if (gas > .05 && c.v < top) c.v += c.r.acc * (1 + .06 * c.up('engine')) * gas * dt * (c.v < 0 ? 2 : 1);
-  if (brake > .2 && !c.drift) c.v -= (c.v > 0 ? 24 : 7) * brake * dt;
+  else { if (c.drift > .8 && brake <= .2) { c.boost = Math.min(1.4 + .4 * c.up('nitro'), c.drift * .7); note(c, 'BOOST!'); blip(520, .25, 'sawtooth', .08); } c.drift = 0; }
+  if (gas > .05 && c.v < top) c.v += c.r.acc * (1 + .06 * c.up('engine') + .12 * c.up('turbo')) * gas * dt * (c.v < 0 ? 2 : 1);
+  if (brake > .2 && !c.drift) c.v -= (c.v > 0 ? 24 * (1 + .25 * c.up('brakes')) : 7) * brake * dt;
   if (c.boost > 0) { c.boost -= dt; c.v = Math.min(top, c.v + 14 * dt); }
   if (c.v > top) c.v -= Math.min(c.v - top, 18 * dt);
   if (gas <= .05 && brake <= .2) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 5 * dt);
@@ -196,7 +196,7 @@ function drawScreen() {
   else if (R.state === 'over') s.innerHTML = `<h1>Party time!</h1><div class="help">${T.def.name}</div><table>${[...R.cars].sort((a, b) => a.rank - b.rank).map(c => `<tr><td>${ordinal(c.rank)}</td><td>${c.human ? 'P' + (c.human.n + 1) + ' ' : ''}${NAME(c.c)}</td><td>${WEAPONS[c.c].name}</td><td>${c.human ? (c.won < 0 ? '-$' + -c.won : '+$' + c.won) + (c.deals ? ' (Barry $' + c.deals * DEAL_PRICE + ')' : '') + (c.fines ? ' (fined $' + Math.round(c.fines * FINE) + ')' : '') : ''}</td></tr>`).join('')}</table><div class="help"><b>✕</b> race again · <b>○</b> change racers</div>`;
   else if (R.state === 'lobby') s.innerHTML = `<h1>Boneyard Derby<small>Old logging roads, anything with wheels, and a pallet fire at the end</small></h1>
     <div class="tracks">${TRACKS.map((t, k) => `<div class="${k === trackIx ? 'on' : ''}"><b>${t.name}</b><span>${t.blurb}</span></div>`).join('')}</div>
-    <div class="slots">${[0, 1, 2, 3].map(n => { const p = PLAYERS.find(p => p.n === n); return p ? (p.garage ? `<div class="slot auto" style="border-color:#ffd54a"><b>Banner's Auto Shop</b><span>${NAME(p.c)} · <b style="color:#8fe07a">$${career(p.c).cash}</b></span><div class="shop">${UPGRADES.map((u, k) => { const l = level(p.c, u.id); return `<div class="${k === p.pick ? 'on' : ''}">${u.name} ${'★'.repeat(l)}${'☆'.repeat(3 - l)}<em>${l < 3 ? '$' + u.price[l] : 'MAX'}</em></div>`; }).join('')}${MODS.map((m, k) => { const have = (career(p.c).mods || {})[m.id]; return `<div class="${k + UPGRADES.length === p.pick ? 'on' : ''}">${m.id === 'paint' ? 'Paint: ' + PAINTS[have || 0][0] : m.name}<em>${m.id === 'paint' || have === undefined ? '$' + m.price : have ? 'ON' : 'OFF'}</em></div>`; }).join('')}</div><span>${p.pick < UPGRADES.length ? UPGRADES[p.pick].what : 'looks only'} · <b>✕</b> buy</span></div>`
+    <div class="slots">${[0, 1, 2, 3].map(n => { const p = PLAYERS.find(p => p.n === n); return p ? (p.garage ? `<div class="slot auto" style="border-color:#ffd54a"><b>Banner's Auto Shop</b><span>${NAME(p.c)} · <b style="color:#8fe07a">$${career(p.c).cash}</b></span>${shopRows(p.c, p.pick)}</div>`
       : `<div class="slot" style="border-color:${RIDES[p.ride].col}"><b>P${n + 1}${p.pad < 0 ? ' (keys)' : ''} · <span style="color:#8fe07a">$${career(p.c).cash}</span></b><img src="${ART + p.c}.webp" alt=""><b>◀ ${NAME(p.c)} ▶</b><span>▲ ${RIDES[p.ride].name} ▼</span><span style="color:#ffd54a">${WEAPONS[p.c].name}</span></div>`) : `<div class="slot"><b>P${n + 1}</b><span class="help">Press <b>✕</b><br>to join</span><span></span></div>`; }).join('')}</div>
     <div class="help"><b>L1 / R1</b> track · Left / right: who you are · Up / down: your ride · <b>□</b> Banner's Auto Shop · <b>△</b> computer racers: <b>${LEVELS[R.level].name}</b> · <b>OPTIONS</b> start · <b>L2</b> <a href="town.html">open town map</a><br>
     Racing: <b>left stick</b> steer · <b>R2</b> (or ✕) gas · <b>□</b> or <b>R1</b> weapon · <b>L2</b> brake and reverse · gas + L2 + steer to <b>slide</b>, let go of L2 for a boost · <b>△</b> buy from Barry the Burnout<br>
@@ -243,7 +243,7 @@ function step(dt) {
     pl.prev = i; }
   if (R.state === 'count') { const was = Math.ceil(R.count); R.count -= dt; const now = Math.ceil(R.count); if (R.count <= 0) { R.state = 'race'; banner('GO!', 1); blip(880, .5); } else if (now !== was && now <= 3) { banner(String(now), 1); blip(440, .2); } }
   if (R.state === 'race' || R.state === 'over') { R.time += dt;
-    for (const c of R.cars) { if (c.done) botDrive(c, dt); else if (c.human) { const i = input.get(c.human) || { steer: 0, gas: 0, brake: 0 }; if (i.fire) fire(c); if (i.buy) deal(c); drive(c, dt, i.steer, i.gas, i.brake); } else botDrive(c, dt); }
+    for (const c of R.cars) { if (c.done) botDrive(c, dt); else if (c.human) { const i = input.get(c.human) || { steer: 0, gas: 0, brake: 0 }; if (i.fire) fire(c); if (i.buy) deal(c); c.gas = i.gas; drive(c, dt, i.steer, i.gas, i.brake); } else botDrive(c, dt); }
     weaponTick(dt); copTick(dt); errands(); CITY.tick(dt, R.cars, STREET);
     bumps(); rank(); for (const c of R.cars) place(c);
     // the race ends once every person is home (or a minute after the first of them)

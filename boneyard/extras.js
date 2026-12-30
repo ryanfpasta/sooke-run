@@ -21,6 +21,9 @@ export const UPGRADES = [
   { id: 'shocks', name: 'Shocks', what: 'potholes hurt less', price: [250, 600, 1100] },
   { id: 'bumper', name: 'Bumper', what: 'shake off hits faster', price: [250, 600, 1100] },
   { id: 'weapon', name: 'Weapon', what: 'reloads faster', price: [350, 800, 1400] },
+  { id: 'turbo', name: 'Turbo', what: 'quicker off the line', price: [500, 1000, 1800] },
+  { id: 'brakes', name: 'Brakes', what: 'stop harder', price: [200, 500, 900] },
+  { id: 'nitro', name: 'Nitrous', what: 'longer boosts', price: [350, 750, 1300] },
 ];
 // Barry the Burnout hangs about outside the Castle and Buffy's. A buy is a gamble. The kids only ever get offered pop.
 export const KIDS = ['kaylee', 'kane', 'cayden', 'quin'];
@@ -33,7 +36,9 @@ export const GOODS = [
 export const POP = { id: 'pop', name: 'Ice Cold Pop', price: 5, good: 'SUGAR RUSH! Faster', bad: 'SHOOK-UP CAN! Pop everywhere', secs: 10 };
 // Looks you can buy at Banner's Auto Shop (they change nothing but how you look)
 export const PAINTS = [['Stock', null], ['Fire Red', '#d8231a'], ['Midnight', '#1c2250'], ['Lime', '#7ad02a'], ['Hot Pink', '#ff4fa8'], ['Primer Grey', '#8a8d90'], ['Gold', '#d8a81c'], ['Purple', '#6a2a9a']];
-export const MODS = [{ id: 'paint', name: 'Paint', price: 100 }, { id: 'lift', name: 'Big Tyres + Lift', price: 400 }, { id: 'flames', name: 'Flames', price: 250 }, { id: 'lamps', name: 'Roof Lights', price: 200 }];
+export const MODS = [{ id: 'paint', name: 'Paint', price: 100 }, { id: 'lift', name: 'Big Tyres + Lift', price: 400 }, { id: 'flames', name: 'Flames', price: 250 }, { id: 'lamps', name: 'Roof Lights', price: 200 },
+  { id: 'exhaust', name: 'Loud Stacks', price: 150 }, { id: 'bullbar', name: 'Bull Bar', price: 200 }, { id: 'spoiler', name: 'Spoiler', price: 200 }, { id: 'scoop', name: 'Hood Scoop', price: 150 }, { id: 'rims', name: 'Gold Rims', price: 250 },
+  { id: 'glow', name: 'Underglow', price: 300 }, { id: 'antlers', name: 'Hood Antlers', price: 120 }, { id: 'flag', name: 'Jolly Flag', price: 80 }, { id: 'rack', name: 'Roof Rack + Cooler', price: 120 }];
 export const SHOP = UPGRADES.length + MODS.length;
 export const PRIZE = [500, 350, 250, 175, 125, 100], ERRAND = 75, FINE = 150, ESCAPE = 50;
 const KEY = 'pdBoneyard';
@@ -45,3 +50,8 @@ function buyMod(c, m) { const k = career(c), mods = k.mods || (k.mods = {}); if 
   if (k.cash < m.price) return false; k.cash -= m.price; if (m.id === 'paint') mods.paint = ((mods.paint || 0) + 1) % PAINTS.length; else mods[m.id] = true; saveCareer(); return true; }
 export function buy(c, k) { if (k >= UPGRADES.length) return buyMod(c, MODS[k - UPGRADES.length]); const u = UPGRADES[k], l = level(c, u.id); if (l >= 3 || career(c).cash < u.price[l]) return false; career(c).cash -= u.price[l]; career(c).up[u.id] = l + 1; saveCareer(); return true; }
 export function pay(c, amount) { career(c).cash = Math.max(0, career(c).cash + amount); saveCareer(); }
+// the shop list, nine lines at a time so it fits a split screen
+export function shopRows(c, pick, rows = 9) { const k = career(c), all = [...UPGRADES.map((u, i) => { const l = level(c, u.id); return [u.name + ' ' + '★'.repeat(l) + '☆'.repeat(3 - l), l < 3 ? '$' + u.price[l] : 'MAX']; }),
+    ...MODS.map(m => { const have = (k.mods || {})[m.id]; return [m.id === 'paint' ? 'Paint: ' + PAINTS[have || 0][0] : m.name, m.id === 'paint' || have === undefined ? '$' + m.price : have ? 'ON' : 'OFF']; })];
+  const from = Math.max(0, Math.min(pick - (rows >> 1), all.length - rows));
+  return `<div class="shop">${from ? '<div>▲ more</div>' : ''}${all.slice(from, from + rows).map(([a, b], i) => `<div class="${from + i === pick ? 'on' : ''}">${a}<em>${b}</em></div>`).join('')}${from + rows < all.length ? '<div>▼ more</div>' : ''}</div><span>${pick < UPGRADES.length ? UPGRADES[pick].what : 'looks and noise'} · <b>✕</b> buy</span>`; }

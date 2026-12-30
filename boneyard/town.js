@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { ART, lam, add, canvas, standee, fitted } from './tracks.js';
 import { RIDES, ride, keys, read, rumble, dropMesh } from './rides.js';
 import { ROADS, SEA, PLACES, BOUND, at } from './area.js';
-import { KIDS, FINE, ESCAPE, PAINTS, WEAPONS, career, level, saveCareer, pay } from './extras.js';
+import { KIDS, FINE, ESCAPE, PAINTS, WEAPONS, SHOP, career, level, saveCareer, buy, pay, shopRows } from './extras.js';
+import { engineSound, engineOff } from './engine.js';
 import { makeMissions } from './missions.js';
 import { makeOnFoot } from './onfoot.js';
 import { artFarm, stopJam, JAM } from './artfarm.js';
@@ -48,7 +49,7 @@ const itemName = (it, c) => KIDS.includes(c.c) && it.kid ? it.kid : it.name;
 
 // ---------------- sound ----------------
 let AC = null;
-function unlock() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); }
+function unlock() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); if (R.state === 'lobby') setTimeout(drawScreen, 80); }
 addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
 function blip(f, d = .15, type = 'triangle', g = .12) { if (!AC || AC.state !== 'running') return; const o = AC.createOscillator(), v = AC.createGain(); o.type = type; o.frequency.value = f; v.gain.setValueAtTime(g, AC.currentTime); v.gain.exponentialRampToValueAtTime(.001, AC.currentTime + d); o.connect(v); v.connect(AC.destination); o.start(); o.stop(AC.currentTime + d); }
 
@@ -184,12 +185,12 @@ function start() { if (!PLAYERS.length) return; const p = P.boneyard;
   PLAYERS.forEach((pl, k) => { const r = RIDES[pl.ride], mods = career(pl.c).mods || {}, col = PAINTS[mods.paint || 0][1] || r.col, g = new THREE.Group(), body = ride(r, col, mods); g.add(body); scene.add(g);
     const who = standee(pl.c, 1.75, body); who.position.set(0, (r.id === 'quad' ? 1.35 : 1.15) + (mods.lift ? .28 : 0), r.id === 'quad' ? -.2 : -.35);
     const road = EDGES.find(e => e.a === 'boneyard').pts, q = road[5 + k * 3], q2 = road[9 + k * 3], head = Math.atan2(q2.x - q.x, q2.z - q.z);
-    const car = { c: pl.c, r, pl, g, body, who, col, x: q.x, z: q.z, head, camHead: head, v: 0, heat: 0, note: 'GO GET THE PARTY STUFF!', noteT: 3, earned: 0, tcool: 0, reload: 3, stun: 0, slow: 0, blind: 0, shield: 0, boost: 0, cam: new THREE.PerspectiveCamera(65, 1, .3, 500), up: id => level(pl.c, id) };
+    const car = { c: pl.c, r, pl, g, body, who, col, mods, n: pl.n, x: q.x, z: q.z, head, camHead: head, v: 0, heat: 0, note: 'GO GET THE PARTY STUFF!', noteT: 3, earned: 0, tcool: 0, reload: 3, stun: 0, slow: 0, blind: 0, shield: 0, boost: 0, cam: new THREE.PerspectiveCamera(65, 1, .3, 500), up: id => level(pl.c, id) };
     nextList(car); pl.car = car; g.position.set(car.x, 0, car.z); g.rotation.y = head; car.bubble = add(new THREE.SphereGeometry(2.4, 16, 12), new THREE.MeshBasicMaterial({ color: '#7fd8ff', transparent: true, opacity: .25, depthWrite: false }), 0, 1, 0, g); car.bubble.visible = false; });
   for (const [n, e] of [1, 2, 3, 5, 5].entries()) { const m = ride(RIDES[1], '#e8e8ee'), lights = [-.35, .35].map((x, k) => add(new THREE.BoxGeometry(.55, .22, .35), basic(k ? '#2060ff' : '#ff2020'), x, 1.95, -.2, m)), at0 = Math.floor(EDGES[e].pts.length * (n === 4 ? .75 : .35)), p0 = EDGES[e].pts[at0];
     sign(m, 'RCMP', '#10182c', '#ffffff', 1.3, 0, .8, -1.77).rotation.y = Math.PI; const tag = new THREE.Group(); tag.visible = false; m.add(tag); for (const turn of [0, Math.PI]) { const face = sign(tag, 'CST. SUTHERLAND', '#ffd54a', '#10182c', 3.6, 0, 3.1, 0); face.rotation.y = turn; face.material.side = THREE.FrontSide; } scene.add(m); COPS.push({ tag, m, lights, e, k: at0, stun: 0, dir: 1, x: p0.x, z: p0.z, head: 0, v: 0, target: null, rest: 8 + n, t: 0 }); }
   R.state = 'drive'; R.time = 0; drawScreen(); layout(); }
-function quit() { FOOT.reset(); stopJam(); DINNER.car = null; DINNER.wait = 0; leave(); SHAUNA.wait = 30; for (const pl of PLAYERS) if (pl.car) { JOBS.clear(pl.car); scene.remove(pl.car.g); pl.car = null; } for (const k of COPS) scene.remove(k.m); COPS.length = 0; for (const q of [...SHOTS, ...DROPS, ...BLASTS]) scene.remove(q.m); SHOTS = []; DROPS = []; BLASTS = []; R.state = 'lobby'; $('#big').hidden = true; drawScreen(); layout(); }
+function quit() { for (const c of cars()) engineOff(c); FOOT.reset(); stopJam(); DINNER.car = null; DINNER.wait = 0; leave(); SHAUNA.wait = 30; for (const pl of PLAYERS) if (pl.car) { JOBS.clear(pl.car); scene.remove(pl.car.g); pl.car = null; } for (const k of COPS) scene.remove(k.m); COPS.length = 0; for (const q of [...SHOTS, ...DROPS, ...BLASTS]) scene.remove(q.m); SHOTS = []; DROPS = []; BLASTS = []; R.state = 'lobby'; $('#big').hidden = true; drawScreen(); layout(); }
 const cars = () => PLAYERS.map(p => p.car).filter(Boolean);
 function note(c, s, t = 2) { c.note = s; c.noteT = t; }
 
@@ -205,8 +206,8 @@ function drive(c, dt, steer, gas, brake) {
   const road = nearRoad(c.x, c.z), off = road.d > HALF + .5 && !Object.values(P).some(p => Math.hypot(c.x - p.x, c.z - p.z) < 14);
   // highways are where you open it up
   const top = c.r.top * (1 + .04 * c.up('engine')) * (off ? .55 + .06 * c.up('tyres') : road.gravel ? 1 : 1.45) * (c.slow > 0 ? .55 : 1) * (1 - clamp((height(c.x + Math.sin(c.head), c.z + Math.cos(c.head)) - height(c.x, c.z)) * (c.v < 0 ? -1 : 1), -.2, .2)) + (c.boost > 0 ? 9 : 0);
-  if (gas > .05 && c.v < top) c.v += c.r.acc * (1 + .06 * c.up('engine')) * gas * dt * (c.v < 0 ? 2 : 1);
-  if (brake > .2) c.v -= (c.v > 0 ? 24 : 7) * brake * dt;
+  if (gas > .05 && c.v < top) c.v += c.r.acc * (1 + .06 * c.up('engine') + .12 * c.up('turbo')) * gas * dt * (c.v < 0 ? 2 : 1);
+  if (brake > .2) c.v -= (c.v > 0 ? 24 * (1 + .25 * c.up('brakes')) : 7) * brake * dt;
   if (c.boost > 0) { c.boost -= dt; c.v = Math.min(top, c.v + 16 * dt); }
   if (c.v > top) c.v -= Math.min(c.v - top, 18 * dt);
   if (gas <= .05 && brake <= .2) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 5 * dt);
@@ -216,8 +217,16 @@ function drive(c, dt, steer, gas, brake) {
   // gravity: slower going up, faster coming down
   const slope = height(c.x + Math.sin(c.head), c.z + Math.cos(c.head)) - height(c.x, c.z);
   if (Math.abs(c.v) > .5 || gas > .05) c.v -= slope * 9 * dt;
-  for (const b of BOXES) if (b.back <= 0 && Math.abs(c.x - b.x) < 2.6 && Math.abs(c.z - b.z) < 2.6) { b.back = 15; c.reload = 0; c.boost = Math.max(c.boost, 1.2); note(c, WEAPONS[c.c].name.toUpperCase() + ' LOADED!', 1.2); blip(740, .2); JOBS.box(c); }
+  for (const b of BOXES) if (b.back <= 0 && Math.abs(c.x - b.x) < 2.6 && Math.abs(c.z - b.z) < 2.6) { b.back = 15; c.reload = 0; c.boost = Math.max(c.boost, 1.2 + .5 * c.up('nitro')); note(c, WEAPONS[c.c].name.toUpperCase() + ' LOADED!', 1.2); blip(740, .2); JOBS.box(c); }
 }
+
+// ---------------- Banner's Auto Shop: pull in, stop, press ○ ----------------
+const atBanners = c => !c.foot && Math.abs(c.v) < 2 && Math.hypot(c.x - P.banners.x, c.z - P.banners.z) < 8;
+// put the vehicle together again with whatever has been bought
+function refit(c) { const mods = career(c.c).mods || {}, col = PAINTS[mods.paint || 0][1] || c.r.col, old = c.body; c.mods = mods; c.col = col; c.body = ride(c.r, col, mods); c.g.remove(old); c.g.add(c.body); c.body.add(c.who);
+  c.who.position.set(0, (c.r.id === 'quad' ? 1.35 : 1.15) + (mods.lift ? .28 : 0), c.r.id === 'quad' ? -.2 : -.35); }
+function shopTap(c, tap) { if (tap('u')) c.shop.pick = (c.shop.pick + SHOP - 1) % SHOP; else if (tap('d')) c.shop.pick = (c.shop.pick + 1) % SHOP;
+  else if (tap('a')) { if (buy(c.c, c.shop.pick)) { refit(c); blip(880, .25); } else blip(110, .2, 'square'); } else if (tap('b') || tap('start')) { c.shop = null; blip(330, .08); } }
 
 // ---------------- everyone's weapon, same as in the races ----------------
 let SHOTS = [], DROPS = [], BLASTS = [];
@@ -401,12 +410,13 @@ function drawScreen() { const s = $('#screen'); s.style.display = R.state === 'l
     <div class="help">Left / right: who you are · Up / down: your ride · <b>OPTIONS</b> start · <b>○</b> leave<br>
     Driving: <b>left stick</b> steer · <b>R2</b> (or ✕) gas · <b>L2</b> brake and reverse · <b>□</b> or <b>R1</b> your weapon · drive through <b>?</b> boxes to reload · <b>△</b> big map · yellow circles on the map are where you need to go<br>
     <b>L1</b> (keyboard <b>E</b>) get out and walk, or borrow any car · cause trouble and you earn <b>★</b> · outrun the RCMP or get a respray at Banner's<br>
+    Stop at <b>Banner's</b> and press <b>○</b> to upgrade your ride · engine sound starts once you click the page or press a key<br>
     Money, upgrades and finished jobs <b>save by themselves</b> on this device<br>
     <b>Missions:</b> family members with blue rings have jobs for you · pull in and press <b>○</b><br>
     No controller? <b>Space</b> joins: WASD or arrows, Space weapon, Enter starts, T map.<br><small>Roads traced from © OpenStreetMap contributors · Music: "Sock Hop" by Kevin MacLeod (incompetech.com), CC BY 4.0</small></div><a href="./">← Back to the races</a>`; }
 function layout() { renderer.setSize(innerWidth, innerHeight); const hs = R.state === 'lobby' ? [] : cars(), n = hs.length, W = innerWidth, H = innerHeight;
   R.rects = n < 2 ? [[0, 0, W, H]] : n === 2 ? [[0, 0, W / 2, H], [W / 2, 0, W / 2, H]] : [[0, 0, W / 2, H / 2], [W / 2, 0, W / 2, H / 2], [0, H / 2, W / 2, H / 2], [W / 2, H / 2, W / 2, H / 2]];
-  $('#panes').innerHTML = hs.map((c, i) => { const [x, y, w, h] = R.rects[i]; return `<div class="pane" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="who"></div><div class="list"></div><div class="way"><span></span><i>▲</i></div><div class="note"></div><div class="offer job"></div><div class="pos"></div><div class="spd"></div><div class="arm"></div><div class="splat"></div><canvas class="radar" width="360" height="360"></canvas><div class="jam"><img src="artfarm/jam.webp" alt="Jamming at Stef's Art Farm"><p></p></div></div>`; }).join(''); }
+  $('#panes').innerHTML = hs.map((c, i) => { const [x, y, w, h] = R.rects[i]; return `<div class="pane" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div class="who"></div><div class="list"></div><div class="way"><span></span><i>▲</i></div><div class="note"></div><div class="offer job"></div><div class="pos"></div><div class="spd"></div><div class="arm"></div><div class="splat"></div><canvas class="radar" width="360" height="360"></canvas><div class="garage"></div><div class="jam"><img src="artfarm/jam.webp" alt="Jamming at Stef's Art Farm"><p></p></div></div>`; }).join(''); }
 addEventListener('resize', layout);
 
 // ---------------- every frame ----------------
@@ -426,14 +436,15 @@ function step(dt) {
   const input = new Map();
   for (const pl of PLAYERS) { const i = read(pl.pad); if (!i) continue; input.set(pl, i); const was = pl.was || pl.prev; const tap = k => i[k] && !was[k]; pl.was = i;
     if (R.state === 'lobby') { if (tap('l') || tap('r')) { let n = CAST.indexOf(pl.c); do n = (n + (tap('r') ? 1 : -1) + CAST.length) % CAST.length; while (PLAYERS.some(p => p !== pl && p.c === CAST[n])); pl.c = CAST[n]; blip(500, .05); drawScreen(); } if (tap('u') || tap('d')) { pl.ride = (pl.ride + (tap('u') ? 1 : RIDES.length - 1)) % RIDES.length; drawScreen(); } if (tap('b')) { location.href = './'; } else if (tap('start')) start(); }
-    else if (R.state === 'drive') { if (tap('start')) { R.state = 'paused'; drawScreen(); } else if (tap('y')) { R.state = 'map'; $('#big').hidden = false; } else if (tap('b') && pl.car) pl.car.ok = true; else if (pl.car && tap(pl.pad < 0 ? 'next' : 'prev')) FOOT[pl.car.foot ? 'getIn' : 'getOut'](pl.car); }
+    else if (R.state === 'drive') { if (tap('start')) { R.state = 'paused'; drawScreen(); } else if (tap('y')) { R.state = 'map'; $('#big').hidden = false; } else if (pl.car && pl.car.shop) shopTap(pl.car, tap); else if (tap('b') && pl.car && atBanners(pl.car)) { pl.car.shop = { pick: 0 }; pl.car.v = 0; blip(660, .1); } else if (tap('b') && pl.car) pl.car.ok = true; else if (pl.car && tap(pl.pad < 0 ? 'next' : 'prev')) FOOT[pl.car.foot ? 'getIn' : 'getOut'](pl.car); }
     else if (R.state === 'map') { if (tap('y') || tap('b') || tap('start')) { R.state = 'drive'; $('#big').hidden = true; } }
     else if (R.state === 'paused') { if (tap('start')) { R.state = 'drive'; drawScreen(); } else if (tap('b')) quit(); } }
   if (R.state === 'drive') { R.time += dt;
-    for (const c of cars()) { const i = input.get(c.pl) || { steer: 0, gas: 0, brake: 0 }; if (i.fire) shoot(c); drive(c, dt, i.steer, i.gas, i.brake); errands(c, dt); FOOT.tick(c, dt); JOBS.tick(c, dt, c.ok); c.ok = false; c.noteT -= dt; }
+    for (const c of cars()) { let i = input.get(c.pl) || { steer: 0, gas: 0, brake: 0 }; if (c.shop) { i = { steer: 0, gas: 0, brake: 0 }; c.v = 0; c.stun = Math.max(c.stun, .15); } c.gas = i.gas; if (i.fire) shoot(c); drive(c, dt, i.steer, i.gas, i.brake); errands(c, dt); FOOT.tick(c, dt); JOBS.tick(c, dt, c.ok); c.ok = false; c.noteT -= dt; }
     const all = cars(); for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) { const p = all[a], q = all[b], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > .001) { const push = (2.4 - d) / 2; p.x -= dx / d * push; p.z -= dz / d * push; q.x += dx / d * push; q.z += dz / d * push; } }
     weaponTick(dt); trafficTick(dt); copTick(dt); for (const c of all) { seat(c.g, c.x, c.z, c.head); c.body.rotation.y = c.stun > 0 ? c.stun * 11 : 0; c.bubble.visible = c.shield > 0; }
     for (const b of BOXES) b.back -= dt; nightTick(dt); exTick(dt); dinnerTick(dt); }
+  for (const c of cars()) engineSound(AC, c, R.state === 'drive' && !c.foot && !c.shop && !(c.jam > 0));
   for (const g of JOBS.givers) { g.bang.rotation.y = clock * 3; g.bang.position.y = 4.4 + Math.sin(clock * 3) * .3; }
   for (const b of BOXES) { b.m.visible = b.back <= 0; b.m.rotation.y = clock * 2; }
   const J = P.jordan;
@@ -457,6 +468,8 @@ function draw(dt) {
     q('.note').textContent = c.noteT > 0 ? c.note : ''; q('.spd').textContent = c.foot ? 'On foot' : Math.round(Math.abs(c.v) * 3.6) + ' km/h'; q('.arm').textContent = WEAPONS[c.c].name + (c.reload > 0 ? '  ' + Math.ceil(c.reload) : '  READY'); q('.arm').style.color = c.reload > 0 ? '#aaa' : '#8fe07a';
     if (c.foot) { const n = FOOT.near(c), key = c.pl.pad < 0 ? 'E' : 'L1'; q('.arm').textContent = n ? key + (n.p ? ': get back in' : ': borrow this car') : 'Walk up to a car'; } q('.splat').style.opacity = Math.min(1, c.blind);
     drawMap(q('.radar'), [c], c);
+    const shop = q('.garage'), html = c.shop ? `<b>Banner's Auto Shop</b><span>$${career(c.c).cash}</span>${shopRows(c.c, c.shop.pick)}<small>▲ ▼ choose · ○${c.pl.pad < 0 ? ' (Backspace)' : ''} drive off</small>` : atBanners(c) ? `<b>Banner's Auto Shop</b><small>press ○${c.pl.pad < 0 ? ' (Backspace)' : ''} to shop for upgrades</small>` : '';
+    shop.style.display = html && R.state === 'drive' ? 'flex' : 'none'; if (shop.innerHTML !== html) shop.innerHTML = html;
     q('.jam').style.display = c.jam > 0 ? 'flex' : 'none'; if (c.jam > 0) q('.jam p').innerHTML = `Stef: "Welcome to the Art Farm! Grab the sticks and keep the beat."<small>+$${c.jamPay} · press ○ to head out${c.pl.pad < 0 ? ' (Backspace)' : ''}</small>`; });
   if (hs.length === 3) { const [x, y, w, h] = R.rects[3]; renderer.setViewport(x, innerHeight - y - h, w, h); renderer.setScissor(x, innerHeight - y - h, w, h); renderer.setClearColor('#1a1410'); renderer.clear(); }
   if (R.state === 'map') drawMap($('#big'), hs);

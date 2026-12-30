@@ -12,7 +12,7 @@ export const RIDES = [
 const STEPS = (() => { const t = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 const toon = (color, o = {}) => new THREE.MeshToonMaterial(Object.assign({ color, gradientMap: STEPS }, o)), basic = c => new THREE.MeshBasicMaterial({ color: c });
 const INK = new THREE.MeshBasicMaterial({ color: '#140c10', side: THREE.BackSide });
-const TYRE = toon('#1d1a1c'), RIM = toon('#d8c8a8'), GLASS = toon('#b8d8e8', { transparent: true, opacity: .38 }), CHROME = toon('#e4e0d8'), DARK = toon('#2a2224'), BED = toon('#5a3424'), WOOD = toon('#a8743a'), LAMP = basic('#fff2b0'), TAIL = basic('#ff2a1a');
+const GOLD = toon('#ffc421'), BONE = toon('#efe6cc'), PIPE = toon('#b8bcc4'), GLOW = new THREE.MeshBasicMaterial({ color: '#b040ff', transparent: true, opacity: .55, depthWrite: false }), TYRE = toon('#1d1a1c'), RIM = toon('#d8c8a8'), GLASS = toon('#b8d8e8', { transparent: true, opacity: .38 }), CHROME = toon('#e4e0d8'), DARK = toon('#2a2224'), BED = toon('#5a3424'), WOOD = toon('#a8743a'), LAMP = basic('#fff2b0'), TAIL = basic('#ff2a1a');
 // a shell a little bigger than the part, seen from the inside, reads as a drawn outline
 function ink(m, t = .035) { const g = m.geometry; g.computeBoundingBox(); const size = g.boundingBox.getSize(new THREE.Vector3()), mid = g.boundingBox.getCenter(new THREE.Vector3()), k = new THREE.Vector3(1 + 2 * t / Math.max(size.x, .05), 1 + 2 * t / Math.max(size.y, .05), 1 + 2 * t / Math.max(size.z, .05));
   const o = new THREE.Mesh(g, INK); o.scale.copy(k); o.position.set(mid.x * (1 - k.x), mid.y * (1 - k.y), mid.z * (1 - k.z)); m.add(o); return m; }
@@ -38,7 +38,7 @@ export function ride(r, col, mods = {}) { const g = new THREE.Group(), lift = mo
   const disc = (rad, deep, m, x, y, z, parent = up, n = 14) => { const c = add(new THREE.CylinderGeometry(rad, rad, deep, n), m, x, y, z, parent); c.rotation.x = Math.PI / 2; return c; };
   const rod = (w, a, b, m) => { const dz = b[0] - a[0], dy = b[1] - a[1], o = box(w, Math.hypot(dz, dy), w, m, a[2] || 0, (a[1] + b[1]) / 2, (a[0] + b[0]) / 2); o.rotation.x = Math.atan2(dz, dy); return o; };
   const wheel = (x, z, r0) => { const rad = mods.lift ? r0 * 1.4 : r0, w = new THREE.Group(); w.position.set(x, rad, z); w.rotation.z = Math.PI / 2; g.add(w);
-    ink(add(new THREE.CylinderGeometry(rad, rad, .36, 18), TYRE, 0, 0, 0, w), .03); add(new THREE.CylinderGeometry(rad * .6, rad * .6, .38, 14), RIM, 0, 0, 0, w); add(new THREE.CylinderGeometry(rad * .26, rad * .3, .46, 10), CHROME, 0, 0, 0, w);
+    ink(add(new THREE.CylinderGeometry(rad, rad, .36, 18), TYRE, 0, 0, 0, w), .03); add(new THREE.CylinderGeometry(rad * .6, rad * .6, .38, 14), mods.rims ? GOLD : RIM, 0, 0, 0, w); add(new THREE.CylinderGeometry(rad * .26, rad * .3, .46, 10), CHROME, 0, 0, 0, w);
     for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; add(new THREE.CylinderGeometry(rad * .09, rad * .09, .39, 6), DARK, Math.cos(a) * rad * .43, 0, Math.sin(a) * rad * .43, w); } };
   const quad = r.id === 'quad', truck = r.id === 'pickup';
   if (quad) { box(.8, .4, 1.4, paint, 0, .65, 0); box(.5, .2, .7, DARK, 0, .93, -.15); box(.9, .08, .1, CHROME, 0, 1.25, .5); box(.1, .5, .1, CHROME, 0, 1.0, .5); disc(.13, .1, LAMP, 0, 1.0, .72);
@@ -68,6 +68,15 @@ export function ride(r, col, mods = {}) { const g = new THREE.Group(), lift = mo
     bare(.5, .16, .02, toon('#e8e4d8'), 0, .56, -2.01); bare(.12, .12, .3, DARK, .55, .46, -1.9); }
   if (mods.flames) for (const sx of [-1, 1]) { const x = sx * (quad ? .41 : .935); [['#ff3a0a', 1.5, .34, 0], ['#ffa01a', 1.1, .24, .006], ['#ffe04a', .7, .14, .012]].forEach(([c, len, h, out]) => { for (let k = 0; k < 3; k++) { const f = add(new THREE.ConeGeometry(h / 2, len * (1 - k * .2), 3), basic(c), x + sx * out, (quad ? .65 : .66 + k * .13), (quad ? .2 : 1.0) - k * .12 - len / 2, up); f.rotation.x = -Math.PI / 2; f.scale.set(.12, 1, .7); } }); }
   if (mods.lamps) { const y = quad ? 1.33 : truck ? 1.93 : 1.86, z = quad ? .5 : .2; box(quad ? .8 : 1.5, .07, .1, DARK, 0, y, z); for (let k = 0; k < 4; k++) box(quad ? .16 : .26, .2, .14, LAMP, (k - 1.5) * (quad ? .22 : .4), y + .13, z); }
+  // the rest of Banner's catalogue
+  if (mods.exhaust) for (const x of quad ? [.34] : [-.78, .78]) { const z = quad ? -.66 : truck ? -.42 : -1.7, h = quad ? .7 : truck ? 1.25 : .9; ink(add(new THREE.CylinderGeometry(.09, .09, h, 10), PIPE, x, (truck ? 1.55 : 1.2), z, up), .025); add(new THREE.CylinderGeometry(.07, .07, .03, 10), DARK, x, (truck ? 1.55 : 1.2) + h / 2 + .01, z, up); }
+  if (mods.bullbar) { const z = quad ? .98 : 2.1, w = quad ? .9 : 1.7; for (const y of [.62, .98]) box(w, .08, .08, DARK, 0, y, z); for (const x of [-w * .3, w * .3]) box(.09, .62, .09, DARK, x, .76, z); }
+  if (mods.spoiler) { const z = quad ? -.82 : -1.74, y = quad ? 1.22 : 1.66; for (const x of [-.6, .6]) box(.08, .36, .12, DARK, quad ? x * .5 : x, y - .2, z); box(quad ? .9 : 1.78, .07, .34, paint, 0, y, z); }
+  if (mods.scoop) { const y = quad ? .9 : 1.27, z = quad ? .42 : 1.22; box(quad ? .4 : .62, .16, .5, paint, 0, y, z); bare(quad ? .3 : .48, .08, .03, DARK, 0, y + .01, z + .26); }
+  if (mods.glow) { bare(quad ? 1.2 : 2.3, .02, quad ? 1.8 : 4, GLOW, 0, .06 - lift, 0); }
+  if (mods.antlers) for (const sx of [-1, 1]) { const y = quad ? 1.3 : 1.35, z = quad ? .55 : 1.62; rod(.07, [z, y - .1, sx * .12], [z, y + .2, sx * .12], BONE); for (const [dx, dy] of [[.22, .16], [.4, .34], [.52, .2]]) { const t = box(.06, .3, .06, BONE, sx * (.12 + dx), y + dy, z); t.rotation.z = -sx * .7; } box(.4, .06, .06, BONE, sx * .32, y + .2, z); }
+  if (mods.flag) { const x = quad ? -.3 : -.82, z = quad ? -.68 : -1.72; box(.04, 1.7, .04, PIPE, x, 2.1, z); bare(.03, .42, .62, DARK, x, 2.72, z - .33); bare(.04, .14, .14, BONE, x, 2.74, z - .33); }
+  if (mods.rack) { const y = quad ? 1.02 : truck ? 1.96 : 1.9, z = quad ? -.6 : truck ? .2 : -.35; box(quad ? .7 : 1.6, .06, quad ? .4 : .7, DARK, 0, y, z); box(quad ? .5 : .66, .3, quad ? .34 : .44, toon('#2a78c8'), quad ? 0 : -.3, y + .19, z); box(quad ? .52 : .7, .08, quad ? .36 : .48, toon('#e8e8e8'), quad ? 0 : -.3, y + .38, z); }
   return g; }
 export const keys = {}; addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (e.code === 'KeyF' && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); }); addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const dead = v => Math.abs(v) < .12 ? 0 : v;
