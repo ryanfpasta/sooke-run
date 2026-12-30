@@ -59,6 +59,8 @@ export const PLACES = {
   whiffin: { name: 'Whiffin Spit', p: [1256, 759], col: '#e0c080', lab: [36, 30] },
   timmys: { name: "Timmy's", p: [1254, 630], col: '#c8202a', lab: [-4, -22] },
   home: { name: 'Home Base', p: [1004, 648], col: '#ff5aa0', lab: [-58, -10] },
+  casino: { name: 'The Casino', p: [2070, 315], col: '#e8b820', lab: [0, -24] },
+  nanna: { name: "Nanna's Condo", p: [2200, 285], col: '#c090e0', lab: [8, -24] },
   buffys: { name: "Buffy's", p: [1100, 670], col: '#e05a48', lab: [-54, 4] },
   megamart: { name: 'Mega Mart', p: [1940, 252], col: '#3a8ad8', lab: [30, -24] },
   barn: { name: 'Builder Barn', p: [1990, 330], col: '#e08a20', lab: [6, 32] },

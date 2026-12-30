@@ -34,6 +34,11 @@ export const MISSIONS = [
   { id: 'dance', who: 'kaylee', at: 'victoria', title: 'Dance-off', pay: 500,
     ask: 'I made up a new dance! Meet me at the bonfire and see if you can keep up.', win: "You've got MOVES!",
     steps: [{ go: 'boneyard', say: 'Dance with Kaylee at the bonfire', dance: true }] },
+  { id: 'nanna', who: 'mom', at: 'nanna', title: "Nanna's lucky night", pay: 600,
+    ask: "I'm feeling lucky tonight, dear. Run me down to the casino, and go gently with your Nanna!", win: 'What a night! Come by for tea any time.',
+    steps: [{ go: 'casino', say: 'Drive Nanna to the casino', rider: 'mom', knocks: 3, broke: 'NANNA HAS HAD ENOUGH OF YOUR DRIVING' },
+      { go: 'casino', say: 'Stop and press ○ to pull the lever', slots: true },
+      { go: 'nanna', say: 'Take Nanna and her winnings home', knocks: 3, broke: 'THERE GO THE WINNINGS' }] },
   // the big one: it opens once every other job has been done
   { id: 'home', who: 'ryan', at: 'home', title: 'Everybody home', pay: 1500, last: true,
     ask: 'This is the big one. Round everybody up and bring them home to our place on Kemp Lake Road.', win: 'Everybody is home. That is what it is all about.',
@@ -64,7 +69,9 @@ export const MISSIONS = [
     ask: 'Over the Malahat, first one to Duncan. Weapons allowed. Think you can take me?', win: 'Rematch. That was the traffic.',
     steps: [{ go: 'duncan', say: 'Beat Ryan to Duncan', race: true }] },
 ];
-const RING = '#40c8ff', NAME = c => c[0].toUpperCase() + c.slice(1);
+const RING = '#40c8ff', NAME = c => c === 'mom' ? 'Nanna' : c[0].toUpperCase() + c.slice(1);
+// three pulls of the lever; the last one always pays
+const REELS = ['🍒 🔔 🍋   So close!', '7️⃣ 7️⃣ 🍋   Ooh, one more!', '7️⃣ 7️⃣ 7️⃣   JACKPOT!'];
 // how many jobs still stand between you and the last one
 const before = () => { const ids = MISSIONS.filter(m => !m.last).map(m => m.id); return ids.length - jobsDone(ids); };
 // a cardboard tray of red cups in the back
@@ -72,7 +79,7 @@ function tray(carGroup) { const g = new THREE.Group(); add(new THREE.BoxGeometry
   for (const x of [-.4, .4]) for (const z of [-.22, .22]) { add(new THREE.CylinderGeometry(.19, .14, .5, 12), lam('#c8202a'), x, .3, z, g); add(new THREE.CylinderGeometry(.21, .21, .07, 12), lam('#f4ecd8'), x, .58, z, g); }
   g.position.set(0, 1.75, -1.35); carGroup.add(g); return g; }
 
-export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, note, blip, COPS, goHome, RINGS, BOXES, shark, duel, falcon, audio, done }) {
+export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, note, blip, COPS, goHome, RINGS, BOXES, shark, duel, falcon, audio, done, jackpot = () => {} }) {
   // ---------------- the roads as one web of points, for measuring trips and driving the rival ----------------
   const pts = [], nodes = {};
   for (const e of EDGES) e.pts.forEach((p, i) => { const q = { x: p.x, z: p.z, gravel: e.gravel, next: [] }; if (i) { q.next.push(pts[pts.length - 1]); pts[pts.length - 1].next.push(q); } pts.push(q);
@@ -111,6 +118,7 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
     if (s.board) { const p = P[job.go]; job.waiting = shark.stand(p.x + 2.5, p.z + 2.5, 2.6); }
     if (s.clock) job.left = Math.round(route(c, P[job.go]).length / 23 + 14);
     if (s.seconds) job.left = s.seconds;
+    if (s.rider && !(c.riders && c.riders.length)) { const who = standee(s.rider, 1.9, c.g); who.position.set(0, 2.1, -1.35); c.riders = [who]; }
     if (s.dog) { const p = P[job.go]; job.waiting = shark.stand(p.x + 2.5, p.z + 2.5, 2, s.dog); }
     if (s.chase) { // peel out: point up the road, with the law coming from behind
       const way = route(c, P[job.go]).path, ahead = way[Math.min(6, way.length - 1)]; c.head = c.camHead = Math.atan2(ahead.x - c.x, ahead.z - c.z); c.v = 0;
@@ -147,6 +155,8 @@ export function makeMissions({ scene, EDGES, P, HALF, height, seat, roadDist, no
       if (!job) { if (c.cool > 0) return; const g = givers.find(g => Math.hypot(c.x - g.x, c.z - g.z) < 6); if (!g) return; const left = g.m.last ? before() : 0; c.offer = left ? { ...g.m, ask: 'Not yet! ' + left + ' more family ' + (left > 1 ? 'jobs' : 'job') + ' to do first, then come and see me.' } : g.m; if (ok && !left) accept(c, g); return; }
       if (c.duel || c.dance) return;
       job.quit = Math.max(0, job.quit - dt);
+      const lever = goal(job).slots && Math.abs(c.v) < 2 && Math.hypot(c.x - P[job.go].x, c.z - P[job.go].z) < 9;
+      if (lever) { if (ok) { const n = job.count++; note(c, REELS[n], 2.5); blip(520 + n * 260, .25); if (n === REELS.length - 1) { jackpot(c); advance(c); } } return; }
       if (ok && Math.abs(c.v) < 2) { if (job.quit > 0) return fail(c, 'YOU GAVE UP'); job.quit = 2.5; note(c, 'Press ○ again to give up the job', 2); }
       const s = goal(job), r = job.rival;
       if (job.left != null) { job.left -= dt; if (job.left <= 0) return fail(c, s.boxes ? 'TIME IS UP' : s.late || 'THE PIZZA WENT COLD'); }

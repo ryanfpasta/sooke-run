@@ -137,6 +137,14 @@ for (const id in P) { const p = P[id], l = id === 'whiffin' ? { ...at([1270, 764
     for (const s of [-1, 1]) { box(g, 5.1, .12, .1, white, s * 3.75, 2.55, 3.15); for (let x = 1.55; x < 6.2; x += .34) box(g, .06, .95, .06, white, s * x, 2.05, 3.15); box(g, .08, .08, 2.45, white, s * 1.2, 1.55, 4.3).rotation.x = .62; }
     for (const s of [-1, 1]) box(g, .1, 1, .1, white, s * 1.2, .9, 5.25);
     sign(g, 'HOME BASE', '#2a2018', '#ff8ac0', 7, 0, 9.3, .5); fire(l.x + uz * 10 - ux * 7, l.z - ux * 10 - uz * 7, .7); }
+  else if (id === 'nanna') { // a low-rise condo with balconies, on the water side of Island Highway
+    const wall = lam('#e6d8bc'), band = lam('#8a5a44'), glass = lam('#ffe6a8', { emissive: '#7a5a1c' }), rail = lam('#f4f2ea');
+    box(g, 14, 8.4, 6, wall, 0, 4.2, -1); box(g, 14.6, .5, 6.6, band, 0, 8.6, -1);
+    for (let f = 0; f < 3; f++) { box(g, 14.1, .14, 6.1, band, 0, f * 2.8 + .08, -1); for (const x of [-4.8, -1.6, 1.6, 4.8]) { if (!f && x === -1.6) continue; box(g, 1.7, 1.7, .1, glass, x, f * 2.8 + 1.35, 2.05); if (f) { box(g, 2.5, .15, 1, band, x, f * 2.8 + .3, 2.5); box(g, 2.5, .1, .08, rail, x, f * 2.8 + 1.2, 2.96); for (let r = -1.2; r <= 1.2; r += .4) box(g, .06, .9, .06, rail, x + r, f * 2.8 + .76, 2.96); } } }
+    box(g, 1.6, 2.3, .12, band, -1.6, 1.15, 2.05); box(g, 1.2, 2, .14, glass, -1.6, 1, 2.07); sign(g, "NANNA'S CONDO", '#3a2a4a', '#f0d8ff', 9, 0, 10, 2); }
+  else if (id === 'casino') { const wall = lam('#5a2030'), gold = lam('#e8b820', { emissive: '#7a5a00' }), lit = lam('#ffcc80', { emissive: '#b06a20' });
+    box(g, 18, 5.5, 7, wall, 0, 2.75, -1); box(g, 18.4, .35, 7.4, gold, 0, 5.6, -1); box(g, 7, .4, 3.2, gold, 0, 3.4, 3.8); for (const x of [-3.2, 3.2]) box(g, .3, 3.2, .3, gold, x, 1.6, 5.1);
+    box(g, 4, 2.8, .1, lit, 0, 1.4, 2.55); for (let x = -8; x <= 8; x += 1) add(new THREE.SphereGeometry(.2, 8, 6), lit, x, 5.1, 2.62, g); sign(g, 'CASINO', '#2a0a14', '#ffd54a', 10, 0, 7.6, 1); }
   else if (id === 'artfarm') artFarm(g, sign, person);
   else if (id === 'cowichan') jeffPlace(g, sign, scene, RINGS, (x, z) => roadDist(x, z) > 9 && !inWater(x, z) && !inWater(x, z - 4) && !inWater(x - 4, z), SOLID);
   else { const look = { buffys: ['#e8dcc0', "BUFFY'S PUB", '#7a1f18'], village: ['#f4ead8', 'VILLAGE PIZZA', '#1f5a3a'], banners: ['#8a8578', "BANNER'S AUTO SHOP", '#101c3a'], megamart: ['#c9c6bd', 'MEGA MART', '#1a4a90'], barn: ['#c9c6bd', 'BUILDER BARN', '#c06a10'], millbay: ['#e8e0d0', 'MILL BAY MARKET', '#4a2a6a'], duncan: ['#d8c8b0', 'DUNCAN', '#7a2a4a'], timmys: ['#e8dcc0', "TIMMY'S", '#8a1a1a'] }[id], big = id === 'megamart' || id === 'barn' ? 1.5 : 1;
@@ -207,7 +215,7 @@ function seat(g, x, z, head) { const h = height(x, z); g.position.set(x, h, z); 
 const PLAYERS = [], COPS = [];
 const SHARK = makeShark({ scene, RINGS, height, HALF, audio: () => AC, cars: () => cars(), note: (...a) => note(...a) });
 const FALCON = makeFalcon({ scene, height, audio: () => AC, cars: () => cars(), note: (...a) => note(...a) });
-const JOBS = makeMissions({ audio: () => AC, falcon: FALCON, duel: (me, foe) => newDuel(me, foe, () => AC), shark: SHARK, scene, EDGES, P, HALF, height, seat, roadDist, note: (...a) => note(...a), blip, COPS, goHome: k => goHome(k), RINGS, BOXES, done: (id, c) => { FUN.cheer(); if (id === 'home') { FUN.boom(c.x, c.z, 10); FALCON.fly(c); for (const t of [0, .5, 1, 1.7]) SHARK.bark(t); } } });
+const JOBS = makeMissions({ audio: () => AC, falcon: FALCON, duel: (me, foe) => newDuel(me, foe, () => AC), shark: SHARK, scene, EDGES, P, HALF, height, seat, roadDist, note: (...a) => note(...a), blip, COPS, goHome: k => goHome(k), RINGS, BOXES, jackpot: c => FUN.boom(c.x, c.z, 8), done: (id, c) => { FUN.cheer(); if (id === 'home') { FUN.boom(c.x, c.z, 10); FALCON.fly(c); for (const t of [0, .5, 1, 1.7]) SHARK.bark(t); } } });
 const FUN = makeFun({ scene, P, EDGES, HALF, height, inWater, cars: () => cars(), note: (...a) => note(...a), blip, audio: () => AC, shark: SHARK, falcon: FALCON, hold: () => FINALE.ready });
 const EGG = makeEggs({ scene, P, height, spots: HIDE, inWater, cars: () => cars(), note: (...a) => note(...a), blip, audio: () => AC, shark: SHARK, boom: FUN.boom, refit: c => refit(c), sign, fire });
 const FINALE = makeFinale({ scene, EDGES, P, height, seat, cars: () => cars(), note: (...a) => note(...a), blip, shark: SHARK, falcon: FALCON, boom: FUN.boom, night: d => paint(d),
