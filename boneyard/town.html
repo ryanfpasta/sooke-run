@@ -63,6 +63,13 @@ a{color:#ffb347;pointer-events:auto}
 #screen{pointer-events:auto}
 .garage{display:none;position:absolute;left:50%;top:16%;transform:translateX(-50%);z-index:3;width:min(86%,440px);box-sizing:border-box;flex-direction:column;gap:4px;align-items:center;background:#15130ff2;border:3px solid #ffd54a;border-radius:14px;padding:8px 14px;font:700 clamp(12px,1.4vw,19px) system-ui}
 .garage b{color:#ffd54a}.garage .shop{font-size:1em}.garage small{color:#d8c8aa}
+.duel{display:none;position:absolute;inset:0;z-index:4;flex-direction:column;align-items:center;justify-content:center;gap:1.5%;background:radial-gradient(#2a1c3cf2,#08060cf8);color:#fff;font:700 clamp(12px,1.6vw,22px) system-ui;text-align:center}
+.duel .ring{display:flex;align-items:flex-end;justify-content:center;gap:2%;height:62%;width:96%}.duel img{height:100%;max-width:30%;object-fit:contain;object-position:bottom}
+.duel .cue{align-self:center;width:18%;font-size:clamp(36px,7vw,110px);color:#ffd54a}.duel b{font-size:2em;color:#ffd54a}
+.duel .blade{width:7px;height:52%;border-radius:4px;background:#fff;transform-origin:50% 100%;margin-bottom:12%;transition:transform .12s}
+.duel .mine{box-shadow:0 0 8px 4px #3aa8ff}.duel .foe{box-shadow:0 0 8px 4px #ff3040}
+.duel .mine.l{transform:rotate(-55deg)}.duel .mine.u{transform:rotate(12deg)}.duel .mine.r{transform:rotate(55deg)}
+.duel .foe.l{transform:rotate(-70deg)}.duel .foe.u{transform:rotate(-12deg)}.duel .foe.r{transform:rotate(70deg)}
 </style>
 </head>
 <body>

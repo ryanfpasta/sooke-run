@@ -19,7 +19,7 @@ export function makeShark({ scene, RINGS, height, HALF, audio, cars, note }) {
   function pop(c) { if (up) drop(up); const side = Math.random() < .5 ? -1 : 1, fx = Math.sin(c.head), fz = Math.cos(c.head);
     up = stand(c.x + fx * 30 - fz * side * HALF, c.z + fz * 30 + fx * side * HALF, 3.2); t = 0; bark(); note(c, 'SHARK!  pull up to him', 2); }
   function tick(dt) {
-    const out = cars().filter(c => !c.shop && !(c.jam > 0));
+    const out = cars().filter(c => !c.shop && !c.duel && !(c.jam > 0));
     if (!up) { wait -= dt; if (wait <= 0 && out.length) { pop(out[Math.floor(Math.random() * out.length)]); wait = 40 + Math.random() * 40; } return; }
     t += dt; up.m.position.y = up.m.userData.h / 2 - Math.max(0, 1 - t * 2.5) * 3.2 + Math.abs(Math.sin(t * 5)) * .35;
     const got = out.find(c => Math.hypot(c.x - up.holder.position.x, c.z - up.holder.position.z) < 4.5);
